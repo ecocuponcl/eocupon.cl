@@ -58,7 +58,8 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
       .select("id", { count: "exact", head: true })
       .eq("instance_id", instanceId)
     if (instance.loyalty_reset_at) {
-      query = query.gte("redeemed_at", instance.loyalty_reset_at)
+      // Estrictamente después del reinicio: la tarjeta nueva no hereda sellos.
+      query = query.gt("redeemed_at", instance.loyalty_reset_at)
     }
     const { count } = await query
     stamps = count ?? 0
