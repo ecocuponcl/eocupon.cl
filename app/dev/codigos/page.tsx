@@ -33,6 +33,9 @@ export default function DevCodigosPage() {
   const [error, setError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
+  const [emails, setEmails] = useState<Record<string, string>>({})
+  const [sending, setSending] = useState<string | null>(null)
+  const [sent, setSent] = useState<Record<string, string>>({})
 
   const [plan, setPlan] = useState("pro")
   const [days, setDays] = useState("30")
@@ -105,6 +108,26 @@ export default function DevCodigosPage() {
     navigator.clipboard.writeText(code)
     setCopied(code)
     setTimeout(() => setCopied(null), 2000)
+  }
+
+  const enviar = async (code: string) => {
+    const to = (emails[code] ?? "").trim()
+    if (!to) return
+    setSending(code)
+    setSent((s) => ({ ...s, [code]: "" }))
+    try {
+      const res = await fetch("/api/dev/codigos/enviar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, to }),
+      })
+      const data = await res.json()
+      setSent((s) => ({ ...s, [code]: res.ok ? "ok" : (data.error ?? "error") }))
+    } catch {
+      setSent((s) => ({ ...s, [code]: "error de red" }))
+    } finally {
+      setSending(null)
+    }
   }
 
   return (
@@ -214,13 +237,35 @@ export default function DevCodigosPage() {
                       <MessageCircle className="h-4 w-4" /> WhatsApp
                     </Button>
                   </a>
-                  <a
-                    href={`mailto:?subject=${encodeURIComponent("Tu código de prueba de EcoCupón")}&body=${encodeURIComponent(shareText(c))}`}
+                  <Input
+                    type="email"
+                    placeholder="correo@comercio.cl"
+                    value={emails[c.code] ?? ""}
+                    onChange={(e) => setEmails((m) => ({ ...m, [c.code]: e.target.value }))}
+                    className="h-9 w-48"
+                    aria-label="Correo del comercio"
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    disabled={sending === c.code || !(emails[c.code] ?? "").trim()}
+                    onClick={() => enviar(c.code)}
                   >
-                    <Button variant="outline" size="sm" className="gap-2">
-                      <Mail className="h-4 w-4" /> Correo
-                    </Button>
-                  </a>
+                    {sending === c.code ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Mail className="h-4 w-4" />
+                    )}
+                    Enviar
+                  </Button>
+                  {sent[c.code] ? (
+                    <span
+                      className={`text-xs ${sent[c.code] === "ok" ? "text-primary" : "text-destructive"}`}
+                    >
+                      {sent[c.code] === "ok" ? "Enviado" : sent[c.code]}
+                    </span>
+                  ) : null}
                   <Button variant="ghost" size="sm" className="gap-2" onClick={() => copy(c.code)}>
                     {copied === c.code ? (
                       <>

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { notifyMerchant } from "@/lib/email/notify"
+import { SITE_URL } from "@/lib/site-url"
 
 // Registra un canje confirmado por el comercio.
 // Requiere sesión autenticada: el handler verifica que el coupon_id del que se
@@ -95,6 +97,7 @@ export async function POST(req: NextRequest) {
       consumer_phone,
       is_active,
       expires_at,
+      loyalty_reset_at,
       coupons (
         id,
         user_id,
@@ -104,7 +107,9 @@ export async function POST(req: NextRequest) {
         coupon_code,
         expires_campaign_at,
         redemption_period,
-        max_total_redemptions
+        max_total_redemptions,
+        loyalty_goal,
+        loyalty_prize
       )
     `)
     .eq("id", instance_id)
@@ -124,6 +129,8 @@ export async function POST(req: NextRequest) {
     expires_campaign_at: string | null
     redemption_period: string | null
     max_total_redemptions: number | null
+    loyalty_goal: number | null
+    loyalty_prize: string | null
   }
 
   // 4. Verificar que el comercio autenticado es el dueño del cupón
@@ -147,8 +154,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "La campaña venció" }, { status: 410 })
   }
 
-  // 6. Calcular el periodo y verificar doble canje
-  const period = computePeriod(coupon.redemption_period ?? "once")
+  // 6. Calcular el periodo y verificar doble canje.
+  //    En una tarjeta de premios cada canje es un sello: siempre "ilimitado",
+  //    sin importar lo que tenga guardado el cupón.
+  const period = coupon.loyalty_goal
+    ? crypto.randomUUID()
+    : computePeriod(coupon.redemption_period ?? "once")
 
   const { data: existing } = await admin
     .from("redemptions")
@@ -204,6 +215,74 @@ export async function POST(req: NextRequest) {
       { error: "Error al registrar el canje. Intenta de nuevo." },
       { status: 500 }
     )
+  }
+
+  // 9. Avisos al comercio. No bloquean: el canje ya quedó registrado, y
+  //    notifyMerchant nunca lanza.
+  try {
+    const { data: perfil } = await admin
+      .from("profiles")
+      .select("email")
+      .eq("id", coupon.user_id)
+      .maybeSingle()
+    const email = (perfil?.email as string | null | undefined)?.trim()
+    const panelUrl = `${SITE_URL}/dashboard/${coupon.id}/canjes`
+
+    if (email) {
+      const { count: total } = await admin
+        .from("redemptions")
+        .select("id, coupon_instances!inner(coupon_id)", { count: "exact", head: true })
+        .eq("coupon_instances.coupon_id", coupon.id)
+
+      if (total === 1) {
+        await notifyMerchant({
+          to: email,
+          subject: `Tu cupón "${coupon.title}" tuvo su primer canje`,
+          heading: "Primer canje registrado",
+          body: [
+            `Alguien mostró tu cupón "${coupon.title}" y quedó anotado.`,
+            "Cada canje que anotes en el mostrador es un cliente que vino por la promoción.",
+          ],
+          cta: { label: "Ver el historial", url: panelUrl },
+        })
+      } else if (total === 10) {
+        await notifyMerchant({
+          to: email,
+          subject: `Llevas 10 canjes en "${coupon.title}"`,
+          heading: "10 canjes acumulados",
+          body: [
+            `Ya anotaste 10 canjes en "${coupon.title}".`,
+            "Ese número te dice si la promoción sirvió: compáralo con la semana pasada.",
+          ],
+          cta: { label: "Ver el historial", url: panelUrl },
+        })
+      }
+
+      if (coupon.loyalty_goal) {
+        const { count: sellos } = await admin
+          .from("redemptions")
+          .select("id", { count: "exact", head: true })
+          .eq("instance_id", instance_id)
+          .gt("redeemed_at", instance.loyalty_reset_at ?? "1970-01-01T00:00:00.000Z")
+
+        if (sellos === coupon.loyalty_goal) {
+          await notifyMerchant({
+            to: email,
+            subject: `Tarjeta de premios completa en "${coupon.title}"`,
+            heading: "Tarjeta completa",
+            body: [
+              `${instance.consumer_name} completó los ${coupon.loyalty_goal} sellos de "${coupon.title}".`,
+              coupon.loyalty_prize
+                ? `Premio a entregar: ${coupon.loyalty_prize}.`
+                : "Entrega el premio y comienza una tarjeta nueva desde el panel.",
+            ],
+            cta: { label: "Abrir el panel", url: `${SITE_URL}/dashboard/${coupon.id}/validar` },
+          })
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[redeem] aviso al comercio:", err instanceof Error ? err.message : String(err))
   }
 
   return NextResponse.json({
