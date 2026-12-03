@@ -12,6 +12,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
 import { CopyCodeButton } from "@/components/copy-code-button"
+import { LoyaltyCard } from "@/components/loyalty-card"
+import { SITE_URL } from "@/lib/site-url"
 import { CheckCircle2, ArrowLeft, CalendarClock } from "lucide-react"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -32,7 +34,7 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
   // Leer instancia y verificar que pertenece al cupón de la URL
   const { data: instance } = await reader
     .from("coupon_instances")
-    .select("id, consumer_name, consumer_phone, activated_at, expires_at, is_active, coupon_id")
+    .select("id, consumer_name, consumer_phone, activated_at, expires_at, is_active, coupon_id, loyalty_reset_at")
     .eq("id", instanceId)
     .eq("coupon_id", id)
     .maybeSingle()
@@ -42,11 +44,25 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
   // Leer datos del cupón para contexto
   const { data: coupon } = await reader
     .from("coupons")
-    .select("title, business_name, coupon_code, discount_percentage")
+    .select("title, business_name, coupon_code, discount_percentage, loyalty_goal, loyalty_prize")
     .eq("id", id)
     .maybeSingle()
 
   if (!coupon) notFound()
+
+  // Sellos de la tarjeta actual: canjes confirmados desde el último reinicio.
+  let stamps = 0
+  if (coupon.loyalty_goal && admin) {
+    let query = admin
+      .from("redemptions")
+      .select("id", { count: "exact", head: true })
+      .eq("instance_id", instanceId)
+    if (instance.loyalty_reset_at) {
+      query = query.gte("redeemed_at", instance.loyalty_reset_at)
+    }
+    const { count } = await query
+    stamps = count ?? 0
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -77,7 +93,7 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
               </div>
 
               <h1 className="mb-2 text-2xl font-bold text-foreground">
-                Tu cupón activo
+                {coupon.loyalty_goal ? "Tu tarjeta activa" : "Tu cupón activo"}
               </h1>
               <p className="mb-6 text-muted-foreground">
                 Hola <span className="font-semibold text-foreground">{instance.consumer_name}</span>,
@@ -94,6 +110,19 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
                   Código: {coupon.coupon_code}
                 </p>
               </div>
+
+              {coupon.loyalty_goal ? (
+                <div className="mb-4 text-left">
+                  <LoyaltyCard
+                    businessName={coupon.business_name}
+                    title={coupon.title}
+                    prize={coupon.loyalty_prize}
+                    goal={coupon.loyalty_goal}
+                    stamps={stamps}
+                    qrData={`${SITE_URL}/cupon/${id}/activar/${instanceId}`}
+                  />
+                </div>
+              ) : null}
 
               {/* Código de activación */}
               <div className="mb-4 rounded-xl bg-muted p-4">

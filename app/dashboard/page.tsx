@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia, EmptyContent } from "@/components/ui/empty"
-import { AlertCircle, Plus, Ticket, Eye, Share2 } from "lucide-react"
+import { AlertCircle, Plus, Ticket, Eye, QrCode } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
 
 export default async function DashboardPage() {
@@ -27,10 +27,18 @@ export default async function DashboardPage() {
     console.error("Error al cargar cupones:", couponsError.message)
   }
 
+  // Los canjes son el número que al comerciante le importa: cuántos clientes
+  // mostraron el cupón en el mostrador. Se cuenta sobre `redemptions` (la RLS
+  // sólo deja ver las de los cupones propios).
+  const { count: redemptions } = await supabase
+    .from("redemptions")
+    .select("id", { count: "exact", head: true })
+    .eq("redeemed_by", user.id)
+
   const stats = {
     total: coupons?.length || 0,
     views: coupons?.reduce((acc, c) => acc + (c.views || 0), 0) || 0,
-    shares: coupons?.reduce((acc, c) => acc + (c.shares_count || 0), 0) || 0,
+    redemptions: redemptions || 0,
   }
 
   return (
@@ -80,12 +88,12 @@ export default async function DashboardPage() {
         </Card>
         <Card className="border-border">
           <CardContent className="flex items-center gap-4 p-6">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50">
-              <Share2 className="h-6 w-6 text-orange-500" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50">
+              <QrCode className="h-6 w-6 text-emerald-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{stats.shares}</p>
-              <p className="text-sm text-muted-foreground">Compartidos</p>
+              <p className="text-2xl font-bold text-foreground">{stats.redemptions}</p>
+              <p className="text-sm text-muted-foreground">Canjes registrados</p>
             </div>
           </CardContent>
         </Card>

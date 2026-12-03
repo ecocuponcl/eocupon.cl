@@ -5,6 +5,7 @@ import { effectivePlan, PLAN_LIMITS, trialDaysLeft } from "@/lib/plans"
 import { FLOW_PLANS } from "@/lib/flow"
 import { RutForm } from "@/components/rut-form"
 import { FlowSubscribe } from "@/components/flow-subscribe"
+import { PlanCodeForm } from "@/components/plan-code-form"
 
 const DATE = new Intl.DateTimeFormat("es-CL", {
   day: "2-digit",
@@ -96,6 +97,19 @@ export default async function CuentaPage({
               />
             </div>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Código de prueba</CardTitle>
+          <CardDescription>
+            Si te enviamos un código por WhatsApp o correo, canjéalo aquí para activar Pro o
+            Business por unos días, sin tarjeta.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PlanCodeForm />
         </CardContent>
       </Card>
 

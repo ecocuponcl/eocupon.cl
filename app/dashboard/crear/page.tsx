@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Sparkles, Globe, Download, MessageCircle, Copy, Check, AlertCircle, QrCode } from "lucide-react"
+import { Switch } from "@/components/ui/switch"
+import { Sparkles, Globe, Download, MessageCircle, Copy, Check, AlertCircle, QrCode, Gift } from "lucide-react"
 
 function buildImageUrl(
   title: string,
@@ -45,6 +46,9 @@ export default function CreateCouponPage() {
   const [redemptionPeriod, setRedemptionPeriod] = useState("once")
   const [expiresAt, setExpiresAt] = useState("")
   const [maxRedemptions, setMaxRedemptions] = useState("")
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(false)
+  const [loyaltyGoal, setLoyaltyGoal] = useState("10")
+  const [loyaltyPrize, setLoyaltyPrize] = useState("")
 
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -119,9 +123,15 @@ export default function CreateCouponPage() {
           generated_image_url: baseImageUrl,
           logo_url: logoUrl,
           is_public: isPublic,
-          redemption_period: redemptionPeriod,
+          // Una tarjeta de premios necesita sellos repetidos: su política de
+          // canje es obligatoriamente "sin límite".
+          redemption_period: loyaltyEnabled ? "unlimited" : redemptionPeriod,
           expires_campaign_at: expiresAt ? new Date(expiresAt).toISOString() : null,
           max_total_redemptions: maxRedemptions ? parseInt(maxRedemptions, 10) : null,
+          loyalty_goal: loyaltyEnabled
+            ? Math.max(2, Math.min(30, parseInt(loyaltyGoal, 10) || 10))
+            : null,
+          loyalty_prize: loyaltyEnabled ? loyaltyPrize.trim() || null : null,
         })
         .select()
         .single()
@@ -381,7 +391,11 @@ export default function CreateCouponPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <Field>
                     <FieldLabel>Política de canje</FieldLabel>
-                    <Select value={redemptionPeriod} onValueChange={setRedemptionPeriod}>
+                    <Select
+                      value={loyaltyEnabled ? "unlimited" : redemptionPeriod}
+                      onValueChange={setRedemptionPeriod}
+                      disabled={loyaltyEnabled}
+                    >
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
@@ -421,6 +435,55 @@ export default function CreateCouponPage() {
                       onChange={(e) => setMaxRedemptions(e.target.value)}
                     />
                   </Field>
+                </div>
+
+                {/* Tarjeta de premios (fidelizar) */}
+                <div className="rounded-xl border border-border p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Gift className="h-4 w-4 text-primary" aria-hidden="true" />
+                      <span className="text-sm font-medium">Tarjeta de premios</span>
+                    </div>
+                    <Switch
+                      checked={loyaltyEnabled}
+                      onCheckedChange={setLoyaltyEnabled}
+                      disabled={!limits.loyalty}
+                      aria-label="Activar tarjeta de premios"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Tus clientes juntan sellos y al completar la tarjeta ganan un premio.
+                  </p>
+                  {!limits.loyalty && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      La tarjeta de premios es parte del plan Pro.{" "}
+                      <Link href="/precios" className="font-medium text-primary hover:underline">
+                        Ver planes
+                      </Link>
+                    </p>
+                  )}
+                  {loyaltyEnabled && (
+                    <div className="mt-4 grid grid-cols-2 gap-4">
+                      <Field>
+                        <FieldLabel>Sellos para el premio</FieldLabel>
+                        <Input
+                          type="number"
+                          min="2"
+                          max="30"
+                          value={loyaltyGoal}
+                          onChange={(e) => setLoyaltyGoal(e.target.value)}
+                        />
+                      </Field>
+                      <Field>
+                        <FieldLabel>Premio</FieldLabel>
+                        <Input
+                          placeholder="Ej: 1 café gratis"
+                          value={loyaltyPrize}
+                          onChange={(e) => setLoyaltyPrize(e.target.value)}
+                        />
+                      </Field>
+                    </div>
+                  )}
                 </div>
               </FieldGroup>
             </CardContent>

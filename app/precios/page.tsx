@@ -44,6 +44,7 @@ const plans = [
     features: [
       "50 cupones por mes",
       "Logo de tu negocio en el cupón",
+      "Tarjeta de premios para fidelizar",
       "Cuponera pública",
       "Soporte por WhatsApp",
     ],
@@ -61,6 +62,7 @@ const plans = [
     features: [
       "Cupones ilimitados",
       "Cupones con tu logo",
+      "Tarjeta de premios para fidelizar",
       "Atención por WhatsApp",
       "Acompañamiento personalizado",
       "Soporte dedicado",

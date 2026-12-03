@@ -7,6 +7,7 @@ import { SITE_URL } from "@/lib/site-url"
 import { breadcrumbJsonLd, couponJsonLd, pageMetadata } from "@/lib/seo"
 import { ArrowLeft, CalendarClock, Ticket } from "lucide-react"
 import { CouponShareButtons } from "@/components/coupon-share-buttons"
+import { LoyaltyCard } from "@/components/loyalty-card"
 import { CouponArtwork } from "@/components/coupon-artwork"
 import { CouponFormatProvider } from "@/components/coupon-format"
 import { EcoPage } from "@/components/eco-page"
@@ -93,7 +94,7 @@ export default async function CouponPage({ params }: PageProps) {
 
   const { data: coupon, error } = await (reader ?? supabase)
     .from("coupons")
-    .select("id, title, description, business_name, discount_percentage, coupon_code, generated_image_url, logo_url, is_public, conditions, expires_campaign_at, redemption_period")
+    .select("id, title, description, business_name, discount_percentage, coupon_code, generated_image_url, logo_url, is_public, conditions, expires_campaign_at, redemption_period, loyalty_goal, loyalty_prize")
     .eq("id", id)
     .maybeSingle()
 
@@ -221,10 +222,25 @@ export default async function CouponPage({ params }: PageProps) {
               )}
 
               <div className="eco-coupon__code">
-                <p className="eco-coupon__code-label">Código de descuento</p>
+                <p className="eco-coupon__code-label">
+                  {coupon.loyalty_goal ? "Código de la tarjeta" : "Código de descuento"}
+                </p>
                 <p className="eco-coupon__code-value">{coupon.coupon_code}</p>
                 <p className="eco-coupon__code-hint">Presenta este código al momento de tu compra</p>
               </div>
+
+              {coupon.loyalty_goal ? (
+                <div style={{ marginBlock: "1.25rem" }}>
+                  <LoyaltyCard
+                    businessName={coupon.business_name}
+                    title={coupon.title}
+                    prize={coupon.loyalty_prize}
+                    goal={coupon.loyalty_goal}
+                    stamps={0}
+                    qrData={`${SITE_URL}/cupon/${coupon.id}`}
+                  />
+                </div>
+              ) : null}
 
               {coupon.conditions && (
                 <div className="eco-note">

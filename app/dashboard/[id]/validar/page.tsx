@@ -72,7 +72,10 @@ export default function ValidarPage() {
   const [couponInfo, setCouponInfo] = useState<{
     title: string
     redemption_period: string | null
+    loyalty_goal: number | null
+    loyalty_prize: string | null
   } | null>(null)
+  const [lastInstanceId, setLastInstanceId] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -82,7 +85,7 @@ export default function ValidarPage() {
       const supabase = createClient()
       const { data } = await supabase
         .from("coupons")
-        .select("title, redemption_period, business_name")
+        .select("title, redemption_period, business_name, loyalty_goal, loyalty_prize")
         .eq("id", couponId)
         .maybeSingle()
       if (data) setCouponInfo(data)
@@ -165,6 +168,7 @@ export default function ValidarPage() {
         redeemed_at: data.redeemed_at,
         coupon_title: data.coupon_title,
       })
+      setLastInstanceId(instanceCode.trim())
       setInstanceCode("")
     } catch {
       setRedeemState({ status: "error", message: "Error de conexión" })
@@ -174,7 +178,24 @@ export default function ValidarPage() {
   const handleReset = () => {
     setRedeemState({ status: "idle" })
     setInstanceCode("")
+    setLastInstanceId(null)
     setTimeout(() => inputRef.current?.focus(), 100)
+  }
+
+  // Tarjeta completa: se entrega el premio y el cliente parte una tarjeta nueva.
+  const handleDeliverPrize = async () => {
+    if (!lastInstanceId) return
+    try {
+      const res = await fetch("/api/loyalty/reset", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ instance_id: lastInstanceId }),
+      })
+      if (!res.ok) throw new Error()
+      handleReset()
+    } catch {
+      setRedeemState({ status: "error", message: "No se pudo reiniciar la tarjeta" })
+    }
   }
 
   const periodLabel: Record<string, string> = {
@@ -196,7 +217,7 @@ export default function ValidarPage() {
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-foreground">
-            Validar canje
+            {couponInfo?.loyalty_goal ? "Sellar tarjeta" : "Validar canje"}
           </h1>
           {couponInfo && (
             <p className="text-muted-foreground">
@@ -276,7 +297,7 @@ export default function ValidarPage() {
                 </div>
                 <div>
                   <p className="text-xl font-bold text-foreground">
-                    ¡Beneficio entregado!
+                    {couponInfo?.loyalty_goal ? "¡Sello agregado!" : "¡Beneficio entregado!"}
                   </p>
                   <p className="text-muted-foreground">
                     {redeemState.consumer_name}
@@ -291,9 +312,19 @@ export default function ValidarPage() {
                     })}
                   </p>
                 </div>
-                <Button onClick={handleReset} className="mt-2">
-                  Validar otro código
-                </Button>
+                <div className="mt-2 flex flex-col gap-2">
+                  {couponInfo?.loyalty_goal ? (
+                    <Button onClick={handleDeliverPrize} className="gap-2">
+                      <CheckCircle2 className="h-4 w-4" />
+                      {couponInfo.loyalty_prize
+                        ? `Entregar "${couponInfo.loyalty_prize}" y nueva tarjeta`
+                        : "Entregar premio y nueva tarjeta"}
+                    </Button>
+                  ) : null}
+                  <Button variant={couponInfo?.loyalty_goal ? "outline" : "default"} onClick={handleReset}>
+                    {couponInfo?.loyalty_goal ? "Sellar otro cliente" : "Validar otro código"}
+                  </Button>
+                </div>
               </div>
             )}
 

@@ -13,15 +13,17 @@ export interface PlanLimits {
   couponsPerMonth: number | null
   /** Logo del negocio en el cupón. */
   logo: boolean
+  /** Tarjeta de premios para fidelizar clientes. */
+  loyalty: boolean
 }
 
 /** Días de Pro que recibe una cuenta nueva. */
 export const TRIAL_DAYS = 7
 
 export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
-  free: { label: "Gratis", couponsPerMonth: 3, logo: false },
-  pro: { label: "Pro", couponsPerMonth: 50, logo: true },
-  business: { label: "Business", couponsPerMonth: null, logo: true },
+  free: { label: "Gratis", couponsPerMonth: 3, logo: false, loyalty: false },
+  pro: { label: "Pro", couponsPerMonth: 50, logo: true, loyalty: true },
+  business: { label: "Business", couponsPerMonth: null, logo: true, loyalty: true },
 }
 
 export function normalizePlan(value: string | null | undefined): PlanType {
