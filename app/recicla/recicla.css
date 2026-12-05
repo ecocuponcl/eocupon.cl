@@ -264,3 +264,81 @@ footer p, footer li { color: var(--ink-soft); }
 .foot-bottom a { color: var(--green-deep); }
 
 .lede-sub{font-size:var(--s1);color:var(--muted);max-width:48ch}
+
+/* --- SDR: etiqueta del wordmark --- */
+.brand-sdr{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.12em;font-weight:700;
+  color:var(--green);background:var(--olive-soft);border-radius:5px;padding:2px 6px;transform:translateY(-1px)}
+
+/* --- SDR: modelo de actores --- */
+.sdr{display:grid;gap:14px}
+.sdr-actors{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.actor{background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:18px;
+  display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow-soft)}
+.actor .who{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--green);font-weight:700}
+.actor h3{font-size:1.05rem}
+.actor p{font-size:.88rem;color:var(--ink-soft)}
+.sdr-core{background:var(--green);color:#F3F0E2;border-radius:16px;padding:18px 20px;
+  display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.sdr-core .eyebrow{color:#CFE8C6}
+.sdr-flow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.sdr-flow span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+  border-radius:999px;padding:6px 13px;font-size:.82rem;font-weight:600;color:#F7F4E6}
+.sdr-impact{background:var(--olive-soft);border-radius:16px;padding:16px 20px;
+  display:flex;flex-direction:column;gap:3px}
+.sdr-impact b{font-family:var(--font-disp);font-size:1.05rem;letter-spacing:-.01em}
+.sdr-impact span{font-size:.88rem;color:var(--ink-soft)}
+@media (max-width:880px){.sdr-actors{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.sdr-actors{grid-template-columns:1fr}}
+
+/* --- Pasos en seis columnas --- */
+.steps--six{grid-template-columns:repeat(3,1fr)}
+@media (max-width:880px){.steps--six{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.steps--six{grid-template-columns:1fr}}
+.steps-note{margin-top:16px;font-size:.82rem;color:var(--muted);max-width:72ch}
+
+/* --- Cuatro audiencias --- */
+.aud-grid--quad{grid-template-columns:repeat(4,1fr)}
+@media (max-width:1000px){.aud-grid--quad{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.aud-grid--quad{grid-template-columns:1fr}}
+
+/* --- Líneas de ingreso --- */
+.rev-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.rev{background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:20px 18px;
+  display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow-soft)}
+.rev .num{font-family:var(--font-mono);font-size:.7rem;font-weight:700;color:var(--green);letter-spacing:.1em}
+.rev h3{font-size:1.05rem}
+.rev p{font-size:.88rem;color:var(--ink-soft);flex:1}
+.rev-tag{align-self:flex-start;font-size:.7rem;font-weight:700;color:var(--green-deep);
+  background:var(--olive-soft);border-radius:999px;padding:3px 9px}
+@media (max-width:960px){.rev-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){.rev-grid{grid-template-columns:1fr}}
+
+/* --- Estado del producto --- */
+.state-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.state-col{background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:22px 20px;
+  box-shadow:var(--shadow-soft)}
+.state-col--ok{background:var(--green);color:#F3F0E2;border-color:transparent}
+.state-tag{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;
+  font-weight:700;color:var(--green)}
+.state-col--ok .state-tag{color:#CFE8C6}
+.state-col ul{list-style:none;padding:0;margin:12px 0 0;display:flex;flex-direction:column;gap:9px}
+.state-col li{display:flex;gap:9px;align-items:flex-start;font-size:.92rem}
+.state-col li::before{content:"";flex:0 0 7px;height:7px;margin-top:.5em;border-radius:2px;
+  background:var(--green);transform:rotate(45deg)}
+.state-col--ok li::before{background:#CFE8C6}
+@media (max-width:820px){.state-grid{grid-template-columns:1fr}}
+
+/* --- Pilares editoriales --- */
+.editorial{margin-top:clamp(24px,4vw,36px);border-top:1px solid var(--rule);padding-top:20px;
+  display:flex;flex-direction:column;gap:8px}
+.editorial p{font-size:.9rem;color:var(--ink-soft)}
+.editorial-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.editorial-grid span{background:var(--paper-2);border:1px solid var(--rule);border-radius:10px;
+  padding:10px 13px;font-size:.85rem;font-weight:600;color:var(--ink-soft)}
+@media (max-width:640px){.editorial-grid{grid-template-columns:1fr 1fr}}
+
+/* --- Registro de vecinos --- */
+.vecinos{background:var(--paper-2);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.vecinos-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(28px,4vw,56px);align-items:start}
+@media (max-width:820px){.vecinos-grid{grid-template-columns:1fr}}

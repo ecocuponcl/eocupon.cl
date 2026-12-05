@@ -54,7 +54,7 @@ async function addToEmailOctopus(params: {
     console.warn("[leads] EmailOctopus error:", json?.error?.code ?? res.status)
   }
 }
-const ROLES = ["municipio", "marca", "empresa", "comercio"] as const
+const ROLES = ["municipio", "marca", "empresa", "comercio", "ciudadano"] as const
 const TIPOS = ["puntos_limpios", "retail", "eventos", "educativo", "otro"] as const
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const clean = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max)
@@ -68,8 +68,10 @@ export async function POST(req: NextRequest) {
   }
 
   const rol = clean(body.rol, 20)
+  // El vecino no tiene organización: ese camino guarda `organizacion` nula.
+  const esCiudadano = rol === "ciudadano"
   const organizacion = clean(body.organizacion, 160)
-  const nombre = clean(body.nombre, 120)
+  const nombre = clean(body.nombre, 120) || (esCiudadano ? "Vecino/a" : "")
   const comuna = clean(body.comuna, 120)
   const email = clean(body.email, 200).toLowerCase()
   const cargo = clean(body.cargo, 120) || null
@@ -81,7 +83,7 @@ export async function POST(req: NextRequest) {
 
   if (!(ROLES as readonly string[]).includes(rol))
     return NextResponse.json({ ok: false, error: "Rol invalido" }, { status: 422 })
-  if (organizacion.length < 2)
+  if (!esCiudadano && organizacion.length < 2)
     return NextResponse.json({ ok: false, error: "Falta la organizacion" }, { status: 422 })
   if (nombre.length < 2)
     return NextResponse.json({ ok: false, error: "Falta el nombre" }, { status: 422 })
@@ -107,7 +109,7 @@ export async function POST(req: NextRequest) {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
   const { error } = await admin.from("program_leads").insert({
-    rol, organizacion, nombre, cargo, comuna, email, whatsapp,
+    rol, organizacion: esCiudadano ? null : organizacion, nombre, cargo, comuna, email, whatsapp,
     tipo_programa: tipo, comercios_estimados: comercios, mensaje, origen,
   })
   if (error) {
@@ -119,7 +121,7 @@ export async function POST(req: NextRequest) {
   const [, emailResult] = await Promise.allSettled([
     addToEmailOctopus({ email, nombre, rol, organizacion, comuna }),
     (async () => {
-      const mail = leadConfirmationEmail({ nombre, organizacion, comuna, rol, tipoPrograma: tipo })
+      const mail = leadConfirmationEmail({ nombre, organizacion: esCiudadano ? null : organizacion, comuna, rol, tipoPrograma: tipo })
       return sendEmail({ to: email, ...mail })
     })(),
   ])

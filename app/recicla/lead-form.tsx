@@ -168,11 +168,11 @@ export function LeadForm() {
 }
 
 function waSimple() {
-  return `https://wa.me/${PHONE}?text=${encodeURIComponent("Hola, acabo de enviar mi solicitud al piloto de EcoCupon Recicla.")}`
+  return `https://wa.me/${PHONE}?text=${encodeURIComponent("Hola, acabo de enviar mi solicitud al piloto de EcoCupon SDR.")}`
 }
 
 function waLink(p: Record<string, string>) {
-  let t = `Hola, quiero postular al piloto de EcoCupon Recicla. Rol: ${p.rol}. Organización: ${p.organizacion}. Comuna: ${p.comuna}.`
+  let t = `Hola, quiero postular al piloto de EcoCupon SDR. Rol: ${p.rol}. Organización: ${p.organizacion}. Comuna: ${p.comuna}.`
   if (p.nombre) t += ` Nombre: ${p.nombre}.`
   if (p.cargo) t += ` Cargo: ${p.cargo}.`
   if (p.email) t += ` Email: ${p.email}.`

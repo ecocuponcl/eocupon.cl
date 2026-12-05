@@ -317,6 +317,11 @@ export default function LandingPage() {
                 ))}
               </div>
             </div>
+
+            <p className="eco-small" style={{ marginTop: "var(--space-xl)" }}>
+              ¿Buscas el programa de reciclaje y recompensas?{" "}
+              <Link href="/recicla">Conoce EcoCupon SDR →</Link>
+            </p>
           </div>
         </section>
 

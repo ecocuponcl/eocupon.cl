@@ -1,29 +1,30 @@
 import type { Metadata } from "next"
 import "./recicla.css"
 import { LeadForm } from "./lead-form"
+import { CitizenSignup } from "./citizen-signup"
 import { ReciclaMotion } from "@/components/recicla-motion"
 
 export const metadata: Metadata = {
-  title: { absolute: "EcoCupon Recicla" },
+  title: { absolute: "EcoCupon · Sistema de Devolución y Recompensa" },
   description:
-    "Programa de incentivos al reciclaje para municipios, marcas y empresas: Recicla-Ya recibe y verifica los materiales, EcoCupon administra cupones y canjes.",
+    "EcoCupon es un Sistema de Devolución y Recompensa: conecta la entrega de materiales reciclables con cupones y beneficios, y mide el impacto para municipios, operadores, comercios y marcas.",
 }
 
 const WA = "https://wa.me/56979540471"
-const WA_TEXT = `${WA}?text=${encodeURIComponent("Hola, quiero saber del programa EcoCupon Recicla")}`
+const WA_TEXT = `${WA}?text=${encodeURIComponent("Hola, quiero saber del programa EcoCupon SDR")}`
 
 export default function ReciclaPage() {
   return (
     <>
       <header className="nav">
         <div className="wrap">
-          <a className="brand" href="#top" aria-label="EcoCupon Recicla, inicio">
-            <span className="dot" aria-hidden="true">♻</span> EcoCupon&nbsp;Recicla
+          <a className="brand" href="#top" aria-label="EcoCupon SDR, inicio">
+            <span className="dot" aria-hidden="true">♻</span> EcoCupon&nbsp;<span className="brand-sdr">SDR</span>
           </a>
           <nav className="nav-links" aria-label="Secciones">
+            <a href="#modelo">Modelo</a>
             <a href="#como">Cómo funciona</a>
             <a href="#para-quien">Para quién</a>
-            <a href="#piloto">Piloto</a>
             <a href="#faq">Preguntas</a>
           </nav>
           <a className="btn btn--primary btn--sm" href="#piloto">Quiero el piloto</a>
@@ -36,22 +37,22 @@ export default function ReciclaPage() {
         <section className="hero">
           <div className="wrap hero-grid">
             <div className="hero-copy">
-              <span className="eyebrow">Programa piloto · 2026</span>
-              <h1>Cada kilo reciclado se convierte en un cupón que usa el comercio de tu comuna.</h1>
-              <p className="lede">EcoCupon Recicla es el programa de incentivos que municipios, marcas y empresas financian.</p>
-              <p className="lede lede-sub">Recicla-Ya recibe y verifica los materiales. EcoCupon administra participantes, cupones y canjes. Tú ves el resultado en un panel.</p>
+              <span className="eyebrow">Sistema de Devolución y Recompensa · Piloto 2026</span>
+              <h1>Cada devolución vuelve como recompensa.</h1>
+              <p className="lede">EcoCupon es un Sistema de Devolución y Recompensa: conecta la recuperación de residuos con incentivos para las personas, beneficios para los comercios y resultados medibles para municipios y operadores.</p>
+              <p className="lede lede-sub">En el piloto, Recicla-Ya opera la recepción y validación de los materiales; EcoCupon administra participantes, recompensas y el panel de indicadores.</p>
               <div className="hero-ctas">
-                <a className="btn btn--primary" href="#piloto">Quiero el piloto en mi comuna</a>
+                <a className="btn btn--primary" href="#piloto">Postular al piloto</a>
                 <a className="btn btn--ghost" href={WA_TEXT} target="_blank" rel="noopener">Hablar por WhatsApp</a>
               </div>
-              <p className="hero-note"><span className="pill">Etapa piloto</span> Sin costo para el comercio · sin app para el vecino · cupos 2026.</p>
+              <p className="hero-note"><span className="pill">Etapa piloto</span> Sin app para el vecino · sin costo para el comercio · cupos 2026.</p>
             </div>
 
             <div className="hero-visual" aria-hidden="true">
               <div className="ticket-stage">
                 <div className="ticket-2" />
                 <div className="ticket float">
-                  <div className="tick-top"><span>Cupón verde</span><span>EcoCupon</span></div>
+                  <div className="tick-top"><span>Recompensa del programa</span><span>EcoCupon SDR</span></div>
                   <div className="big">20%<small>en tu comercio de barrio</small></div>
                   <div className="qr">
                     <svg viewBox="0 0 29 29" width="100%" height="100%" role="presentation">
@@ -83,19 +84,48 @@ export default function ReciclaPage() {
           <div className="wrap"><p className="src">Contexto, no resultados del programa. Fuente: Barómetro del Reciclaje ReSimple–CADEM 2025; SINIA 2022.</p></div>
         </section>
 
-        <section className="section" id="como">
+        <section className="section" id="modelo">
+          <div className="wrap">
+            <div className="head">
+              <span className="eyebrow">El modelo SDR</span>
+              <h2>Residuos, incentivos y resultados en el mismo sistema.</h2>
+              <p>Un Sistema de Devolución y Recompensa conecta a quienes reciclan con quienes reciben esos materiales y con quienes pueden premiarlo. EcoCupon administra ese circuito completo.</p>
+            </div>
+            <div className="sdr">
+              <div className="sdr-actors">
+                <div className="actor"><span className="who">Ciudadanos</span><h3>Devuelven materiales</h3><p>Entregan envases y reciclables en los puntos o campañas del programa.</p></div>
+                <div className="actor"><span className="who">Operadores</span><h3>Reciben y gestionan</h3><p>Recepción, trazabilidad y validación según su propia infraestructura.</p></div>
+                <div className="actor"><span className="who">Comercios</span><h3>Ofrecen recompensas</h3><p>Atraen clientes con beneficios canjeables en el barrio.</p></div>
+                <div className="actor"><span className="who">Municipios</span><h3>Impulsan y financian</h3><p>Activan campañas y miden la participación en el territorio.</p></div>
+              </div>
+              <div className="sdr-core">
+                <span className="eyebrow">Plataforma EcoCupon</span>
+                <div className="sdr-flow"><span>Registro</span><span>Validación</span><span>Recompensas</span><span>Canjes</span><span>Indicadores</span></div>
+              </div>
+              <div className="sdr-impact">
+                <b>Impacto ambiental, social y económico medible.</b>
+                <span>Kilos recuperados, entregas validadas, recompensas canjeadas y comercio local activado.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section section--tight" id="como">
           <div className="wrap">
             <div className="head">
               <span className="eyebrow">Cómo funciona</span>
-              <h2>Cuatro pasos, sin app para el vecino.</h2>
-              <p>Cada parte hace lo suyo. Nadie duplica trabajo y el resultado queda medido.</p>
+              <h2>Qué pasa en cada entrega.</h2>
+              <p>Seis pasos, sin app para el vecino. Cada parte hace lo suyo y el resultado queda medido.</p>
             </div>
-            <div className="steps">
-              <div className="step"><span className="num">PASO 01</span><h3>El vecino recicla</h3><p>Lleva sus materiales a un punto o registra su entrega desde el link del programa.</p><span className="who">Vecino</span></div>
-              <div className="step"><span className="num">PASO 02</span><h3>Recicla-Ya verifica</h3><p>Recibe los materiales y valida el tipo y los kilos de cada entrega.</p><span className="who">Recicla-Ya</span></div>
-              <div className="step"><span className="num">PASO 03</span><h3>Se emite el cupón</h3><p>EcoCupon asigna un cupón con código y QR al participante.</p><span className="who">EcoCupon</span></div>
-              <div className="step"><span className="num">PASO 04</span><h3>Se canjea</h3><p>El vecino lo usa en un comercio del programa y el local confirma el canje.</p><span className="who">Comercio</span></div>
+            <div className="steps steps--six">
+              <div className="step"><span className="num">PASO 01</span><h3>Participación</h3><p>El vecino encuentra una campaña o un punto de recepción cerca de casa.</p><span className="who">Ciudadano</span></div>
+              <div className="step"><span className="num">PASO 02</span><h3>Devolución</h3><p>Entrega sus materiales mediante el sistema que define el operador.</p><span className="who">Ciudadano</span></div>
+              <div className="step"><span className="num">PASO 03</span><h3>Validación</h3><p>Se registra la entrega y se valida la participación del vecino.</p><span className="who">Operador aliado</span></div>
+              <div className="step"><span className="num">PASO 04</span><h3>Recompensa</h3><p>Recibe puntos, saldo o cupones según las reglas de la campaña.</p><span className="who">EcoCupon</span></div>
+              <div className="step"><span className="num">PASO 05</span><h3>Canje</h3><p>Usa el beneficio en un comercio aliado y el local confirma el canje.</p><span className="who">Comercio</span></div>
+              <div className="step"><span className="num">PASO 06</span><h3>Medición</h3><p>Municipio, operador y patrocinador consultan los indicadores del período.</p><span className="who">Municipio / patrocinador</span></div>
             </div>
+            <p className="steps-note">La validación se adapta a la infraestructura y trazabilidad de cada operador: no todas las entregas se validan igual. En el piloto, Recicla-Ya recibe los materiales y valida tipo y kilos.</p>
           </div>
         </section>
 
@@ -103,42 +133,53 @@ export default function ReciclaPage() {
           <div className="wrap">
             <div className="head">
               <span className="eyebrow">Para quién</span>
-              <h2>Tres compradores, tres motivos.</h2>
-              <p>El programa se adapta a lo que cada uno necesita mostrar y lograr.</p>
+              <h2>Un sistema que le sirve a cada parte.</h2>
+              <p>Cada actor entra con un motivo distinto; el programa se adapta a lo que necesita mostrar y lograr.</p>
             </div>
-            <div className="aud-grid">
+            <div className="aud-grid aud-grid--quad">
               <div className="aud aud--feat">
-                <span className="tag">Municipios</span>
+                <span className="tag">Municipios y operadores</span>
                 <h3>Activa el reciclaje y muéstralo con datos.</h3>
-                <p>Para direcciones de medio ambiente que necesitan resultados visibles en el territorio.</p>
+                <p>Para municipios y operadores que necesitan participación visible y resultados verificables en el territorio.</p>
                 <ul>
                   <li>Canjes y kilos verificados, por período</li>
                   <li>Comercio local activado, no solo puntos limpios</li>
                   <li>Reporte para rendición y comunicación</li>
                 </ul>
-                <a className="btn" href="#piloto">Postular mi comuna</a>
+                <a className="btn" href="#piloto">Postular mi comuna u operación</a>
               </div>
               <div className="aud">
-                <span className="tag">Marcas</span>
+                <span className="tag">Empresas y marcas</span>
                 <h3>Propósito que se ve en la calle y se mide.</h3>
-                <p>Para marcas de consumo que quieren activar su promesa de sostenibilidad en el punto de venta.</p>
+                <p>Para marcas que quieren financiar campañas de sostenibilidad con resultados verificables.</p>
                 <ul>
                   <li>Activación territorial con comercios locales</li>
                   <li>Datos de participación y canjes para tu reporte</li>
                   <li>Contenido real, sin testimonios inventados</li>
                 </ul>
-                <a className="btn btn--primary" href="#piloto">Quiero activar mi marca</a>
+                <a className="btn btn--primary" href="#piloto">Activar mi marca</a>
               </div>
               <div className="aud">
-                <span className="tag">Empresas</span>
-                <h3>Recolección con retorno para tus clientes.</h3>
-                <p>Para retail y operaciones que ya reciben materiales y quieren devolver valor.</p>
+                <span className="tag">Comercios</span>
+                <h3>Entra como punto de canje.</h3>
+                <p>Atrae clientes del programa con una recompensa que tú defines. Sin costo por participar.</p>
                 <ul>
-                  <li>Incentivo para quien recicla en tu local</li>
-                  <li>Cupones administrados, sin operar la logística</li>
-                  <li>Kilos verificados por Recicla-Ya</li>
+                  <li>Beneficio canjeable en tu local</li>
+                  <li>Canjes confirmados y visibles</li>
+                  <li>Sin operar la logística del reciclaje</li>
                 </ul>
-                <a className="btn btn--primary" href="#piloto">Sumar mi empresa</a>
+                <a className="btn btn--primary" href="#piloto">Sumar mi comercio</a>
+              </div>
+              <div className="aud">
+                <span className="tag">Ciudadanos</span>
+                <h3>Convierte tus entregas en beneficios.</h3>
+                <p>Para vecinos que ya reciclan o quieren empezar, sin descargar una app.</p>
+                <ul>
+                  <li>Recompensas por entregas validadas</li>
+                  <li>Canje en comercios de la comuna</li>
+                  <li>Sin app: link o QR</li>
+                </ul>
+                <a className="btn btn--primary" href="#vecinos">Quiero participar</a>
               </div>
             </div>
           </div>
@@ -148,13 +189,13 @@ export default function ReciclaPage() {
           <div className="wrap panel-wrap">
             <div className="panel-copy">
               <span className="eyebrow">Para quien financia</span>
-              <h2>El número que importa: canjes. Y los kilos, verificados.</h2>
-              <p>No vistas ni compartidos. Canjes confirmados por el comercio, atribuidos al programa, y kilos validados por Recicla-Ya. Lo que un municipio puede rendir y una marca puede reportar.</p>
+              <h2>El número que importa: canjes confirmados. Y los kilos, verificados.</h2>
+              <p>No vistas ni compartidos. Canjes confirmados por el comercio, atribuidos al programa, y kilos validados por el operador. Lo que un municipio puede rendir y una marca puede reportar.</p>
               <div className="chips">
                 <span className="chip">Canjes por comercio</span><span className="chip">Kilos por material</span><span className="chip">Export CSV</span><span className="chip">Por período</span>
               </div>
             </div>
-            <div className="panel" aria-label="Ejemplo de panel del operador">
+            <div className="panel" aria-label="Ejemplo de panel del programa">
               <div className="panel-top"><span className="t">Programa · comuna piloto</span><span className="badge">Ejemplo</span></div>
               <div className="metrics">
                 <div className="metric"><b data-count-to="128">128</b><span>canjes del mes</span></div>
@@ -171,18 +212,82 @@ export default function ReciclaPage() {
           </div>
         </section>
 
-        <section className="section section--tight">
+        <section className="section section--tight" id="reparto">
           <div className="wrap split">
             <div className="head" style={{ marginBottom: 0 }}>
               <span className="eyebrow">Cómo se reparte el trabajo</span>
-              <h2>Una alianza, no un software suelto.</h2>
+              <h2>Una alianza operativa, no un software suelto.</h2>
               <p>EcoCupon no reemplaza la operación de reciclaje: la conecta con incentivos y comercios.</p>
             </div>
             <div className="split-table">
-              <div className="split-row"><div className="k">Municipio / marca</div><div className="v">Financia el programa, define territorio y materiales, y recibe el reporte.</div></div>
-              <div className="split-row"><div className="k">Recicla-Ya</div><div className="v">Recibe los materiales y verifica tipo y kilos de cada entrega.</div></div>
-              <div className="split-row"><div className="k">EcoCupon</div><div className="v">Administra participantes, comercios, cupones, canjes y el panel.</div></div>
-              <div className="split-row"><div className="k">Comercio local</div><div className="v">Entrega el descuento y confirma el canje. No paga por participar.</div></div>
+              <div className="split-row"><div className="k">Municipio / patrocinador</div><div className="v">Financia el programa, define territorio y materiales, y recibe el reporte.</div></div>
+              <div className="split-row"><div className="k">Operador aliado</div><div className="v">Recibe los materiales y valida tipo y kilos de cada entrega. En el piloto, Recicla-Ya.</div></div>
+              <div className="split-row"><div className="k">EcoCupon</div><div className="v">Administra participantes, comercios, recompensas, canjes y el panel de indicadores.</div></div>
+              <div className="split-row"><div className="k">Comercio local</div><div className="v">Entrega la recompensa y confirma el canje. No paga por participar.</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section section--tight" id="ingresos">
+          <div className="wrap">
+            <div className="head">
+              <span className="eyebrow">Cómo se sostiene</span>
+              <h2>El programa se financia con participación, no con publicidad suelta.</h2>
+              <p>Cuatro líneas de ingreso sostienen la plataforma. Ninguna depende de vender impresiones: todas financian la actividad que genera valor.</p>
+            </div>
+            <div className="rev-grid">
+              <div className="rev"><span className="num">01</span><h3>Licencia SaaS</h3><p>Municipios y operadores pagan por usar la plataforma, administrar campañas y consultar indicadores.</p><span className="rev-tag">Recurrente</span></div>
+              <div className="rev"><span className="num">02</span><h3>Patrocinios</h3><p>Empresas financian campañas, recompensas y participación ciudadana.</p><span className="rev-tag">Campañas</span></div>
+              <div className="rev"><span className="num">03</span><h3>Publicidad comercial</h3><p>Comercios pagan por posicionamiento, visibilidad y acceso a campañas de beneficios.</p><span className="rev-tag">Comercios</span></div>
+              <div className="rev"><span className="num">04</span><h3>Servicios tecnológicos</h3><p>Integraciones, APIs, reportes, automatizaciones y conexión con operadores.</p><span className="rev-tag">Proyectos</span></div>
+            </div>
+
+            <div className="split" style={{ marginTop: "clamp(28px,4vw,44px)" }}>
+              <div className="head" style={{ marginBottom: 0 }}>
+                <span className="eyebrow">Formatos de patrocinio</span>
+                <h2>Quién puede financiar una campaña.</h2>
+                <p>Cada formato asigna un rol claro al patrocinador y deja el resultado medible.</p>
+              </div>
+              <div className="split-table">
+                <div className="split-row"><div className="k">Campaña SDR</div><div className="v">Grandes empresas patrocinan un programa completo de devolución y recompensa.</div></div>
+                <div className="split-row"><div className="k">Recompensas</div><div className="v">Marcas y fabricantes financian el catálogo de beneficios que reciben los participantes.</div></div>
+                <div className="split-row"><div className="k">Comercio destacado</div><div className="v">Comercios pagan por posicionamiento dentro del catálogo y las campañas.</div></div>
+                <div className="split-row"><div className="k">Campaña territorial</div><div className="v">Municipios financian campañas acotadas a una comuna o zona.</div></div>
+                <div className="split-row"><div className="k">Recuperación</div><div className="v">Operadores y productores financian la recuperación de un material específico.</div></div>
+                <div className="split-row"><div className="k">Difusión</div><div className="v">Fundaciones y organizaciones difunden iniciativas ambientales dentro del medio.</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="section" id="estado">
+          <div className="wrap">
+            <div className="head">
+              <span className="eyebrow">Estado del producto</span>
+              <h2>Qué ya funciona, qué estamos conectando y qué falta desarrollar.</h2>
+              <p>Preferimos decirlo antes de que lo preguntes: una visión amplia no debería sonar a funcionalidades que todavía no existen.</p>
+            </div>
+            <div className="state-grid">
+              <div className="state-col state-col--ok">
+                <span className="state-tag">Ya implementado</span>
+                <ul><li>Registro de participantes</li><li>Cupones con código y QR</li><li>Recompensas y canjes</li><li>Panel de indicadores</li></ul>
+              </div>
+              <div className="state-col">
+                <span className="state-tag">En conexión</span>
+                <ul><li>Validación de devoluciones con operadores</li><li>Trazabilidad de kilos por material</li><li>Acuerdos operativos del piloto</li></ul>
+              </div>
+              <div className="state-col">
+                <span className="state-tag">En desarrollo comercial</span>
+                <ul><li>Campañas patrocinadas</li><li>Catálogo de recompensas</li><li>Reportes de impacto verificable</li></ul>
+              </div>
+            </div>
+            <div className="editorial">
+              <span className="eyebrow">El medio EcoCupon</span>
+              <p>El sitio también será el lugar donde se explica y se activa el SDR. Estas son las secciones que lo ordenan:</p>
+              <div className="editorial-grid">
+                <span>Aprende a reciclar</span><span>Dónde devolver</span><span>Recompensas</span>
+                <span>Comercios aliados</span><span>Campañas y comunidad</span><span>Nuestro impacto</span>
+              </div>
             </div>
           </div>
         </section>
@@ -192,7 +297,7 @@ export default function ReciclaPage() {
             <div className="offer">
               <div>
                 <span className="eyebrow" style={{ color: "#CFE8C6" }}>Oferta de piloto</span>
-                <h2>90 días para probarlo en una comuna.</h2>
+                <h2>90 días para probar el SDR en una comuna.</h2>
                 <p>Un piloto acotado, con alcance definido y sin costo para los comercios. Al cierre recibes el reporte de canjes y kilos.</p>
                 <ul>
                   <li>1 comuna o territorio, hasta 20 comercios</li>
@@ -214,7 +319,7 @@ export default function ReciclaPage() {
           <div className="wrap pilot-grid">
             <div className="pilot-copy">
               <span className="eyebrow">Postulación al piloto</span>
-              <h2>Cuéntanos tu comuna o tu marca.</h2>
+              <h2>Cuéntanos tu comuna, tu operación o tu marca.</h2>
               <p>Déjanos tus datos y te contactamos para definir alcance, comercios y fechas. Si prefieres, escríbenos directo por WhatsApp.</p>
               <div className="contact-lines">
                 <span className="eyebrow" style={{ color: "var(--muted)" }}>Contacto directo</span>
@@ -227,15 +332,28 @@ export default function ReciclaPage() {
           </div>
         </section>
 
+        <section className="section section--tight vecinos" id="vecinos">
+          <div className="wrap vecinos-grid">
+            <div className="head" style={{ marginBottom: 0 }}>
+              <span className="eyebrow">Para vecinos</span>
+              <h2>¿Quieres participar cuando llegue a tu comuna?</h2>
+              <p>Déjanos tu comuna y tu email. Te avisamos cuando abramos un programa cerca, sin crear una cuenta ni descargar una app.</p>
+            </div>
+            <CitizenSignup />
+          </div>
+        </section>
+
         <section className="section" id="faq">
           <div className="wrap">
             <div className="head"><span className="eyebrow">Preguntas</span><h2>Lo que suelen preguntar.</h2></div>
             <div className="faq">
+              <div className="qa"><h3>¿Qué es un SDR?</h3><p>Un Sistema de Devolución y Recompensa: la persona entrega materiales reciclables, la entrega se valida y recibe un beneficio por participar. EcoCupon administra ese circuito y lo mide.</p></div>
               <div className="qa"><h3>¿Cuánto paga el comercio?</h3><p>Nada dentro del programa. El descuento es su aporte; la plataforma la financia el municipio, la marca o la empresa.</p></div>
-              <div className="qa"><h3>¿El vecino descarga una app?</h3><p>No. Usa un link o un QR y recibe el cupón en el navegador del celular.</p></div>
-              <div className="qa"><h3>¿Quién verifica los kilos?</h3><p>Recicla-Ya recibe los materiales y valida tipo y kilos. EcoCupon registra los canjes asociados.</p></div>
-              <div className="qa"><h3>¿Cómo evitan el fraude?</h3><p>Un canje por período por cupón, límite total configurable y confirmación del comercio. En fase 2, validación por el operador.</p></div>
+              <div className="qa"><h3>¿El vecino descarga una app?</h3><p>No. Usa un link o un QR y recibe la recompensa en el navegador del celular.</p></div>
+              <div className="qa"><h3>¿Quién verifica los kilos?</h3><p>El operador aliado recibe los materiales y valida tipo y kilos. En el piloto lo hace Recicla-Ya; EcoCupon registra los canjes asociados.</p></div>
+              <div className="qa"><h3>¿Cómo evitan el fraude?</h3><p>Un canje por período por recompensa, límite total configurable y confirmación del comercio. La validación de la entrega se adapta a la trazabilidad de cada operador.</p></div>
               <div className="qa"><h3>¿Ya tienen clientes o resultados?</h3><p>No. Estamos abriendo el primer piloto. No presentamos convenios ni cifras que todavía no existen.</p></div>
+              <div className="qa"><h3>¿Cómo gana dinero EcoCupon?</h3><p>Con cuatro líneas: licencia SaaS para municipios y operadores, patrocinios de campañas, publicidad comercial de comercios y servicios tecnológicos.</p></div>
               <div className="qa"><h3>¿Dónde opera?</h3><p>Piloto 2026 en la Región Metropolitana y regiones según demanda. Empezamos con una comuna a la vez.</p></div>
             </div>
           </div>
@@ -245,8 +363,8 @@ export default function ReciclaPage() {
       <footer>
         <div className="wrap">
           <div>
-            <div className="brand" style={{ color: "var(--ink)", marginBottom: 10 }}><span className="dot" aria-hidden="true">♻</span> EcoCupon Recicla</div>
-            <p>Incentivos al reciclaje para comunas y marcas. Una alianza entre EcoCupon y Recicla-Ya.</p>
+            <div className="brand" style={{ color: "var(--ink)", marginBottom: 10 }}><span className="dot" aria-hidden="true">♻</span> EcoCupon <span className="brand-sdr">SDR</span></div>
+            <p>Sistema de Devolución y Recompensa para comunas, operadores y marcas. En el piloto, con Recicla-Ya como operador aliado.</p>
           </div>
           <div>
             <h4>Contacto</h4>
@@ -264,7 +382,7 @@ export default function ReciclaPage() {
           </div>
         </div>
         <div className="wrap foot-bottom">
-          <span>© 2026 EcoCupon Recicla · Programa piloto</span>
+          <span>© 2026 EcoCupon SDR · Programa piloto</span>
           <a href="/cupones">¿Solo buscas cupones? Ve al producto de cupones →</a>
         </div>
       </footer>

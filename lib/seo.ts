@@ -93,7 +93,7 @@ export function organizationJsonLd() {
       height: 180,
     },
     description:
-      'EcoCupon es una plataforma chilena para que los comercios creen cupones de descuento con código y QR, los compartan por WhatsApp y midan sus vistas y compartidos.',
+      'EcoCupon es un Sistema de Devolución y Recompensa: conecta la entrega de materiales reciclables con cupones y beneficios, y mide el impacto para municipios, operadores, comercios y marcas.',
     areaServed: { '@type': 'Country', name: 'Chile' },
     contactPoint: [
       {

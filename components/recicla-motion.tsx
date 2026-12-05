@@ -138,8 +138,14 @@ export function ReciclaMotion() {
       rise(".stats .stat", ".stats", { stagger: 0.1 })
       countersIn(".stats")
 
+      rise("#modelo .head", "#modelo .head", { stagger: 0 })
+      rise(".actor", ".sdr-actors", { stagger: 0.08 })
+      rise(".sdr-core", ".sdr-core", { stagger: 0 })
+      rise(".sdr-impact", ".sdr-impact", { stagger: 0 })
+
       rise("#como .head", "#como .head", { stagger: 0 })
       rise(".steps .step", ".steps")
+      rise(".steps-note", ".steps-note", { stagger: 0 })
 
       rise("#para-quien .head", "#para-quien .head", { stagger: 0 })
       rise(".aud", ".aud-grid", { stagger: 0.1 })
@@ -156,13 +162,25 @@ export function ReciclaMotion() {
       })
       rise(".panel-copy > *", ".panel-wrap", { stagger: 0.08 })
 
-      rise(".split .head", ".split .head", { stagger: 0 })
-      rise(".split-row", ".split-table", { x: -14, y: 0, stagger: 0.07 })
+      rise("#reparto .head", "#reparto .head", { stagger: 0 })
+      rise("#reparto .split-row", "#reparto .split-table", { x: -14, y: 0, stagger: 0.07 })
+
+      rise("#ingresos .head", "#ingresos .head", { stagger: 0 })
+      rise(".rev", ".rev-grid", { stagger: 0.08 })
+      rise("#ingresos .split .head", "#ingresos .split .head", { stagger: 0 })
+      rise("#ingresos .split-row", "#ingresos .split-table", { x: -14, y: 0, stagger: 0.05 })
+
+      rise("#estado .head", "#estado .head", { stagger: 0 })
+      rise(".state-col", ".state-grid", { stagger: 0.08 })
+      rise(".editorial", ".editorial", { stagger: 0 })
 
       rise(".offer", ".offer", { stagger: 0, duration: 0.65 })
 
       rise(".pilot-copy > *", ".pilot-grid", { stagger: 0.07 })
-      rise("form.card", "form.card", { stagger: 0, y: RISE + 8 })
+      rise("#piloto form.card", "#piloto", { stagger: 0, y: RISE + 8 })
+
+      rise("#vecinos .head", "#vecinos .head", { stagger: 0 })
+      rise("#vecinos form.card", "#vecinos", { stagger: 0, y: RISE + 8 })
 
       rise("#faq .head", "#faq .head", { stagger: 0 })
       rise(".qa", ".faq", { stagger: 0.06 })

@@ -155,6 +155,19 @@ export default function PreciosPage() {
               ))}
             </div>
 
+            <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
+              <h2 className="eco-h2">¿Eres municipio, operador, marca o empresa?</h2>
+              <p className="eco-lead">
+                Los planes de arriba son para comercios. El programa EcoCupon SDR —devolución de
+                materiales y recompensas— se cotiza según el alcance de la campaña.
+              </p>
+              <div>
+                <Link href="/recicla#piloto" className="eco-btn">
+                  Ver el programa SDR
+                </Link>
+              </div>
+            </div>
+
             <div className="eco-faq">
               <h2 className="eco-faq__title">Preguntas frecuentes</h2>
               <div className="eco-faq__list">
