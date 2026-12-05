@@ -1,4 +1,8 @@
-import ReciclaPage, { metadata } from "./recicla/page"
+import { pageMetadata } from "@/lib/seo"
+import { LandingSdr, SDR_META } from "./recicla/landing"
 
-export { metadata }
-export default ReciclaPage
+export const metadata = pageMetadata({ ...SDR_META, path: "/" })
+
+export default function HomePage() {
+  return <LandingSdr />
+}

@@ -18,6 +18,7 @@ export function EcoFooter() {
             <Link href="/recicla">Programa SDR</Link>
             <Link href="/precios">Precios</Link>
             <Link href="/cuponera">Cuponera</Link>
+            <Link href="/recomendados">Recomendados</Link>
             <Link href="/contacto">Contacto</Link>
             <Link href="/condiciones">Términos</Link>
             <Link href="/privacidad">Privacidad</Link>

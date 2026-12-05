@@ -46,7 +46,7 @@ export default function ContactoPage() {
               </p>
             </div>
 
-            <div style={{ marginTop: "var(--space-2xl)", maxWidth: "40rem" }}>
+            <div style={{ marginTop: "var(--space-2xl)" }}>
               <dl className="eco-dl">
                 <div className="eco-dl__pair">
                   <dt>WhatsApp</dt>

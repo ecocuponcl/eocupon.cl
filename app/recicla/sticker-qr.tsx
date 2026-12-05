@@ -1,3 +1,5 @@
+import { QrMark } from "./qr-mark"
+
 /**
  * Ilustración del producto: un contenedor de punto de reciclaje con el sticker
  * QR aplicado. No es una foto de una instalación real; el texto que la acompaña
@@ -34,6 +36,18 @@ export function StickerQR() {
           </g>
         </g>
       </svg>
+    </div>
+  )
+}
+
+/** El sticker suelto: la pieza física que se pega en el punto. */
+export function QrSticker() {
+  return (
+    <div className="qr-stick" aria-hidden="true">
+      <div className="qr-stick__face">
+        <QrMark />
+      </div>
+      <span className="qr-stick__word">EcoCupon</span>
     </div>
   )
 }

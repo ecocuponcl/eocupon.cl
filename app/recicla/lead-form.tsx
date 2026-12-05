@@ -137,7 +137,7 @@ export function LeadForm() {
       </label>
 
       <div className="form-actions">
-        <button className="btn btn--wa" type="submit" disabled={enviando}>
+        <button className="btn btn--primary" type="submit" disabled={enviando}>
           {enviando ? "Enviando…" : "Enviar solicitud"}
         </button>
       </div>
@@ -156,7 +156,7 @@ export function LeadForm() {
       {result.kind === "err" && (
         <div className="form-result show err" role="status" aria-live="polite">
           <p>{result.message} Envía los mismos datos por WhatsApp:</p>
-          <a className="btn btn--wa" href={result.waHref} target="_blank" rel="noopener">Enviar por WhatsApp</a>
+          <a className="btn btn--primary" href={result.waHref} target="_blank" rel="noopener">Enviar por WhatsApp</a>
         </div>
       )}
 
