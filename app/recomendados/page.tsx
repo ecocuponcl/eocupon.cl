@@ -6,12 +6,19 @@ import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { RECOMENDADOS, type Recomendado } from "@/lib/catalogo-afiliado"
 import { pageMetadata } from "@/lib/seo"
+import { SITE_URL } from "@/lib/site-url"
 
 export const metadata = pageMetadata({
   title: "Recomendados",
   description:
     "Productos que usamos y recomendamos, con enlace directo a Mercado Libre. Enlaces de afiliado: EcoCupon puede recibir una comisión y el precio que pagas es el mismo.",
   path: "/recomendados",
+  image: {
+    url: `${SITE_URL}/recomendados-og.png`,
+    width: 1200,
+    height: 630,
+    alt: "Recomendados de EcoCupon: productos que usamos, con enlace a Mercado Libre",
+  },
 })
 
 const ORDEN = ["Energía", "Clima", "Audio", "Hogar", "Automotriz", "Vestuario"]
