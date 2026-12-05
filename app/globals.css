@@ -131,6 +131,11 @@ body {
   overflow-x: clip;
 }
 
+/* El nav es sticky: deja aire al saltar a una ancla. */
+html {
+  scroll-padding-top: 5rem;
+}
+
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;

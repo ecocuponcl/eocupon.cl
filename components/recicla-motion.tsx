@@ -47,9 +47,9 @@ function countTo(el: HTMLElement) {
  *   Eso retrasa el LCP: el texto no se pinta hasta que la línea sale de la
  *   máscara. Si algún día importan los Core Web Vitals, la versión barata es
  *   sacar la máscara y dejar sólo el desplazamiento.
- * - `.ticket` no se toca: su transform lo gobierna el `@keyframes float` de
- *   recicla.css, y mezclar los dos deja el ticket temblando. El parallax va en
- *   `.hero-visual`, que es su contenedor, no en el ticket.
+ * - La ilustración del sticker no tiene animación CSS propia: su entrada y el
+ *   parallax los gobierna este archivo. El parallax va en `.hero-visual`, que es
+ *   su contenedor, no en `.sticker-stage`.
  */
 export function ReciclaMotion() {
   useGSAP(() => {
@@ -117,13 +117,12 @@ export function ReciclaMotion() {
           0.12,
         )
         .from(
-          q(".ticket-stage"),
+          q(".hero-visual .sticker-stage"),
           { y: RISE + 10, autoAlpha: 0, scale: 0.96, duration: 0.75 },
           0.2,
         )
-        .from(q(".ticket-2"), { autoAlpha: 0 }, "<")
 
-      // Parallax del cupón: se queda atrás mientras la portada sale de pantalla.
+      // Parallax de la ilustración: se queda atrás mientras la portada sale de pantalla.
       gsap.to(q(".hero-visual"), {
         yPercent: -18,
         ease: "none",
@@ -138,10 +137,8 @@ export function ReciclaMotion() {
       rise(".stats .stat", ".stats", { stagger: 0.1 })
       countersIn(".stats")
 
-      rise("#modelo .head", "#modelo .head", { stagger: 0 })
-      rise(".actor", ".sdr-actors", { stagger: 0.08 })
-      rise(".sdr-core", ".sdr-core", { stagger: 0 })
-      rise(".sdr-impact", ".sdr-impact", { stagger: 0 })
+      rise("#sticker .sticker-copy > *", "#sticker", { stagger: 0.07 })
+      rise("#sticker .sticker-fig", "#sticker", { stagger: 0, y: RISE + 8 })
 
       rise("#como .head", "#como .head", { stagger: 0 })
       rise(".steps .step", ".steps")
@@ -165,10 +162,11 @@ export function ReciclaMotion() {
       rise("#reparto .head", "#reparto .head", { stagger: 0 })
       rise("#reparto .split-row", "#reparto .split-table", { x: -14, y: 0, stagger: 0.07 })
 
-      rise("#ingresos .head", "#ingresos .head", { stagger: 0 })
-      rise(".rev", ".rev-grid", { stagger: 0.08 })
-      rise("#ingresos .split .head", "#ingresos .split .head", { stagger: 0 })
-      rise("#ingresos .split-row", "#ingresos .split-table", { x: -14, y: 0, stagger: 0.05 })
+      rise("#servicio .head", "#servicio .head", { stagger: 0 })
+      rise(".svc", ".svc-grid", { stagger: 0.08 })
+      rise(".svc-cta", ".svc-cta", { stagger: 0 })
+      rise("#servicio .split .head", "#servicio .split .head", { stagger: 0 })
+      rise("#servicio .split-row", "#servicio .split-table", { x: -14, y: 0, stagger: 0.05 })
 
       rise("#estado .head", "#estado .head", { stagger: 0 })
       rise(".state-col", ".state-grid", { stagger: 0.08 })

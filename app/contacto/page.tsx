@@ -15,7 +15,7 @@ import {
 export const metadata = pageMetadata({
   title: "Contacto",
   description:
-    "Contacta a EcoCupon por WhatsApp o correo. Respondemos dudas sobre cupones, planes y el uso de la plataforma en Chile.",
+    "Contacta a EcoCupon por WhatsApp o correo. Respondemos dudas sobre cupones, planes y propuestas de programas de reciclaje con recompensas en Chile.",
   path: "/contacto",
 })
 
@@ -74,8 +74,11 @@ export default function ContactoPage() {
                 </div>
               </dl>
 
-              <div style={{ marginTop: "var(--space-xl)" }}>
-                <a href={whatsappConMensaje} className="eco-btn eco-btn--primary">
+              <div style={{ marginTop: "var(--space-xl)", display: "flex", flexWrap: "wrap", gap: "var(--space-sm)" }}>
+                <Link href="/recicla#piloto" className="eco-btn eco-btn--primary">
+                  Solicitar propuesta comercial
+                </Link>
+                <a href={whatsappConMensaje} className="eco-btn">
                   Escribir por WhatsApp
                 </a>
               </div>
@@ -94,10 +97,18 @@ export default function ContactoPage() {
                 descuento, código y QR, lo compartes por WhatsApp o como imagen, y ves cuántas
                 personas lo vieron y lo compartieron.
               </p>
+              <p className="eco-body" style={{ marginTop: "var(--space-md)" }}>
+                También opera un Sistema de Devolución y Recompensa para empresas de reciclaje y
+                operadores: stickers QR que identifican cada punto de recepción y una plataforma
+                para administrar participantes, actividad y beneficios.
+              </p>
             </div>
-            <div style={{ marginTop: "var(--space-xl)" }}>
+            <div style={{ marginTop: "var(--space-xl)", display: "flex", flexWrap: "wrap", gap: "var(--space-sm)" }}>
               <Link href="/precios" className="eco-btn">
                 Ver planes y precios
+              </Link>
+              <Link href="/recicla" className="eco-btn">
+                Conocer el programa SDR
               </Link>
             </div>
           </div>
