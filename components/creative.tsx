@@ -61,7 +61,7 @@ export function Creative({couponId}:{couponId:string}) {
       {balance && <p>{balance.demo?"Simulación local · ":""}Saldo mensual de {balance.remaining} unidades</p>}
       <input aria-label="Foto del producto" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy}
         onChange={e=>{setFile(e.target.files?.[0]);setView(undefined);setUrl("");job.current={key:"",photo:"",id:""}}}/>
-      <Button disabled={busy||!file||!balance||(!balance.remaining && (!job.current.key||!!view))}
+      <Button disabled={busy||!file||!balance||!balance.remaining}
         onClick={()=>run(generate)}>{busy?"Procesando…":view?"Regenerar · 1 unidad":"Generar · 1 unidad"}</Button>
       {view && current && <>
         <div className="flex gap-2 justify-center">{view.pieces.map((p,i)=>
