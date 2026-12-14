@@ -8,6 +8,10 @@ export const revalidate = 3600
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const estaticas: MetadataRoute.Sitemap = [
     { url: `${SITE_URL}/`, priority: 1, changeFrequency: "weekly" },
+    { url: `${SITE_URL}/stickers`, priority: 0.7, changeFrequency: "monthly" },
+    { url: `${SITE_URL}/reciclaje`, priority: 0.7, changeFrequency: "monthly" },
+    { url: `${SITE_URL}/creative`, priority: 0.7, changeFrequency: "monthly" },
+    { url: `${SITE_URL}/integraciones`, priority: 0.7, changeFrequency: "monthly" },
     { url: `${SITE_URL}/precios`, priority: 0.8, changeFrequency: "monthly" },
     { url: `${SITE_URL}/cuponera`, priority: 0.8, changeFrequency: "daily" },
     { url: `${SITE_URL}/recomendados`, priority: 0.6, changeFrequency: "weekly" },

@@ -93,7 +93,7 @@ export function organizationJsonLd() {
       height: 180,
     },
     description:
-      'EcoCupon es un Sistema de Devolución y Recompensa: conecta la entrega de materiales reciclables con cupones y beneficios, y mide el impacto para municipios, operadores, comercios y marcas.',
+      'EcoCupón conecta comercios y clientes mediante stickers QR, descuentos, fidelización y programas de recompensas.',
     areaServed: { '@type': 'Country', name: 'Chile' },
     contactPoint: [
       {

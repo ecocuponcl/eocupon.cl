@@ -15,7 +15,10 @@ export function EcoFooter() {
           </Link>
 
           <nav className="eco-footer__links" aria-label="Pie de página">
-            <Link href="/recicla">Programa SDR</Link>
+            <Link href="/stickers">Stickers QR</Link>
+            <Link href="/creative">Creative · Piloto</Link>
+            <Link href="/integraciones">Integraciones</Link>
+            <Link href="/reciclaje">Reciclaje SDR</Link>
             <Link href="/precios">Precios</Link>
             <Link href="/cuponera">Cuponera</Link>
             <Link href="/recomendados">Recomendados</Link>
