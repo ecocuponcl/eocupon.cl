@@ -1,1 +1,27 @@
-{"name":"ecocupon-mcp","version":"1.0.0","type":"module","private":true,"engines":{"node":">=22"},"scripts":{"start":"node server.mjs","test":"node --test server.test.mjs"},"dependencies":{"@modelcontextprotocol/sdk":"^1.32.2","zod":"3.25"}}
+{
+  "name": "ecocupon-mcp",
+  "version": "1.0.0-beta.1",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test server.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "qrcode": "^1.5.4",
+    "zod": "3.25"
+  },
+  "bin": {
+    "ecocupon-mcp": "server.mjs"
+  },
+  "files": [
+    "server.mjs",
+    "check.mjs",
+    "demo.mjs",
+    "README.md"
+  ]
+}

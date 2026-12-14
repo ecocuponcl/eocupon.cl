@@ -1,7 +1,13 @@
+#!/usr/bin/env node
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod"
 
+if (process.argv.includes("--check")) {
+  await import("./check.mjs")
+  process.exit(0)
+}
+const simulation = process.argv.includes("--demo")
 const server = new McpServer({ name: "ecocupon", version: "1.0.0" })
 const scopes = new Set((process.env.ECOCUPON_SCOPES || "").split(",").map(s => s.trim()))
 const id = z.string().uuid()
@@ -10,6 +16,7 @@ const coupons = "/api/mcp/coupons"
 const creative = "/api/creative/"
 
 async function request(path, body, extra = {}) {
+  if (simulation) return (await import("./demo.mjs")).demo(path,body,extra)
   const token = process.env.ECOCUPON_ACCESS_TOKEN
   const base = process.env.ECOCUPON_URL
   if (!base || !token) throw new Error("Configura ECOCUPON_URL y ECOCUPON_ACCESS_TOKEN")
@@ -33,7 +40,7 @@ async function request(path, body, extra = {}) {
 }
 
 function tool(name, description, schema, scope, run) {
-  if (scope && !scopes.has(scope)) return
+  if (!simulation && scope && !scopes.has(scope)) return
   server.registerTool(name, {
     description, inputSchema: z.object(schema).strict(),
     annotations: { readOnlyHint: !scope, destructiveHint: name === "revoke_creative", openWorldHint: true }

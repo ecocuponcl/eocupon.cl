@@ -1,3 +1,7 @@
+# Prueba local · 1.0.0-beta.1
+
+Ejecutar con Node 22 o superior. Desde el directorio mcp usar npm ci y node server.mjs --check para validar las 11 operaciones con un cliente MCP. Usar node server.mjs --demo como comando de servidor stdio para conversar con un agente. El modo demo ignora credenciales, genera un QR de prueba, simula los formatos, devuelve enlaces ficticios y borra el estado al salir. No contiene generación de IA real. No es una URL MCP remota.
+
 # EcoCupón MCP 1.0 · piloto local
 
 Servidor MCP por stdio para un comercio y una sesión. Requiere Node 22 o superior. Instalar desde la raíz de la rama con `npm ci --prefix mcp --ignore-scripts`. Probar con `node --test mcp/server.test.mjs`. Las pruebas lanzan el servidor por stdio y simulan la API sin credenciales reales.
