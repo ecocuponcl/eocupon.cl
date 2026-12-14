@@ -14,6 +14,9 @@ importers:
 
   .:
     dependencies:
+      sharp:
+        specifier: 0.35.5
+        version: 0.35.5(@types/node@22.19.11)
       '@gsap/react':
         specifier: ^2.1.2
         version: 2.1.2(gsap@https://codeload.github.com/SmarterCL/GSAP/tar.gz/5e6c35ff8eedea12d4f229129def635277d8b0f2)(react@19.3.1)

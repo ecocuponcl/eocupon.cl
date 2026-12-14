@@ -1,0 +1,71 @@
+import sharp from "sharp"
+import QRCode from "qrcode"
+import { createHash } from "node:crypto"
+
+export const formats = { square: 1080, feed: 1350, story: 1920 }
+export type Offer = {
+  id: string
+  business_name: string
+  title: string | null
+  discount_percentage: number
+  is_public: boolean
+  expires_campaign_at: string | null
+}
+export const hash = (value: string) => createHash("sha256").update(value).digest("hex")
+export const fingerprint = (offer: Offer) =>
+  hash(JSON.stringify(offer, Object.keys(offer).sort()))
+export function publishable(offer: Offer) {
+  return offer.is_public && (!offer.expires_campaign_at ||
+    Date.parse(offer.expires_campaign_at) > Date.now())
+}
+
+export async function normalize(input: Buffer, mime: string) {
+  const image = sharp(input, { limitInputPixels: 24000000 })
+  const meta = await image.metadata()
+  if (!["jpeg","png","webp"].includes(meta.format) ||
+    mime !== "image/" + meta.format || (meta.pages ?? 1) > 1) throw Error("invalid")
+  return image.rotate().resize(1600,1600,{fit:"inside",withoutEnlargement:true}).png().toBuffer()
+}
+
+// Only a generic prompt leaves the server. The original product stays local.
+export async function background(id: string) {
+  if (process.env.CREATIVE_PROVIDER === "demo") {
+    return sharp({create:{width:1080,height:1080,channels:3,background:"#128271"}}).png().toBuffer()
+  }
+  const url = new URL(process.env.CREATIVE_PROVIDER_URL!)
+  if (url.protocol !== "https:") throw Error("https")
+  const response = await fetch(url, {
+    method:"POST", redirect:"error", signal:AbortSignal.timeout(45000),
+    headers:{"Content-Type":"application/json","Idempotency-Key":id,
+      Authorization:"Bearer " + process.env.CREATIVE_PROVIDER_KEY},
+    body:JSON.stringify({prompt:"Abstract emerald studio backdrop, subtle light rays, no objects, text or logos",size:"1024x1024"})
+  })
+  if (!response.ok) throw Error("provider")
+  return normalize(Buffer.from(await response.arrayBuffer()),"image/png")
+}
+
+function label(value:string, y:number, size:number) {
+  const safe = value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
+  const fit = Math.min(size, Math.floor(925 / Math.max(1,Array.from(value).length)))
+  if (fit < 18) throw Error("long label")
+  return '<text x="56" y="'+y+'" font-size="'+fit+'">'+safe+'</text>'
+}
+
+export async function render(offer:Offer, photo:Buffer, base:Buffer, height:number, site:string) {
+  const product = await sharp(photo).resize(940,height-540,{fit:"contain",background:"white"}).png().toBuffer()
+  const live = publishable(offer)
+  const qr = live ? await QRCode.toBuffer(site+"/cupon/"+offer.id,{width:194,margin:4}) : null
+  const overlay = Buffer.from(`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1080" height="206" fill="#082f32"/>
+    <rect y="${height-260}" width="1080" height="260" fill="#082f32"/>
+    <g font-family="sans-serif" font-weight="bold" fill="#fff">
+    ${label(offer.business_name,78,48)}
+    ${label(offer.title || "Oferta especial",157,64)}
+    ${label(offer.discount_percentage+"% OFF",height-114,132)}
+    ${label(live ? "Ver condiciones en el QR" : "BORRADOR · NO PUBLICAR",height-50,36)}
+    </g></svg>`)
+  return sharp(base).resize(1080,height).composite([
+    {input:product,left:70,top:242},{input:overlay,left:0,top:0},
+    ...(qr ? [{input:qr,left:838,top:height-228}] : [])
+  ]).png().toBuffer()
+}

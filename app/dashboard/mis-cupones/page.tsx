@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { Creative } from "@/components/creative"
 import { CouponCard } from "@/components/coupon-card"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, Plus, Search, Filter } from "lucide-react"
@@ -202,13 +203,15 @@ export default function MisCuponesPage() {
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredCoupons.map((coupon) => (
+            <div key={coupon.id} className="flex flex-col gap-3">
             <CouponCard
-              key={coupon.id}
               coupon={coupon}
               onDelete={() => setPendingDelete(coupon)}
               onTogglePublic={() => handleTogglePublic(coupon.id, coupon.is_public)}
               showActions
             />
+            {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} />}
+            </div>
           ))}
         </div>
       )}
