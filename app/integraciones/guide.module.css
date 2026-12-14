@@ -1,0 +1,22 @@
+.guide {font-size:1.1rem;line-height:1.58;color:var(--color-ink);padding-block:clamp(2rem,5vw,5rem);overflow-wrap:anywhere}
+.guide h1,.guide h2 {letter-spacing:-.045em;line-height:1.07;font-weight:750;text-wrap:balance}
+.guide h1 {font-size:clamp(2.4rem,4.8vw,4.7rem)}
+.guide h2 {font-size:clamp(1.7rem,3vw,2.6rem);margin-top:2rem}
+.guide p {margin-block:1.1rem}
+.guide a:not(:global(.eco-btn)) {text-decoration:underline;text-underline-offset:4px}
+.guide a:focus-visible,.guide button:focus-visible,.guide summary:focus-visible {outline:3px solid #347562;outline-offset:3px}
+.tag {font-size:.82rem;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:#246047}
+.intro {display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding-bottom:3rem}
+.intro video {width:100%;height:auto;display:block;border-radius:1.3rem;background:#0b3d34}
+.intro figcaption {font-size:.87rem;margin-top:.7rem}
+.body {max-width:790px;margin:auto}
+.body section {border-top:1px solid #103e3230;padding-block:1.4rem 2.5rem;scroll-margin-top:6rem}
+.body ol {list-style:decimal;padding-inline-start:1.5rem;margin:1.2rem 0}
+.body li {margin-bottom:.65rem}
+.body details {background:#fff;border:1px solid #174b3926;border-radius:1rem;padding:1.1rem;margin-block:.7rem;color:#103e32}
+.body summary {font-size:1.18rem;font-weight:700;cursor:pointer}
+.copy,.actions {display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.copy {background:#0b3d34;color:white;border-radius:1rem;padding:1rem 1.2rem;margin:1.25rem 0}
+.copy code {flex:1 1 320px;min-width:0;font-size:.95rem;user-select:all;white-space:pre-wrap}
+.copy button {background:#dcfb87;color:#103e32;padding:.6rem 1rem;border-radius:2rem;font-size:.95rem;min-height:44px;font-weight:700;cursor:pointer}
+@media(max-width:780px){.intro {grid-template-columns:minmax(0,1fr);gap:2rem}.guide{font-size:1rem}.guide :global(.eco-btn){max-width:100%;white-space:normal;text-align:center;min-height:48px;height:auto;padding-block:.8rem}}

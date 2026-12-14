@@ -1,31 +1,99 @@
-import { PublicCoupons } from "./public-coupons"
 import Link from "next/link"
 import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { pageMetadata } from "@/lib/seo"
-import styles from "../commerce.module.css"
+import { PublicCoupons } from "./public-coupons"
+import { Copy } from "./copy"
+import s from "./guide.module.css"
 
-export const metadata = pageMetadata({ title: "EcoCupón MCP · Prueba pública", description: "Consulta promociones reales de la cuponera desde tu teléfono, sin instalar aplicaciones ni iniciar sesión.", path: "/integraciones" })
+export const metadata = pageMetadata({
+  title: "Conecta EcoCupón con ChatGPT, Claude y Codex",
+  description: "Prueba los cupones públicos y conecta tu asistente con EcoCupón MCP. Tutorial en video y comandos listos para copiar.",
+  path: "/integraciones",
+})
+const url = "https://www.ecocupon.cl/api/mcp"
+const prompt = "Usa EcoCupón para buscar descuentos. Muéstrame el comercio, el porcentaje y el enlace de cada oferta. Si no hay resultados, avísame."
+const terminals = [
+  ["Codex CLI", "codex mcp add ecocupon --url ", "codex mcp list", "https://developers.openai.com/codex/mcp/"],
+  ["Claude Code", "claude mcp add --transport http ecocupon ", "claude mcp list", "https://code.claude.com/docs/en/mcp"],
+]
 
-export default function ProductPage() {
+export default function Integrations(){
   return <EcoPage>
     <EcoHeader/>
-    <main className={"eco-container "+styles.main}>
-      <section className={styles.detail}>
-        <p className={styles.kicker}>EcoCupón MCP · Prueba pública</p>
-        <h1>Prueba EcoCupón MCP.</h1>
-        <p>Consulta promociones reales de la cuponera desde tu teléfono, sin instalar aplicaciones ni iniciar sesión.</p>
-        <PublicCoupons/>
-        <h2 className="mt-12">Conecta tu agente</h2>
-        <p>Usa Streamable HTTP con la herramienta pública de lectura <code>list_public_coupons</code>.</p>
-        <code>https://www.ecocupon.cl/api/mcp</code>
-        <p>También puedes probar 11 herramientas con datos simulados en la beta local.</p>
-        <div className={styles.actions}>
-          <Link className="eco-btn eco-btn--primary" href="https://github.com/ecocuponcl/eocupon.cl/tree/dev/creative-v2/mcp">Ver el piloto MCP</Link>
-          <Link href="/cuponera">Ver cuponera →</Link>
+    <main className={"eco-container "+s.guide}>
+      <section className={s.intro}>
+        <div>
+          <p className={s.tag}>EcoCupón MCP · Guía de conexión</p>
+          <h1>Encuentra descuentos desde tu asistente.</h1>
+          <p>Prueba el catálogo público aquí mismo. Después, conecta tu asistente para pedirle ofertas y copiar el enlace que quieras compartir por WhatsApp.</p>
+          <p><strong>La consulta es gratuita y no requiere una cuenta de EcoCupón.</strong></p>
+          <a className="eco-btn eco-btn--primary" href="#probar">Probar sin instalar nada ↓</a>
         </div>
+        <figure>
+          <video controls muted playsInline preload="none" width="1080" height="900" aria-label="Video sin sonido. Los pasos se detallan debajo." poster="/tutorial/eco-mcp.jpg" src="/tutorial/eco-mcp.mp4"/>
+          <figcaption>Guía visual · 48 segundos · Sin sonido · <a href="/tutorial/eco-mcp.mp4" download>Descargar video</a></figcaption>
+        </figure>
       </section>
+      <div className={s.body}>
+        <section id="probar">
+          <h2>Prueba la consulta en vivo</h2>
+          <p>El botón consulta las promociones públicas. Abre un cupón para revisar su vigencia y condiciones antes de compartirlo.</p>
+          <PublicCoupons/>
+        </section>
+        <section id="conectar">
+          <h2>1. Copia la dirección del servidor</h2>
+          <Copy value={url}/>
+          <p>Al abrirla en el navegador volverás aquí. Para conectar tu asistente, pega la dirección que termina en <code>/api/mcp</code> en la configuración de tu herramienta.</p>
+          <h2>2. Elige tu herramienta</h2>
+          <p>Solo necesitas seguir una guía. Si tu cuenta pertenece a una organización, el administrador puede limitar los conectores personalizados.</p>
+          <details open id="chatgpt"><summary>ChatGPT en la web</summary>
+            <ol><li>En ChatGPT abre <strong>Plugins</strong>, pulsa + y elige <strong>Add custom MCP server</strong>.</li>
+            <li>Escribe EcoCupón como nombre. En Connection, selecciona Server URL y pega la dirección.</li>
+            <li>Elige <strong>No authentication</strong>. Revisa los permisos y el aviso antes de crear el plugin.</li>
+            <li>Abre un chat nuevo y selecciona EcoCupón en las herramientas disponibles.</li></ol>
+            <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">Guía oficial de ChatGPT ↗</a>
+          </details>
+          <details id="claude"><summary>Claude en la web y escritorio</summary>
+            <ol><li>Abre <strong>Personalizar → Conectores</strong> y pulsa Añadir.</li>
+            <li>Selecciona <strong>Personalizado → Web</strong>. Escribe EcoCupón, pega la dirección y continúa.</li>
+            <li>Revisa la autenticación, selecciona <strong>No sign in</strong> y añade el conector. Actívalo en tu conversación.</li></ol>
+            <a href="https://support.claude.com/en/articles/11176164">Guía oficial de Claude ↗</a>
+          </details>
+          {terminals.map(([name,cmd,list,docs])=><details key={name}><summary>{name}</summary>
+            <p>Con {name} instalado, abre la terminal en tu proyecto y ejecuta esta línea completa.</p>
+            <Copy value={cmd+url}/>
+            <p>Comprueba que aparece <code>ecocupon</code> en la lista.</p>
+            <Copy value={list}/>
+            <p>Inicia una sesión nueva y prueba la pregunta del paso 3.</p>
+            <a href={docs}>Documentación de {name} ↗</a>
+          </details>)}
+          <h2>3. Pide una recomendación</h2>
+          <Copy value={prompt}/>
+          <p>Compara los enlaces con el catálogo de arriba. Si el asistente no encuentra la herramienta, revisa que el conector esté activo y que la dirección termine en <code>/api/mcp</code>.</p>
+        </section>
+        <section id="skill">
+          <p className={s.tag}>Opcional · Claude Skill</p>
+          <h2>Prepara un mensaje para WhatsApp</h2>
+          <p>La skill usa el conector de Claude para consultar el catálogo y redactar una recomendación con el descuento y el enlace. Tú decides si la envías.</p>
+          <ol><li>Conecta EcoCupón siguiendo la guía de Claude.</li>
+          <li>Descarga el ZIP. En Claude, abre Personalizar → Skills y elige la opción para subir una skill. Selecciona el ZIP sin descomprimir y actívala.</li>
+          <li>Prueba la siguiente petición.</li></ol>
+          <Copy value="Busca una oferta de EcoCupón y prepara un mensaje breve para compartirla por WhatsApp."/>
+          <a className="eco-btn eco-btn--primary" href="/tutorial/ecocupon-ofertas.zip" download>Descargar skill de Claude</a>
+        </section>
+        <details><summary>Ficha técnica y límites</summary>
+          <p>Streamable HTTP · JSON-RPC 2.0 · POST · Lectura pública sin token. La herramienta <code>list_public_coupons</code> recibe <code>{"{}"}</code> y devuelve hasta 12 ofertas. El resultado puede estar vacío.</p>
+          <Copy value={`curl -X POST ${url} -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_public_coupons","arguments":{}}}'`}/>
+          <p>El servidor público no crea cupones, genera anuncios ni accede a métricas privadas. Las 11 herramientas de la <a href="https://github.com/ecocuponcl/eocupon.cl/releases/tag/mcp-v1.0.0-beta.1">beta local</a> usan datos simulados en modo demo.</p>
+        </details>
+        <section>
+          <h2>¿Tienes un comercio?</h2>
+          <p>Entra al panel para crear y gestionar tus cupones. El acceso al catálogo público seguirá disponible sin iniciar sesión.</p>
+          <div className={s.actions}><Link className="eco-btn eco-btn--primary" href="/auth/login">Iniciar sesión</Link><Link href="/auth/registro">Registrar mi comercio →</Link></div>
+        </section>
+      </div>
     </main>
     <EcoFooter/>
   </EcoPage>
