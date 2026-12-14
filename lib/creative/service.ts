@@ -21,7 +21,12 @@ export async function creative(req:Request, path:string[]) {
   const post = req.method==="POST"
   if(post && req.headers.get("origin")!==new URL(req.url).origin) fail(403)
   const publicRead = !post && action==="public"
-  const user = publicRead ? null : (await (await createClient()).auth.getUser()).data.user
+  const auth = req.headers.get("authorization")
+  const bearer = auth?.startsWith("Bearer ") ? auth.slice(7) : null
+  if (auth && (!bearer || process.env.ECOCUPON_MCP_ENABLED !== "true")) fail(401)
+  const user = publicRead ? null : bearer
+    ? (await db.auth.getUser(bearer)).data.user
+    : (await (await createClient()).auth.getUser()).data.user
   if(!publicRead && !user) fail(401)
   const owner = user?.id
   async function coupon(c:string,u:string) {
