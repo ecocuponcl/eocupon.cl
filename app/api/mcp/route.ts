@@ -41,3 +41,12 @@ export async function POST(req:Request) {
   const coupons=data.map(c=>({...c,url:SITE_URL+"/cupon/"+c.id}))
   return reply({structuredContent:{coupons},content:[{type:"text",text:JSON.stringify({coupons})}]})
 }
+
+// Browser visits go to the demo. This stateless transport has no SSE stream.
+export function GET(req: Request) {
+  const headers = { Vary: "Accept", "Cache-Control": "no-store" }
+  if (req.headers.get("accept")?.includes("text/event-stream")) {
+    return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } })
+  }
+  return new Response(null, { status: 307, headers: { ...headers, Location: "/integraciones" } })
+}
