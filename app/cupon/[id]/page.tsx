@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient, warnIfNoServiceRole } from "@/lib/supabase/admin"
+import { couponBackLink } from "@/lib/coupon-navigation"
 import { SITE_URL } from "@/lib/site-url"
 import { breadcrumbJsonLd, couponJsonLd, pageMetadata } from "@/lib/seo"
 import { ArrowLeft, CalendarClock, Ticket } from "lucide-react"
@@ -21,6 +22,7 @@ export const dynamic = "force-dynamic"
 
 interface PageProps {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ desde?: string | string[] }>
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -72,8 +74,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   })
 }
 
-export default async function CouponPage({ params }: PageProps) {
+export default async function CouponPage({ params, searchParams }: PageProps) {
   const { id } = await params
+  const back = couponBackLink((await searchParams).desde)
   const supabase = await createClient()
 
   if (!UUID_RE.test(id)) {
@@ -177,9 +180,9 @@ export default async function CouponPage({ params }: PageProps) {
       <main className="eco-section--s">
         <div className="eco-container">
           <div style={{ maxWidth: "46rem", marginInline: "auto" }}>
-            <Link href="/cuponera" className="eco-back">
+            <Link href={back.href} className="eco-back">
               <ArrowLeft size={16} aria-hidden="true" />
-              Volver a la cuponera
+              {back.label}
             </Link>
           </div>
 

@@ -212,6 +212,7 @@ export default function MisCuponesPage() {
               <div key={coupon.id} className="flex flex-col gap-3">
                 <CouponCard
                   coupon={coupon}
+                  previewFrom="mis-cupones"
                   onDelete={() => setPendingDelete(coupon)}
                   onTogglePublic={() => handleTogglePublic(coupon.id, coupon.is_public)}
                   showActions

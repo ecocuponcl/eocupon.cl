@@ -1,5 +1,6 @@
 "use client"
 
+import type { CouponDashboardSource } from "@/lib/coupon-navigation"
 import { useState } from "react"
 import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
@@ -29,11 +30,12 @@ interface Coupon {
 interface CouponCardProps {
   coupon: Coupon
   showActions?: boolean
+  previewFrom: CouponDashboardSource
   onDelete?: () => void
   onTogglePublic?: () => void
 }
 
-export function CouponCard({ coupon, showActions, onDelete, onTogglePublic }: CouponCardProps) {
+export function CouponCard({ coupon, showActions, previewFrom, onDelete, onTogglePublic }: CouponCardProps) {
   const [copied, setCopied] = useState(false)
 
   const handleCopyLink = () => {
@@ -141,7 +143,7 @@ export function CouponCard({ coupon, showActions, onDelete, onTogglePublic }: Co
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href={`/cupon/${coupon.id}`}>
+                <Link href={`/cupon/${coupon.id}?desde=${previewFrom}`}>
                   <Eye className="mr-2 h-4 w-4" />
                   Ver cupón
                 </Link>
