@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "cl.ecocupon.twa",
+      "sha256_cert_fingerprints": ["63:3F:12:83:8D:00:BB:F4:1B:53:4E:77:C6:94:AB:7D:C6:B5:0F:D8:08:09:38:9F:6F:D0:B3:E9:0E:DA:86:95"]
+    }
+  }
+]

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
+import { ecoTwaReturnTo } from "@/lib/twa"
 import { SITE_URL } from "@/lib/site-url"
 
 function GoogleIcon() {
@@ -34,10 +35,13 @@ export function GoogleButton({ onError }: { onError?: (msg: string) => void }) {
   const handleGoogleLogin = async () => {
     setLoading(true)
     const supabase = createClient()
+    const callback = new URL("/auth/callback", SITE_URL)
+    const next = ecoTwaReturnTo(new URLSearchParams(window.location.search))
+    if (next) callback.searchParams.set("next", next)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${SITE_URL}/auth/callback`,
+        redirectTo: callback.toString(),
       },
     })
     if (error) {

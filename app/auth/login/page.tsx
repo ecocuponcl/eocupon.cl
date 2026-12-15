@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { GoogleButton } from "@/components/google-button"
+import { ecoTwaReturnTo } from "@/lib/twa"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 import { Leaf, AlertCircle } from "lucide-react"
 
@@ -37,7 +38,7 @@ export default function LoginPage() {
       return
     }
 
-    router.push("/dashboard")
+    router.push(ecoTwaReturnTo(new URLSearchParams(window.location.search)) ?? "/dashboard")
     router.refresh()
   }
 
