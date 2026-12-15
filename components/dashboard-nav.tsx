@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetHeader,
   SheetTitle,
@@ -39,7 +40,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
   const businessName = user.user_metadata?.business_name || "Mi Negocio"
 
   const navLinks = [
-    { href: "/dashboard", label: "Mis cupones", icon: LayoutGrid },
+    { href: "/dashboard/mis-cupones", label: "Mis cupones", icon: LayoutGrid },
     { href: "/dashboard/crear", label: "Crear cupón", icon: Plus },
     { href: "/dashboard/cuenta", label: "Mi cuenta", icon: CreditCard },
   ]
@@ -92,15 +93,18 @@ export function DashboardNav({ user }: DashboardNavProps) {
               </SheetHeader>
               <nav className="mt-6 flex flex-col gap-1">
                 {navLinks.map(({ href, label, icon: Icon }) => (
-                  <Link key={href} href={href}>
+                  <SheetClose key={href} asChild>
                     <Button
+                      asChild
                       variant={pathname === href ? "secondary" : "ghost"}
                       className="w-full justify-start gap-3"
                     >
-                      <Icon className="h-4 w-4" />
-                      {label}
+                      <Link href={href} aria-current={pathname === href ? "page" : undefined}>
+                        <Icon className="h-4 w-4" />
+                        {label}
+                      </Link>
                     </Button>
-                  </Link>
+                  </SheetClose>
                 ))}
               </nav>
               <div className="mt-auto border-t border-border pt-4">

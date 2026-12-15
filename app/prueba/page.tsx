@@ -26,16 +26,16 @@ export default async function TrialPage({ searchParams }: { searchParams: Promis
   if (trialPilotRestricted()) {
     if (user && !trialAllowsEmail(user.email)) notFound()
     if (!user) return <EcoPage>
-      <EcoHeader />
+      <EcoHeader accountMode="hidden" />
       <main className="eco-container max-w-3xl py-12">
         <h1 className="mb-3 text-3xl font-bold">Prueba privada de EcoCupón</h1>
         <Link href={trialAuthLink("/auth/login", next)} className="eco-btn eco-btn--primary">Iniciar sesión</Link>
       </main>
-      <EcoFooter />
+      <EcoFooter hideLogin />
     </EcoPage>
   }
   return <EcoPage>
-    <EcoHeader/>
+    <EcoHeader accountMode={user ? "member" : "hidden"} />
     <main className="eco-container eco-pricing-offer max-w-3xl py-12 sm:py-16">
       <p className="mb-2 font-semibold">Piloto EcoCupón</p>
       <h1 className="mb-3 text-4xl font-bold">Prueba EcoCupón por 30 días</h1>
@@ -47,6 +47,6 @@ export default async function TrialPage({ searchParams }: { searchParams: Promis
       </div> : !user.email_confirmed_at ? <p className="mt-6">Confirma el correo de tu cuenta y vuelve a esta página.</p> :
         <TrialPanel invitedBy={ref} initialPlan={plan}/>}
     </main>
-    <EcoFooter/>
+    <EcoFooter hideLogin />
   </EcoPage>
 }

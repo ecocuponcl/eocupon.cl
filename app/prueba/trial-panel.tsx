@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useEffect, useState } from "react"
 import { trialPath } from "@/lib/trial/navigation"
 import { isTrialPlan, TRIAL_LABELS, type TrialPlan } from "@/lib/trial/plans"
@@ -48,6 +49,16 @@ export function TrialPanel({ invitedBy, initialPlan }: { invitedBy: string | nul
     finally { setBusy(false) }
   }
 
+  if (status.activeUntil) {
+    return <section className="mt-8 rounded-xl border p-5">
+      <h2 className="text-xl font-semibold">Cupón activado</h2>
+      <p className="mt-2">
+        Prueba de {TRIAL_LABELS[status.plan ?? plan]} hasta el {date.format(new Date(status.activeUntil))}. Sin renovación automática.
+      </p>
+      <Link href="/dashboard/crear" className="eco-btn eco-trial-cta mt-4">Crear cupón</Link>
+    </section>
+  }
+
   return <div className="mt-8 grid gap-5">
     {invitedBy && <section className="rounded-xl border p-4">
       <h2 className="font-semibold">Te invitaron a EcoCupón</h2>
@@ -60,25 +71,24 @@ export function TrialPanel({ invitedBy, initialPlan }: { invitedBy: string | nul
       <p>Tu correo está verificado. No necesitas compartir ni registrar tarjeta.</p>
       <div className="mt-3 flex flex-wrap gap-3">
         <label className="flex items-center gap-2">Plan
-          <select value={plan} disabled={busy || Boolean(status.activeUntil)}
+          <select value={plan} disabled={busy}
             onChange={e => { if (isTrialPlan(e.target.value)) setPlan(e.target.value) }}
             className="rounded border bg-background px-3 py-2">
             <option value="pro">Pro · 50 cupones al mes</option>
             <option value="business">Business · Cupones ilimitados</option>
           </select>
         </label>
-        <button className="eco-btn eco-trial-cta" disabled={busy || Boolean(status.activeUntil)}
+        <button className="eco-btn eco-trial-cta" disabled={busy}
           onClick={() => void act("issue", {plan})}>Enviarme cupón de {TRIAL_LABELS[plan]}</button>
       </div>
     </section>
     <section className="rounded-xl border p-4">
       <h2 className="font-semibold">2. Activa la prueba</h2>
-      {status.activeUntil ? <p>Prueba de {TRIAL_LABELS[status.plan ?? plan]} hasta el {date.format(new Date(status.activeUntil))}. Sin renovación automática.</p> :
-        <form className="mt-3 flex flex-wrap gap-3" onSubmit={e => { e.preventDefault(); void act("redeem", {code}) }}>
+      <form className="mt-3 flex flex-wrap gap-3" onSubmit={e => { e.preventDefault(); void act("redeem", {code}) }}>
           <input required aria-label="Código del correo" className="rounded border px-3 py-2" maxLength={40}
             placeholder="Código del correo" value={code} onChange={e => setCode(e.target.value)} />
           <button className="eco-btn" disabled={busy || !code.trim()} type="submit">Activar 30 días</button>
-        </form>}
+      </form>
     </section>
     <details className="rounded-xl border p-4">
       <summary className="font-semibold">Invitar a alguien (opcional)</summary>

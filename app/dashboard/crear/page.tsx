@@ -254,8 +254,8 @@ export default function CreateCouponPage() {
                       )}
                     </Button>
                   </div>
-                  <Button variant="outline" className="w-full" onClick={() => router.push("/dashboard")}>
-                    Ver mis cupones
+                  <Button variant="outline" className="w-full" asChild>
+                    <Link href="/dashboard/mis-cupones">Ir a Mis cupones</Link>
                   </Button>
                   <Button
                     variant="ghost"
@@ -496,7 +496,7 @@ export default function CreateCouponPage() {
           virtual sube el contenido (el navegador ajusta el viewport visual, no
           el layout viewport). safe-area-inset-bottom cubre el notch del iPhone. */}
       <div className="lg:hidden">
-        <div className="h-20" aria-hidden="true" /> {/* spacer para que el contenido no quede detrás */}
+        <div className={savedCouponId ? "h-32" : "h-20"} aria-hidden="true" /> {/* spacer para que el contenido no quede detrás */}
         <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
           style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         >
@@ -519,6 +519,9 @@ export default function CreateCouponPage() {
                       Copiar link
                     </>
                   )}
+                </Button>
+                <Button asChild variant="outline" className="col-span-2">
+                  <Link href="/dashboard/mis-cupones">Ir a Mis cupones</Link>
                 </Button>
               </div>
             ) : (

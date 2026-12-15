@@ -112,13 +112,13 @@ export function CouponCard({ coupon, showActions, previewFrom, onDelete, onToggl
           </span>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={handleDownload}>
+          <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={handleDownload} aria-label="Descargar cupón">
             <Download className="h-4 w-4" />
             <span className="hidden sm:inline">Descargar</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" className="flex-1 gap-1">
+              <Button size="sm" className="flex-1 gap-1" aria-label="Compartir">
                 <Share2 className="h-4 w-4" />
                 <span className="hidden sm:inline">Compartir</span>
               </Button>

@@ -2,7 +2,7 @@ import Link from "next/link"
 import { Leaf } from "lucide-react"
 
 /** Colophon del landing: el wordmark, los enlaces reales, el crédito de las fotos. */
-export function EcoFooter() {
+export function EcoFooter({ hideLogin = false }: { hideLogin?: boolean } = {}) {
   return (
     <footer className="eco-footer">
       <div className="eco-container eco-footer__grid">
@@ -25,7 +25,7 @@ export function EcoFooter() {
             <Link href="/contacto">Contacto</Link>
             <Link href="/condiciones">Términos</Link>
             <Link href="/privacidad">Privacidad</Link>
-            <Link href="/auth/login">Iniciar sesión</Link>
+            {!hideLogin && <Link href="/auth/login">Iniciar sesión</Link>}
             <a href="https://wa.me/56979540471?text=Hola,%20tengo%20una%20duda%20sobre%20EcoCupon">
               Soporte por WhatsApp
             </a>
