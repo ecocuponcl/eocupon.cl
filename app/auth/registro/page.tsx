@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { GoogleButton } from "@/components/google-button"
+import { browserTrialReturnTo, trialAuthLink } from "@/lib/trial/navigation"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 import { Leaf, AlertCircle, CheckCircle } from "lucide-react"
 
@@ -26,12 +27,14 @@ export default function RegisterPage() {
     setLoading(true)
 
     const supabase = createClient()
+    const callback = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
+      window.location.origin + "/auth/callback"
+    const next = browserTrialReturnTo()
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
-          `${window.location.origin}/auth/callback`,
+        emailRedirectTo: trialAuthLink(callback, next),
         data: {
           business_name: businessName,
         },
