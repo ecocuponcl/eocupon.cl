@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
+import { TrialAuthAlternate } from "@/components/trial-auth-alternate"
 import { GoogleButton } from "@/components/google-button"
+import { browserTrialReturnTo } from "@/lib/trial/navigation"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 import { Leaf, AlertCircle } from "lucide-react"
 
@@ -37,7 +39,7 @@ export default function LoginPage() {
       return
     }
 
-    router.push("/dashboard")
+    router.push(browserTrialReturnTo() ?? "/dashboard")
     router.refresh()
   }
 
@@ -112,9 +114,9 @@ export default function LoginPage() {
           </div>
           <p className="mt-6 text-center text-sm text-muted-foreground">
             ¿No tienes una cuenta?{" "}
-            <Link href="/auth/registro" className="font-medium text-primary hover:underline">
+            <TrialAuthAlternate href="/auth/registro" className="font-medium text-primary hover:underline">
               Regístrate
-            </Link>
+            </TrialAuthAlternate>
           </p>
         </CardContent>
       </Card>

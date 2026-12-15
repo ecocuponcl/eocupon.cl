@@ -1,5 +1,8 @@
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { trialAllowsEmail, trialCampaignLimit } from "@/lib/trial/config"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { effectivePlan, PLAN_LIMITS, trialDaysLeft } from "@/lib/plans"
 import { FLOW_PLANS } from "@/lib/flow"
@@ -39,7 +42,14 @@ export default async function CuentaPage({
   const plan = effectivePlan(profile?.plan_type, profile?.trial_ends_at, profile?.plan_ends_at)
   const trialLeft = trialDaysLeft(profile?.trial_ends_at)
   const paidUntil = profile?.plan_ends_at ? new Date(profile.plan_ends_at) : null
-  const paidActive = plan === "pro" && paidUntil !== null && paidUntil > new Date()
+  const planActive = plan !== "free" && paidUntil !== null && paidUntil > new Date()
+  const campaignLimit = trialAllowsEmail(user.email) ? trialCampaignLimit() : null
+  const promoResult = campaignLimit ? await createAdminClient()?.rpc("ecocupon_referral_trial", {
+    p_user: user.id, p_action: "status", p_ref: null, p_coupon: null, p_plan: null, p_limit: campaignLimit,
+  }) : null
+  const promo = promoResult?.data
+  const promoActive = planActive && promo?.plan === plan && typeof promo?.active_until === "string" &&
+    new Date(promo.active_until).getTime() === paidUntil?.getTime()
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
@@ -74,8 +84,10 @@ export default async function CuentaPage({
         <CardHeader>
           <CardTitle>Plan actual</CardTitle>
           <CardDescription>
-            {paidActive
-              ? `Pro, hasta el ${DATE.format(paidUntil)}${profile?.billing_period ? ` (plan ${profile.billing_period})` : ""}.`
+            {planActive && paidUntil
+              ? promoActive ? `Prueba de ${PLAN_LIMITS[plan].label} hasta el ${DATE.format(paidUntil)}, sin renovación automática.`
+                : `${PLAN_LIMITS[plan].label}, hasta el ${DATE.format(paidUntil)}${profile?.billing_period ? ` (plan ${profile.billing_period})` : ""}.`
+              : plan === "business" ? "Business."
               : plan === "pro" && trialLeft > 0
                 ? `Prueba de Pro: ${trialLeft} ${trialLeft === 1 ? "día" : "días"} restantes.`
                 : "Gratis. Hasta 3 cupones por mes y sin logo en el cupón."}
@@ -83,12 +95,12 @@ export default async function CuentaPage({
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            {paidActive
-              ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes y el logo de tu negocio en el cupón.`
+            {plan === "business" ? "Cupones ilimitados y el logo de tu negocio en el cupón."
+              : plan === "pro" ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes y el logo de tu negocio en el cupón.`
               : "Con Pro: 50 cupones al mes y el logo de tu negocio en el cupón."}
           </p>
 
-          {paidActive ? null : (
+          {planActive || plan === "business" ? null : (
             <div>
               <h2 className="mb-2 text-sm font-medium">Suscribirme a Pro</h2>
               <FlowSubscribe
@@ -96,6 +108,11 @@ export default async function CuentaPage({
                 disabled={!profile?.rut}
               />
             </div>
+          )}
+          {campaignLimit && !planActive && plan !== "business" && (
+            <Link href="/prueba" className="inline-flex text-sm font-semibold text-primary underline">
+              Probar Pro o Business sin tarjeta
+            </Link>
           )}
         </CardContent>
       </Card>

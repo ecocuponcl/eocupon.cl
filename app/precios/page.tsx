@@ -3,6 +3,8 @@ import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { JsonLd } from "@/components/json-ld"
+import { trialCampaignLimit, trialPilotRestricted } from "@/lib/trial/config"
+import { trialPath } from "@/lib/trial/navigation"
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -94,6 +96,7 @@ const faq = [
 ]
 
 export default function PreciosPage() {
+  const trialEnabled = Boolean(trialCampaignLimit()) && !trialPilotRestricted()
   return (
     <EcoPage>
       <JsonLd data={softwareApplicationJsonLd()} />
@@ -107,7 +110,7 @@ export default function PreciosPage() {
       <EcoHeader />
 
       <main>
-        <section className="eco-section" aria-labelledby="precios-title">
+        <section className={trialEnabled ? "eco-section eco-pricing-offer" : "eco-section"} aria-labelledby="precios-title">
           <div className="eco-container">
             <div className="eco-headblock">
               <h1 id="precios-title" className="eco-h1">
@@ -141,10 +144,20 @@ export default function PreciosPage() {
                       <li key={feature}>{feature}</li>
                     ))}
                   </ul>
-                  <div className="eco-plan__action">
+                  <div className="eco-plan__action gap-2">
+                    {trialEnabled && plan.name !== "Gratis" && (
+                      <>
+                        <Link href={trialPath(null, plan.name === "Pro" ? "pro" : "business")} className="eco-btn eco-trial-cta">
+                          Probar {plan.name} 30 días gratis
+                        </Link>
+                        <p className="eco-plan__note">
+                          Valida tu correo y recibe el cupón para activar la prueba. Sin tarjeta.
+                        </p>
+                      </>
+                    )}
                     <Link
                       href={plan.href}
-                      className={plan.featured ? "eco-btn eco-btn--primary" : "eco-btn"}
+                      className={plan.featured && !trialEnabled ? "eco-btn eco-btn--primary" : "eco-btn"}
                       target={plan.external ? "_blank" : undefined}
                       rel={plan.external ? "noopener noreferrer" : undefined}
                     >

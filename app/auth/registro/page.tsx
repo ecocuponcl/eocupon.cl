@@ -8,7 +8,9 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
+import { TrialAuthAlternate } from "@/components/trial-auth-alternate"
 import { GoogleButton } from "@/components/google-button"
+import { browserTrialReturnTo, trialAuthLink } from "@/lib/trial/navigation"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 import { Leaf, AlertCircle, CheckCircle } from "lucide-react"
 
@@ -26,12 +28,14 @@ export default function RegisterPage() {
     setLoading(true)
 
     const supabase = createClient()
+    const callback = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
+      window.location.origin + "/auth/callback"
+    const next = browserTrialReturnTo()
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
-          `${window.location.origin}/auth/callback`,
+        emailRedirectTo: trialAuthLink(callback, next),
         data: {
           business_name: businessName,
         },
@@ -61,11 +65,11 @@ export default function RegisterPage() {
               Te enviamos un enlace de confirmación a <strong>{email}</strong>. 
               Haz clic en el enlace para activar tu cuenta.
             </p>
-            <Link href="/auth/login">
+            <TrialAuthAlternate href="/auth/login">
               <Button variant="outline" className="w-full">
                 Volver al inicio de sesión
               </Button>
-            </Link>
+            </TrialAuthAlternate>
           </CardContent>
         </Card>
       </div>
@@ -169,9 +173,9 @@ export default function RegisterPage() {
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             ¿Ya tienes una cuenta?{" "}
-            <Link href="/auth/login" className="font-medium text-primary hover:underline">
+            <TrialAuthAlternate href="/auth/login" className="font-medium text-primary hover:underline">
               Inicia sesión
-            </Link>
+            </TrialAuthAlternate>
           </p>
         </CardContent>
       </Card>

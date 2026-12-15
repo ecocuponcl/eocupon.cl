@@ -484,6 +484,21 @@
 .eco-plan__action { margin-top: auto; display: grid; }
 .eco-plan__action .eco-btn { width: 100%; }
 
+/* Planes y prueba: el acento cálido indica dónde empezar, sin recolorear el panel. */
+.eco-pricing-offer {
+  --color-ink: #182a43;
+  --color-ink-2: #314560;
+  --color-muted: #475970;
+  --color-rule: #cfcccb;
+}
+.eco-pricing-offer .eco-plan { background: #fff9ee; }
+.eco-pricing-offer .eco-plan--featured { background: #fffdf8; }
+.eco-pricing-offer .eco-plan:nth-child(3) { background: #edf3fb; }
+.eco-pricing-offer .eco-trial-cta { background: #a43f2d; color: #fff; }
+.eco-pricing-offer .eco-trial-cta:hover { background: #873221; }
+.eco-pricing-offer .eco-trial-cta:focus-visible { outline-color: #182a43; }
+
+
 /* ---------- the questions the price raises ---------- */
 
 .eco-faq { margin-top: var(--space-3xl); display: grid; gap: var(--space-lg); }
