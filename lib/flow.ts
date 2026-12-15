@@ -26,6 +26,12 @@ export class FlowError extends Error {
   }
 }
 
+/** Flow rechaza cobros si el comercio asociado con la cuenta está desactivado. */
+export function isFlowCommerceInactive(error: unknown): boolean {
+  return error instanceof FlowError && error.code === 501 &&
+    /\bcommerce\s+(?:is\s+)?deactivated\b/i.test(error.message)
+}
+
 function sign(params: Record<string, string>, secret: string): string {
   const payload = Object.keys(params)
     .sort()
@@ -192,8 +198,10 @@ export async function ensurePlan(period: BillingPeriod): Promise<(typeof FLOW_PL
   try {
     await flowCall("plans/get", { planId: plan.planId })
     return plan
-  } catch {
-    // Todavía no existe: se crea abajo.
+  } catch (error) {
+    // Un problema de cuenta, conectividad o servidor no es un plan faltante.
+    // No intentar otro POST cuando Flow rechaza la cuenta o el GET falla.
+    if (!(error instanceof FlowError) || error.code >= 500) throw error
   }
 
   await flowCall(

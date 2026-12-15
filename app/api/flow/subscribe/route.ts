@@ -5,6 +5,8 @@ import {
   ensureCustomer,
   ensurePlan,
   isBillingPeriod,
+  isFlowCommerceInactive,
+  FlowError,
   startCardRegister,
 } from "@/lib/flow"
 
@@ -62,8 +64,19 @@ export async function POST(request: Request) {
     const url = await startCardRegister(customerId, period)
     return NextResponse.json({ url })
   } catch (error) {
-    console.error("[flow] no se pudo iniciar la suscripción", error)
-    const message = error instanceof Error ? error.message : "No se pudo iniciar el cobro."
-    return NextResponse.json({ error: message }, { status: 502 })
+    if (error instanceof FlowError && isFlowCommerceInactive(error)) {
+      // No se generó un checkout ni se inició un cobro. Lo resuelve el titular
+      // habilitando su comercio en Flow; no mostrar errores internos al cliente.
+      console.error("[flow] comercio de cobros desactivado", { code: error.code })
+      return NextResponse.json(
+        { code: "FLOW_COMMERCE_INACTIVE", error: "Los pagos no están disponibles por el momento. No se realizó ningún cobro." },
+        { status: 503 },
+      )
+    }
+    console.error("[flow] no se pudo iniciar la suscripción", {
+      providerCode: error instanceof FlowError ? error.code : undefined,
+      errorType: error instanceof Error ? error.name : "UnknownError",
+    })
+    return NextResponse.json({ error: "No pudimos abrir el pago. Inténtalo más tarde." }, { status: 502 })
   }
 }
