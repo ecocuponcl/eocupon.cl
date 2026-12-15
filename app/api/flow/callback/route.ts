@@ -20,10 +20,10 @@ import {
  * cuenta tenga cliente de Flow.
  *
  * `flow_payments.flow_order` es la llave de idempotencia: si Flow reenvía el
- * aviso, el pago se inserta una sola vez y el periodo no se alarga dos veces.
+ * aviso, el registro y la activación son idempotentes y transaccionales.
  */
 
-const PROFILE_FIELDS = "id, billing_period, plan_ends_at, flow_subscription_id"
+const PROFILE_FIELDS = "id, flow_subscription_id"
 
 /** Suscripción que Flow codifica en `commerceOrder` de los cobros de plan. */
 function subscriptionFromOrder(value: string | null | undefined): string | null {
@@ -80,8 +80,6 @@ export async function POST(request: Request) {
 
     let profile: {
       id: string
-      billing_period: string | null
-      plan_ends_at: string | null
       flow_subscription_id: string | null
     } | null = null
 
@@ -90,26 +88,28 @@ export async function POST(request: Request) {
       subscriptionFromOrder(payment.commerceOrder)
 
     if (notifiedSubscription) {
-      const { data } = await admin
+      const { data, error } = await admin
         .from("profiles")
         .select(PROFILE_FIELDS)
         .eq("flow_subscription_id", notifiedSubscription)
         .maybeSingle()
+      if (error) throw new Error(error.message)
       profile = data
     }
 
-    if (!profile && email) {
-      const { data } = await admin
+    if (!profile && !notifiedSubscription && email) {
+      const { data, error } = await admin
         .from("profiles")
         .select(PROFILE_FIELDS)
         .ilike("email", escapeLike(email))
         .not("flow_customer_id", "is", null)
         .not("flow_subscription_id", "is", null)
         .maybeSingle()
+      if (error) throw new Error(error.message)
       profile = data
     }
 
-    if (!profile) {
+    if (!profile?.flow_subscription_id) {
       // El correo es dato personal: en el log queda enmascarado.
       const [usuario, dominio] = email.split("@")
       console.warn("[flow] cobro sin perfil de suscripción", {
@@ -123,71 +123,56 @@ export async function POST(request: Request) {
     // La suscripción se consulta antes de aceptar el pago: el monto tiene que
     // corresponder a una de sus facturas o a un plan configurado.
     const subscription = await flowCall<FlowSubscription>("subscription/get", {
-      subscriptionId: String(profile.flow_subscription_id),
+      subscriptionId: profile.flow_subscription_id,
     })
+
+    if (subscription.subscriptionId !== profile.flow_subscription_id) {
+      throw new Error("Flow devolvió una suscripción distinta de la solicitada")
+    }
 
     const paid = Number(payment.amount)
 
-    if (!Number.isFinite(paid) || !amountMatches(subscription, paid)) {
+    if (!Number.isSafeInteger(paid) || paid <= 0 || !amountMatches(subscription, paid)) {
       console.warn("[flow] monto que no calza con el plan", {
         userId: profile.id,
-        received: payment.amount,
-        invoiced: subscription.invoices?.map((invoice) => invoice.amount) ?? [],
         flowOrder: payment.flowOrder,
       })
       return NextResponse.json({ ok: true, ignored: "amount" })
     }
 
-    // Se guarda solo lo necesario para conciliar: el payload completo trae
-    // datos del pagador y de la tarjeta, que no corresponde retener.
-    const { error: insertError } = await admin.from("flow_payments").insert({
-      flow_order: payment.flowOrder,
-      user_id: profile.id,
-      commerce_order: payment.commerceOrder ?? null,
-      amount: paid,
-      status: payment.status,
-      raw: {
+    const end = subscription.period_end || subscription.next_invoice_date
+    const parsed = end ? flowDate(end) : null
+    const {data: outcome, error} = await admin.rpc("apply_flow_plan_payment", {
+      p_flow_order: payment.flowOrder,
+      p_user: profile.id,
+      p_subscription: profile.flow_subscription_id,
+      p_commerce_order: payment.commerceOrder ?? null,
+      p_amount: paid,
+      p_period_end: parsed?.toISOString() ?? null,
+      // No guardar datos personales ni datos de la tarjeta.
+      p_raw: {
         flowOrder: payment.flowOrder,
         commerceOrder: payment.commerceOrder ?? null,
-        subscriptionId: notifiedSubscription,
+        subscriptionId: profile.flow_subscription_id,
         status: payment.status,
         amount: paid,
         date: payment.paymentData?.date ?? null,
       },
     })
 
-    // 23505 = choque de llave primaria: el aviso ya se procesó.
-    if (insertError && insertError.code !== "23505") {
-      throw new Error(insertError.message)
+    if (error) throw new Error(error.message)
+    if (outcome === "pending_period") {
+      console.warn("[flow] cobro pendiente de periodo", {flowOrder: payment.flowOrder})
+      // No marcar exitoso un cobro aplicado solo en el libro de pagos.
+      return NextResponse.json({error: "Cobro pendiente de conciliación"}, {status: 503})
     }
-    if (insertError?.code === "23505") {
-      return NextResponse.json({ ok: true, duplicated: true })
+    if (outcome === "duplicate") return NextResponse.json({ok: true, duplicated: true})
+    if (outcome === "applied" || outcome === "expired_period") return NextResponse.json({ok: true})
+    if (outcome === "invalid_payment" || outcome === "subscription_changed" || outcome === "order_conflict") {
+      console.warn("[flow] cobro no aplicado", {flowOrder: payment.flowOrder, outcome})
+      return NextResponse.json({ok: true, ignored: outcome})
     }
-
-    // La fecha sale de la suscripción y no de una suma local: así el registro de
-    // la tarjeta y cada cobro escriben el mismo valor y el desfase no se acumula.
-    const end = subscription.period_end || subscription.next_invoice_date
-    const parsed = end ? flowDate(end) : null
-
-    if (!parsed) {
-      // Suscripción sin periodo vigente (por ejemplo, agendada a futuro): hay
-      // pago, pero no hay nada que extender todavía.
-      console.warn("[flow] la suscripción no informa periodo", {
-        userId: profile.id,
-        subscriptionId: notifiedSubscription,
-        flowOrder: payment.flowOrder,
-      })
-      return NextResponse.json({ ok: true, ignored: "period" })
-    }
-
-    const { error: updateError } = await admin
-      .from("profiles")
-      .update({ plan_type: "pro", plan_ends_at: parsed.toISOString() })
-      .eq("id", profile.id)
-
-    if (updateError) throw new Error(updateError.message)
-
-    return NextResponse.json({ ok: true })
+    throw new Error("Resultado de conciliación desconocido")
   } catch (error) {
     console.error("[flow] no se pudo procesar el cobro", error)
     return NextResponse.json({ error: "No se pudo procesar el cobro" }, { status: 500 })

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { CREDENCIALES, MOTIVO_SIN_CREDENCIALES } from "./helpers"
 
 // Requiere staging. Verifica las dos capas de protección anti-doble-canje:
-//   1. Capa de código: SELECT previo en /api/redeem
+//   1. RPC transaccional: valida el periodo y serializa por campaña.
 //   2. Capa de BD: índice único (instance_id, period)
 test.fixme(
   true,

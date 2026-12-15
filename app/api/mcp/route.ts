@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js"
+import { listPublicCoupons } from "@/lib/public-coupons"
 import { SITE_URL } from "@/lib/site-url"
 
 const versions = ["2025-06-18","2025-03-26","2025-11-25"]
@@ -33,12 +34,11 @@ export async function POST(req:Request) {
   // Always use the anonymous role, even when the caller has a dashboard session.
   const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {auth:{persistSession:false,autoRefreshToken:false}})
-  const {data,error:dbError}=await db.from("coupons")
-    .select("id,title,business_name,discount_percentage,expires_campaign_at")
-    .eq("is_public",true).or("expires_campaign_at.is.null,expires_campaign_at.gt."+new Date().toISOString())
-    .order("created_at",{ascending:false}).limit(12)
+  const {data,error:dbError}=await listPublicCoupons(db,12)
   if(dbError) return reply({isError:true,content:[{type:"text",text:"No se pudo consultar la cuponera."}]})
-  const coupons=data.map(c=>({...c,url:SITE_URL+"/cupon/"+c.id}))
+  const coupons=data.map(({id,title,business_name,discount_percentage,expires_campaign_at})=>({
+    id,title,business_name,discount_percentage,expires_campaign_at,url:SITE_URL+"/cupon/"+id,
+  }))
   return reply({structuredContent:{coupons},content:[{type:"text",text:JSON.stringify({coupons})}]})
 }
 

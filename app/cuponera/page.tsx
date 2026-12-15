@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { listPublicCoupons } from "@/lib/public-coupons"
 import { createClient } from "@/lib/supabase/server"
 import { CuponeraGrid } from "@/components/cuponera-grid"
 import { EcoPage } from "@/components/eco-page"
@@ -17,13 +18,7 @@ export const metadata = pageMetadata({
 export default async function CuponeraPage() {
   const supabase = await createClient()
 
-  // Fetch public coupons
-  const { data: coupons, error: couponsError } = await supabase
-    .from("coupons")
-    .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, is_public, views, shares_count, created_at")
-    .eq("is_public", true)
-    .order("created_at", { ascending: false })
-    .limit(50)
+  const { data: coupons, error: couponsError } = await listPublicCoupons(supabase, 50)
 
   if (couponsError) {
     console.error("Error al cargar la cuponera:", couponsError.message)
