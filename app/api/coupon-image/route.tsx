@@ -147,7 +147,7 @@ export async function GET(request: Request) {
               )}
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <div style={{ display: "flex", fontSize: 26, fontWeight: 700, color: ink }}>
-                  {business || "EcoCupon"}
+                  {business || "EcoCupon.cl"}
                 </div>
                 <div style={{ display: "flex", fontSize: 15, color: muted }}>
                   Cupón de descuento
@@ -317,7 +317,7 @@ export async function GET(request: Request) {
             )}
             <div style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ display: "flex", fontSize: 22, fontWeight: 700, color: ink }}>
-                {business || "EcoCupon"}
+                {business || "EcoCupon.cl"}
               </div>
               <div style={{ display: "flex", fontSize: 14, color: muted }}>
                 Cupón de descuento

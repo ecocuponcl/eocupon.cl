@@ -1,8 +1,12 @@
-# ecocupon.cl
+# EcoCupon.cl
 
 SaaS para comercios chilenos que generan cupones de descuento, los comparten por
 link/QR y miden vistas y compartidos. El sitio público vive en
 `https://www.ecocupon.cl`.
+
+## Marca y comunicación
+
+La marca visible es **EcoCupon.cl**: sin tilde y con .cl. La palabra común «cupón» conserva su tilde. EcoCupon.cl es la plataforma web principal; la APK Android es un acceso a la misma web. Conserva la URL canónica y los identificadores técnicos.
 
 ## Stack
 

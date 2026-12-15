@@ -52,7 +52,7 @@ export default function LoginPage() {
           </Link>
           {/* Encabezado real para lectores de pantalla y para el documento:
               el título visual es un div, así que la página no tenía ningún h1. */}
-          <h1 className="sr-only">Iniciar sesión en EcoCupon</h1>
+          <h1 className="sr-only">Iniciar sesión en EcoCupon.cl</h1>
           <CardTitle className="text-2xl">Bienvenido de vuelta</CardTitle>
           <CardDescription>Ingresa tus credenciales para acceder a tu cuenta</CardDescription>
         </CardHeader>

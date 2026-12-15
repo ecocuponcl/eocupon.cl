@@ -54,7 +54,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
               <Leaf className="h-6 w-6 text-primary-foreground" />
             </div>
-            <span className="hidden text-xl font-bold text-foreground sm:inline">EcoCupon</span>
+            <span className="hidden text-xl font-bold text-foreground sm:inline">EcoCupon.cl</span>
           </Link>
 
           {/* Nav escritorio */}
@@ -88,7 +88,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
                     <Leaf className="h-4 w-4 text-primary-foreground" />
                   </div>
-                  EcoCupon
+                  EcoCupon.cl
                 </SheetTitle>
               </SheetHeader>
               <nav className="mt-6 flex flex-col gap-1">

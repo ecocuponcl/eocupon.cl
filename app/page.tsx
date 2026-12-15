@@ -9,7 +9,7 @@ import { SITE_URL } from "@/lib/site-url"
 import styles from "./commerce.module.css"
 
 export const metadata = pageMetadata({
-  title: "EcoCupón · Stickers QR, descuentos y fidelización",
+  title: "EcoCupon.cl · Stickers QR, descuentos y fidelización",
   absoluteTitle: true, path: "/",
   description: "Crea cupones digitales para tu comercio. Pon un sticker QR en vitrinas, productos o envíos y mide los canjes de cada promoción.",
   image: {url: SITE_URL+"/fotos/mercado-stand-in.jpg",alt:"Comercios en un mercado al aire libre"},
@@ -27,8 +27,8 @@ const uses = [
 function Sticker() {
   const grid=QRCode.create(SITE_URL+"/cuponera",{errorCorrectionLevel:"M"}).modules
   const cells=Array.from(grid.data,(bit,i)=>bit ? `M${i%grid.size} ${Math.floor(i/grid.size)}h1v1h-1z` : "").join("")
-  return <Link href="/cuponera" className={styles.sticker} aria-label="Abrir la cuponera de EcoCupón">
-    <strong>EcoCupón</strong>
+  return <Link href="/cuponera" className={styles.sticker} aria-label="Abrir la cuponera de EcoCupon.cl">
+    <strong>EcoCupon.cl</strong>
     <svg aria-hidden="true" viewBox={`-4 -4 ${grid.size+8} ${grid.size+8}`} shapeRendering="crispEdges">
       <path d={cells} fill="#092f28"/>
     </svg>

@@ -6,7 +6,7 @@ import type { Metadata } from "next"
 export const metadata: Metadata = {
   title: "Acceso a tu cuenta",
   description:
-    "Inicia sesión o crea tu cuenta de EcoCupon para gestionar tus cupones de descuento.",
+    "Inicia sesión o crea tu cuenta de EcoCupon.cl para gestionar tus cupones de descuento.",
   robots: { index: false, follow: false },
 }
 

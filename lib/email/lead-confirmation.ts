@@ -43,12 +43,12 @@ export function leadConfirmationEmail(d: LeadEmailData) {
   const tipo = d.tipoPrograma ? (TIPO_LABEL[d.tipoPrograma] ?? esc(d.tipoPrograma)) : "Por definir"
 
   const subject = esCiudadano
-    ? "Recibimos tu interés · EcoCupon SDR"
-    : "Recibimos tu solicitud · EcoCupon SDR"
+    ? "Recibimos tu interés · EcoCupon.cl SDR"
+    : "Recibimos tu solicitud · EcoCupon.cl SDR"
 
   const intro = esCiudadano
-    ? `Anotamos tu comuna para avisarte cuando el <strong>programa EcoCupon SDR</strong> abra una campaña cerca.`
-    : `Recibimos tu solicitud para el <strong>piloto de EcoCupon SDR</strong>. Gracias por sumarte.`
+    ? `Anotamos tu comuna para avisarte cuando el <strong>programa EcoCupon.cl SDR</strong> abra una campaña cerca.`
+    : `Recibimos tu solicitud para el <strong>piloto de EcoCupon.cl SDR</strong>. Gracias por sumarte.`
 
   const nextSteps = esCiudadano
     ? `<strong>¿Qué sigue?</strong> Te avisaremos por email cuando haya un programa en tu comuna. No necesitas crear una cuenta ni descargar una app.`
@@ -66,12 +66,12 @@ export function leadConfirmationEmail(d: LeadEmailData) {
   const html = `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#FAF6EA;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Recibimos tu mensaje sobre el programa EcoCupon SDR.</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Recibimos tu mensaje sobre el programa EcoCupon.cl SDR.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF6EA;padding:24px 12px;">
   <tr><td align="center">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E2DAC6;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;">
       <tr><td style="background:#1E7A4C;padding:20px 28px;">
-        <span style="color:#F1E6B2;font-size:18px;font-weight:bold;letter-spacing:-0.02em;">EcoCupon SDR</span>
+        <span style="color:#F1E6B2;font-size:18px;font-weight:bold;letter-spacing:-0.02em;">EcoCupon.cl SDR</span>
       </td></tr>
       <tr><td style="padding:28px 28px 8px;">
         <p style="margin:0 0 12px;font-size:20px;font-weight:bold;color:#131812;">Hola, ${nombre}</p>
@@ -98,7 +98,7 @@ export function leadConfirmationEmail(d: LeadEmailData) {
           </td></tr>
         </table>
         <p style="margin:0 0 4px;font-size:13px;line-height:1.6;color:#6E6B5A;">
-          EcoCupon es un Sistema de Devolución y Recompensa. En el piloto, Recicla-Ya opera la recepción y validación de los materiales; EcoCupon administra participantes, recompensas y canjes.
+          EcoCupon.cl es un Sistema de Devolución y Recompensa. En el piloto, Recicla-Ya opera la recepción y validación de los materiales; EcoCupon.cl administra participantes, recompensas y canjes.
         </p>
       </td></tr>
       <tr><td style="padding:18px 28px;border-top:1px solid #E2DAC6;">
@@ -110,7 +110,7 @@ export function leadConfirmationEmail(d: LeadEmailData) {
         </p>
       </td></tr>
     </table>
-    <p style="margin:14px 0 0;font-size:11px;color:#6E6B5A;font-family:Arial,Helvetica,sans-serif;">EcoCupon SDR · Programa piloto 2026</p>
+    <p style="margin:14px 0 0;font-size:11px;color:#6E6B5A;font-family:Arial,Helvetica,sans-serif;">EcoCupon.cl SDR · Programa piloto 2026</p>
   </td></tr>
 </table>
 </body></html>`
@@ -118,7 +118,7 @@ export function leadConfirmationEmail(d: LeadEmailData) {
   const text = esCiudadano
     ? `Hola, ${d.nombre || "hola"}
 
-Anotamos tu comuna para avisarte cuando el programa EcoCupon SDR abra una campaña cerca.
+Anotamos tu comuna para avisarte cuando el programa EcoCupon.cl SDR abra una campaña cerca.
 
 Comuna / territorio: ${d.comuna}
 Perfil: ${rol}
@@ -128,11 +128,11 @@ Te avisaremos por email cuando haya un programa en tu comuna. No necesitas crear
 WhatsApp: +56 9 7954 0471
 Email: ecocupon.cl@gmail.com
 
-EcoCupon SDR · Sistema de Devolución y Recompensa
+EcoCupon.cl SDR · Sistema de Devolución y Recompensa
 Datos tratados conforme a la Ley 19.628 y la Ley 21.719.`
     : `Hola, ${d.nombre || "hola"}
 
-Recibimos tu solicitud para el piloto de EcoCupon SDR.
+Recibimos tu solicitud para el piloto de EcoCupon.cl SDR.
 
 Organización: ${d.organizacion ?? ""}
 Comuna / territorio: ${d.comuna}
@@ -144,7 +144,7 @@ Te contactaremos en un plazo de 48 horas hábiles al email o WhatsApp que dejast
 WhatsApp: +56 9 7954 0471
 Email: ecocupon.cl@gmail.com
 
-EcoCupon SDR · Sistema de Devolución y Recompensa
+EcoCupon.cl SDR · Sistema de Devolución y Recompensa
 En el piloto, con Recicla-Ya como operador aliado.
 Datos tratados conforme a la Ley 19.628 y la Ley 21.719.`
 

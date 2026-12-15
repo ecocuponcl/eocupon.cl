@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
 
     const ok = await notifyMerchant({
       to: email,
-      subject: n > 0 ? `Tus canjes de la semana: ${n}` : "Tu resumen semanal de EcoCupón",
+      subject: n > 0 ? `Tus canjes de la semana: ${n}` : "Tu resumen semanal de EcoCupon.cl",
       heading: "Tu resumen de la semana",
       body: [
         n > 0

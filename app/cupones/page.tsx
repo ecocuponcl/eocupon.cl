@@ -6,12 +6,12 @@ import { ReelPlayer } from "@/components/reel-player"
 import { JsonLd } from "@/components/json-ld"
 import { faqJsonLd, pageMetadata, softwareApplicationJsonLd } from "@/lib/seo"
 
-// La plantilla `%s · EcoCupon` del layout no se aplica a la portada, así que el
+// La plantilla `%s · EcoCupon.cl` del layout no se aplica a la portada, así que el
 // título lleva la marca escrito a mano.
 export const metadata = pageMetadata({
-  title: "Cupones de descuento para tu negocio | EcoCupon",
+  title: "Cupones de descuento para tu negocio | EcoCupon.cl",
   description:
-    "Crea cupones de descuento para tu comercio, compártelos por WhatsApp y publícalos en la cuponera de EcoCupon. Gratis para empezar.",
+    "Crea cupones de descuento para tu comercio, compártelos por WhatsApp y publícalos en la cuponera de EcoCupon.cl. Gratis para empezar.",
   path: "/cupones",
   absoluteTitle: true,
 })
@@ -146,7 +146,7 @@ export default function LandingPage() {
                 src="/producto/cupon-verano20.png"
                 width={800}
                 height={600}
-                alt="Cupón de descuento del 20% con el código VERANO20 y su código QR, generado por EcoCupon"
+                alt="Cupón de descuento del 20% con el código VERANO20 y su código QR, generado por EcoCupon.cl"
                 fetchPriority="high"
               />
               <figcaption className="eco-label">
@@ -228,7 +228,7 @@ export default function LandingPage() {
             </div>
 
             <figure className="eco-split__visual">
-              <div className="eco-slot" data-slot="cuponera" data-alt="Foto propia de los comercios que usan EcoCupon">
+              <div className="eco-slot" data-slot="cuponera" data-alt="Foto propia de los comercios que usan EcoCupon.cl">
                 <img
                   src="/fotos/mercado-stand-in.jpg"
                   width={1920}
@@ -320,7 +320,7 @@ export default function LandingPage() {
 
             <p className="eco-small" style={{ marginTop: "var(--space-xl)" }}>
               ¿Buscas el programa de reciclaje y recompensas?{" "}
-              <Link href="/recicla">Conoce EcoCupon SDR →</Link>
+              <Link href="/recicla">Conoce EcoCupon.cl SDR →</Link>
             </p>
           </div>
         </section>

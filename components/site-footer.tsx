@@ -10,7 +10,7 @@ export function SiteFooter() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <Leaf className="h-4 w-4 text-primary-foreground" />
             </div>
-            <span className="font-semibold text-foreground">EcoCupon</span>
+            <span className="font-semibold text-foreground">EcoCupon.cl</span>
           </Link>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm text-muted-foreground">
             <Link href="/precios" className="hover:text-foreground">Precios</Link>
@@ -19,7 +19,7 @@ export function SiteFooter() {
             <Link href="/privacidad" className="hover:text-foreground">Privacidad</Link>
           </div>
           <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} EcoCupon
+            &copy; {new Date().getFullYear()} EcoCupon.cl
           </p>
         </div>
       </div>

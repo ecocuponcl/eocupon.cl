@@ -15,7 +15,7 @@ import {
 export const metadata = pageMetadata({
   title: "Planes y precios",
   description:
-    "Planes de EcoCupon para comercios: empieza gratis y sube a Pro o Business cuando lo necesites.",
+    "Planes de EcoCupon.cl para comercios: empieza gratis y sube a Pro o Business cuando lo necesites.",
   path: "/precios",
 })
 
@@ -97,10 +97,15 @@ const faq = [
 
 export default function PreciosPage() {
   const trialEnabled = Boolean(trialCampaignLimit()) && !trialPilotRestricted()
+  const visibleFaq = trialEnabled ? faq.map((item) =>
+    item.q === "¿Necesito tarjeta para la prueba?"
+      ? { ...item, a: "No. Valida tu correo y recibe un cupón para probar Pro o Business por 30 días. No hay cobro ni renovación automática." }
+      : item
+  ) : faq
   return (
     <EcoPage>
       <JsonLd data={softwareApplicationJsonLd()} />
-      <JsonLd data={faqJsonLd(faq)} />
+      <JsonLd data={faqJsonLd(visibleFaq)} />
       <JsonLd
         data={breadcrumbJsonLd([
           { name: "Inicio", path: "/" },
@@ -112,7 +117,7 @@ export default function PreciosPage() {
       <main>
         <section className={trialEnabled ? "eco-section eco-pricing-offer" : "eco-section"} aria-labelledby="precios-title">
           <div className="eco-container">
-            <div className="eco-headblock">
+            <div className="eco-headblock eco-pricing-hero">
               <h1 id="precios-title" className="eco-h1">
                 Planes y precios
               </h1>
@@ -137,7 +142,9 @@ export default function PreciosPage() {
                       {plan.price}
                       <small> {plan.suffix}</small>
                     </p>
-                    {plan.note ? <p className="eco-plan__note">{plan.note}</p> : null}
+                    {trialEnabled && plan.name === "Gratis"
+                      ? <p className="eco-plan__note">Sin costo, sin tarjeta.</p>
+                      : plan.note ? <p className="eco-plan__note">{plan.note}</p> : null}
                   </div>
                   <ul className="eco-plan__list">
                     {plan.features.map((feature) => (
@@ -163,6 +170,11 @@ export default function PreciosPage() {
                     >
                       {plan.cta}
                     </Link>
+                    {trialEnabled && plan.name === "Gratis" && (
+                      <Link href={trialPath()} className="eco-body text-sm underline underline-offset-2">
+                        Probar Pro o Business por correo
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}
@@ -171,7 +183,7 @@ export default function PreciosPage() {
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">¿Eres municipio, operador, marca o empresa?</h2>
               <p className="eco-lead">
-                Los planes de arriba son para comercios. El programa EcoCupon SDR —devolución de
+                Los planes de arriba son para comercios. El programa EcoCupon.cl SDR —devolución de
                 materiales y recompensas— se cotiza según el alcance de la campaña.
               </p>
               <div>
@@ -184,7 +196,7 @@ export default function PreciosPage() {
             <div className="eco-faq">
               <h2 className="eco-faq__title">Preguntas frecuentes</h2>
               <div className="eco-faq__list">
-                {faq.map((item) => (
+                {visibleFaq.map((item) => (
                   <details key={item.q} className="eco-faq__item">
                     <summary>{item.q}</summary>
                     <p>{item.a}</p>

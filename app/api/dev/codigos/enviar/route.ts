@@ -55,14 +55,14 @@ export async function POST(req: NextRequest) {
   const planLabel = row.plan === "business" ? "Business" : "Pro"
   const url = `${SITE_URL}/dashboard/cuenta`
   const bodyLines = [
-    `Te dejo un código para probar EcoCupón ${planLabel} durante ${row.days} días, sin tarjeta.`,
+    `Te dejo un código para probar EcoCupon.cl ${planLabel} durante ${row.days} días, sin tarjeta.`,
     `Código: ${row.code}`,
     `Actívalo en ${url} → "Código de prueba".`,
   ]
 
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f9;margin:0;padding:24px">
   <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:28px">
-    <p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280">EcoCupón</p>
+    <p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;color:#6b7280">EcoCupon.cl</p>
     <h1 style="margin:0 0 16px;font-size:20px;color:#111827">Tu código de prueba</h1>
     <p style="margin:0 0 12px;font-size:15px;line-height:1.5;color:#374151">${bodyLines[0]}</p>
     <p style="margin:0 0 12px;font-size:26px;font-weight:700;letter-spacing:.08em;color:#111827">${row.code}</p>
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
 
   const ok = await sendEmail({
     to,
-    subject: `Tu código de prueba de EcoCupón (${planLabel}, ${row.days} días)`,
+    subject: `Tu código de prueba de EcoCupon.cl (${planLabel}, ${row.days} días)`,
     html,
     text: bodyLines.join("\n"),
   })

@@ -7,7 +7,7 @@ import { trialAllowsEmail, trialCampaignLimit } from "@/lib/trial/config"
 import { isTrialPlan, TRIAL_LABELS } from "@/lib/trial/plans"
 
 const messages: Record<string, [number, string]> = {
-  unverified: [403, "Primero confirma tu correo en EcoCupón."],
+  unverified: [403, "Primero confirma tu correo en EcoCupon.cl."],
   bad_ref: [400, "Ese enlace de invitación no está disponible."],
   duplicate_ref: [409, "Esta cuenta ya confirmó una invitación."],
   no_referral: [400, "Primero solicita el cupón con tu correo verificado."],
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
 
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return reply({ error: "Inicia sesión en EcoCupón para continuar." }, 401)
+  if (!user) return reply({ error: "Inicia sesión en EcoCupon.cl para continuar." }, 401)
   if (!trialAllowsEmail(user.email)) return reply({ error: "Piloto no disponible." }, 404)
   if (!user.email || !user.email_confirmed_at) return reply({ error: messages.unverified[1] }, 403)
 
@@ -71,13 +71,13 @@ export async function POST(req: NextRequest) {
     if (!Number.isFinite(expires.getTime())) return reply({ error: "No pudimos preparar el cupón." }, 503)
     const deadline = new Intl.DateTimeFormat("es-CL", { dateStyle: "long", timeStyle: "short", timeZone: "America/Santiago" }).format(expires)
     const lines = [
-      "Tu cupón te da 30 días de EcoCupón " + label + ", sin tarjeta ni renovación automática.",
+      "Tu cupón te da 30 días de EcoCupon.cl " + label + ", sin tarjeta ni renovación automática.",
       "Tu código personal: " + data.code,
       "Actívalo en https://www.ecocupon.cl/prueba con esta misma cuenta. Vence el " + deadline + " (hora de Santiago).",
     ]
     let sent = false
     try {
-      sent = await sendEmail({ to: data.email, subject: "Tu cupón de 30 días de EcoCupón " + label, text: lines.join("\n\n"),
+      sent = await sendEmail({ to: data.email, subject: "Tu cupón de 30 días de EcoCupon.cl " + label, text: lines.join("\n\n"),
         html: "<p>" + lines[0] + "</p><p><strong>" + data.code + "</strong></p><p><a href=\"https://www.ecocupon.cl/prueba\">Activar mi cupón</a> con esta misma cuenta. Vence el " + deadline + " (hora de Santiago).</p>" })
     } catch { /* Delivery failure must never look like a sent email. */ }
     if (!sent) {

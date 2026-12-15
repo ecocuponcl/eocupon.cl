@@ -7,7 +7,7 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from './site-url'
 
-export const SITE_NAME = 'EcoCupon'
+export const SITE_NAME = 'EcoCupon.cl'
 
 // Datos de contacto que ya se muestran en el sitio (footer, precios, legales).
 // Si algún día hay redes sociales, van en `sameAs` de la organización.
@@ -22,7 +22,7 @@ export const DEFAULT_OG_IMAGE = {
   url: `${SITE_URL}/producto/cupon-verano20.png`,
   width: 800,
   height: 600,
-  alt: 'Cupón de descuento del 20 % con su código y su QR, generado con EcoCupon',
+  alt: 'Cupón de descuento del 20 % con su código y su QR, generado con EcoCupon.cl',
 } as const
 
 const ORGANIZATION_ID = `${SITE_URL}/#organizacion`
@@ -41,7 +41,7 @@ interface PageMetadataOptions {
   /** Ruta absoluta del sitio, p. ej. `/precios`. Se resuelve contra metadataBase. */
   path: string
   /**
-   * La plantilla `%s · EcoCupon` del layout no se aplica a la portada, así que
+   * La plantilla `%s · EcoCupon.cl` del layout no se aplica a la portada, así que
    * ahí el título tiene que traer la marca escrito a mano.
    */
   absoluteTitle?: boolean
@@ -93,7 +93,7 @@ export function organizationJsonLd() {
       height: 180,
     },
     description:
-      'EcoCupón conecta comercios y clientes mediante stickers QR, descuentos, fidelización y programas de recompensas.',
+      'EcoCupon.cl conecta comercios y clientes mediante stickers QR, descuentos, fidelización y programas de recompensas.',
     areaServed: { '@type': 'Country', name: 'Chile' },
     contactPoint: [
       {

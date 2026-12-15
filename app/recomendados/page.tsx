@@ -11,13 +11,13 @@ import { SITE_URL } from "@/lib/site-url"
 export const metadata = pageMetadata({
   title: "Recomendados",
   description:
-    "Productos que usamos y recomendamos, con enlace directo a Mercado Libre. Enlaces de afiliado: EcoCupon puede recibir una comisión y el precio que pagas es el mismo.",
+    "Productos que usamos y recomendamos, con enlace directo a Mercado Libre. Enlaces de afiliado: EcoCupon.cl puede recibir una comisión y el precio que pagas es el mismo.",
   path: "/recomendados",
   image: {
     url: `${SITE_URL}/recomendados-og.png`,
     width: 1200,
     height: 630,
-    alt: "Recomendados de EcoCupon: productos que usamos, con enlace a Mercado Libre",
+    alt: "Recomendados de EcoCupon.cl: productos que usamos, con enlace a Mercado Libre",
   },
 })
 
@@ -59,7 +59,7 @@ export default function RecomendadosPage() {
                 Una selección breve de productos que usamos y volveríamos a comprar.
               </p>
               <p className="eco-small">
-                Enlaces de afiliado: si compras desde acá, EcoCupon puede recibir una comisión. El
+                Enlaces de afiliado: si compras desde acá, EcoCupon.cl puede recibir una comisión. El
                 precio que pagas es el mismo.
               </p>
             </div>

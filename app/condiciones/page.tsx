@@ -28,7 +28,7 @@ export default function CondicionesPage() {
             <section>
               <h2>1. Aceptación</h2>
               <p>
-                Al registrarte y usar EcoCupon.cl (en adelante, la &quot;App&quot;) aceptas estas
+                Al registrarte y usar EcoCupon.cl (en adelante, la &quot;plataforma web&quot;) aceptas estas
                 Condiciones del Servicio. Si no estás de acuerdo con alguna de ellas, por favor no
                 utilices el servicio.
               </p>
@@ -83,7 +83,7 @@ export default function CondicionesPage() {
               <p>
                 El tratamiento de tus datos personales se rige por nuestra{" "}
                 <Link href="/privacidad">Política de Privacidad</Link> y por la{" "}
-                <strong>Ley N° 19.628</strong>. Al usar la App, consientes el tratamiento descrito
+                <strong>Ley N° 19.628</strong>. Al usar la plataforma web, consientes el tratamiento descrito
                 en dicha política.
               </p>
             </section>

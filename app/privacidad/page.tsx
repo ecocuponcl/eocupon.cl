@@ -5,7 +5,7 @@ import { EcoFooter } from "@/components/eco-footer"
 import { pageMetadata } from "@/lib/seo"
 
 export const metadata = pageMetadata({
-  // Sin la marca en el título: la plantilla del layout ya añade "· EcoCupon".
+  // Sin la marca en el título: la plantilla del layout ya añade "· EcoCupon.cl".
   title: "Política de Privacidad",
   description:
     "Cómo EcoCupon.cl recopila, usa y protege tus datos personales según la Ley N° 19.628 de Protección de la Vida Privada de Chile.",
@@ -68,7 +68,7 @@ export default function PrivacidadPage() {
                 </li>
                 <li>
                   <strong>Datos de uso:</strong> número de vistas y veces compartido de tus cupones,
-                  necesarios para mostrar estadísticas dentro de la App.
+                  necesarios para mostrar estadísticas dentro de la plataforma web.
                 </li>
                 <li>
                   <strong>Datos de autenticación con terceros:</strong> si inicias sesión con Google,

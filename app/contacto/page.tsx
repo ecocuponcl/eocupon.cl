@@ -15,7 +15,7 @@ import {
 export const metadata = pageMetadata({
   title: "Contacto",
   description:
-    "Contacta a EcoCupon por WhatsApp o correo. Respondemos dudas sobre cupones, planes y propuestas de programas de reciclaje con recompensas en Chile.",
+    "Contacta a EcoCupon.cl por WhatsApp o correo. Respondemos dudas sobre cupones, planes y propuestas de programas de reciclaje con recompensas en Chile.",
   path: "/contacto",
 })
 
@@ -90,10 +90,10 @@ export default function ContactoPage() {
           <div className="eco-container">
             <div className="eco-headblock">
               <h2 id="que-es-title" className="eco-h2">
-                Qué es EcoCupon
+                Qué es EcoCupon.cl
               </h2>
               <p className="eco-body">
-                EcoCupon es una plataforma en línea para comercios chilenos: creas un cupón con
+                EcoCupon.cl es una plataforma web para comercios chilenos: creas un cupón con
                 descuento, código y QR, lo compartes por WhatsApp o como imagen, y ves cuántas
                 personas lo vieron y lo compartieron.
               </p>

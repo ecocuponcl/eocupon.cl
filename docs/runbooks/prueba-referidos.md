@@ -1,4 +1,4 @@
-# Piloto: 30 días de EcoCupón por correo verificado
+# Piloto: 30 días de EcoCupon.cl por correo verificado
 
 1. Elige Pro o Business en /precios o /prueba.
 2. Inicia sesión con tu cuenta y confirma el correo si falta. No es obligatorio publicar ni invitar a otra persona.
@@ -7,7 +7,7 @@
 
 ## Habilitación segura
 
-- Apagado por defecto. TRIAL_REFERRAL_ENABLED=true habilita rutas y CTA únicamente si también se define TRIAL_CAMPAIGN_LIMIT (entero de 1 a 9999). Define TRIAL_PILOT_EMAIL para probar con una sola cuenta. Sin esa variable, la apertura exige además TRIAL_PUBLIC_ENABLED=true. El límite cuenta cupones vigentes reservados y pruebas activadas. Un cupón que expira sin canjear libera el cupo.
+- Apagado por defecto. TRIAL_REFERRAL_ENABLED=true habilita rutas y CTA únicamente si también se define TRIAL_CAMPAIGN_LIMIT (entero de 1 a 9999). Define TRIAL_PILOT_EMAIL para probar con una sola cuenta. Para abrir la prueba al público, define TRIAL_PUBLIC_ENABLED=true; este flag deja de aplicar la restricción del correo piloto. El límite cuenta cupones vigentes reservados y pruebas activadas. Un cupón que expira sin canjear libera el cupo.
 - Utilizar una base aislada y un buzón autorizado de prueba. No probar escrituras contra las bases ya usadas por producción. Verificar Auth confirmando correo y retorno de la sesión con el plan elegido.
 - Verificar historial y aplicar en orden solo 20261215171858_referral_trial.sql y 20261215191600_trial_plan_precedence.sql. Esta última evita que la bienvenida de siete días enmascare el plan Business. No ejecutar en bloque otras migraciones.
 - Comprobar transporte real con buzón autorizado y aprobar el tope de la campaña antes de abrirla.

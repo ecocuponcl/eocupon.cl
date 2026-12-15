@@ -129,7 +129,7 @@ export function DemoRecorrido() {
           <span className={styles.speaker} aria-hidden="true" />
           <div className={styles.screen}>
             <div className={styles.appBar} aria-hidden="true">
-              <span className={styles.appName}>EcoCupon</span>
+              <span className={styles.appName}>EcoCupon.cl</span>
               <span className={styles.appTag}>Demo</span>
             </div>
 
