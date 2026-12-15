@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
+import { createAdminClient } from "@/lib/supabase/admin"
 
 /**
  * Webhook de EmailOctopus.
@@ -81,14 +81,6 @@ function verifySignature(rawBody: string, header: string | null, secret: string)
   }
 }
 
-/** Crea un cliente Supabase admin solo si las variables de entorno están presentes. */
-function adminClient() {
-  const url = process.env.LEADS_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.LEADS_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !key) return null
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }) as any
-}
-
 export async function POST(req: NextRequest) {
   const secret = process.env.EMAILOCTOPUS_WEBHOOK_SECRET
   if (!secret) {
@@ -144,8 +136,8 @@ async function handleEvent(event: EOEvent) {
       return
     }
 
-    const db = adminClient()
-    if (!db) throw new Error("Supabase de leads sin configurar")
+    const db = createAdminClient()
+    if (!db) throw new Error("Supabase principal sin configurar")
 
     // Se guarda el tipo real: distingue si el aviso fue de contacto o de correo.
     const { error } = await db

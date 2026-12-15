@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createClient } from "@supabase/supabase-js"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { leadConfirmationEmail } from "@/lib/email/lead-confirmation"
 import { sendEmail } from "@/lib/email/send"
 
 /**
  * Registro de interesados del programa EcoCupon Recicla.
  *
- * Usa variables DEDICADAS para no repuntar el resto de la app:
- *   LEADS_SUPABASE_URL + LEADS_SUPABASE_SERVICE_ROLE_KEY
- * Si no existen, cae a NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY.
+ * Usa la base principal de EcoCupón para que el formulario y su webhook
+ * trabajen sobre el mismo catálogo de interesados que el resto del producto.
  *
  * Escribe en `public.program_leads` (RLS activo, sin policies). Si falta
  * configuracion o falla el insert, responde 5xx con `ok:false`; el formulario
@@ -100,13 +99,11 @@ export async function POST(req: NextRequest) {
     comercios = Math.floor(n)
   }
 
-  const url = process.env.LEADS_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL
-  const serviceKey = process.env.LEADS_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !serviceKey) {
+  const admin = createAdminClient()
+  if (!admin) {
     console.warn("[leads] sin URL o service role para persistir")
     return NextResponse.json({ ok: false, error: "El registro en linea no esta configurado" }, { status: 503 })
   }
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
   const { error } = await admin.from("program_leads").insert({
     rol, organizacion: esCiudadano ? null : organizacion, nombre, cargo, comuna, email, whatsapp,
