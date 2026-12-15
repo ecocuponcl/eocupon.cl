@@ -4,6 +4,9 @@ import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Creative } from "@/components/creative"
 import { CouponCard } from "@/components/coupon-card"
+import { DashboardCouponShare } from "@/components/dashboard-coupon-share"
+import { couponSharingData } from "@/lib/coupon-sharing"
+import { SITE_URL } from "@/lib/site-url"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, Plus, Search, Filter } from "lucide-react"
 import { Input } from "@/components/ui/input"
@@ -28,6 +31,7 @@ interface Coupon {
   generated_image_url: string | null
   logo_url: string | null
   is_public: boolean
+  expires_campaign_at: string | null
   views: number
   shares_count: number
   created_at: string
@@ -53,7 +57,7 @@ export default function MisCuponesPage() {
 
       const { data, error } = await supabase
         .from("coupons")
-        .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, views, shares_count, created_at")
+        .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, expires_campaign_at, views, shares_count, created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
 
@@ -202,17 +206,21 @@ export default function MisCuponesPage() {
         </div>
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredCoupons.map((coupon) => (
-            <div key={coupon.id} className="flex flex-col gap-3">
-            <CouponCard
-              coupon={coupon}
-              onDelete={() => setPendingDelete(coupon)}
-              onTogglePublic={() => handleTogglePublic(coupon.id, coupon.is_public)}
-              showActions
-            />
-            {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} />}
-            </div>
-          ))}
+          {filteredCoupons.map((coupon) => {
+            const share = couponSharingData(coupon, SITE_URL)
+            return (
+              <div key={coupon.id} className="flex flex-col gap-3">
+                <CouponCard
+                  coupon={coupon}
+                  onDelete={() => setPendingDelete(coupon)}
+                  onTogglePublic={() => handleTogglePublic(coupon.id, coupon.is_public)}
+                  showActions
+                />
+                {share && <DashboardCouponShare data={share} />}
+                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} />}
+              </div>
+            )
+          })}
         </div>
       )}
 

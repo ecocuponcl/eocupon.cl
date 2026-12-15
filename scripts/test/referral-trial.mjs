@@ -24,8 +24,8 @@ const token = i => [
 ].join(".")
 const cookie = i => "sb-127-auth-token=base64-"+Buffer.from(JSON.stringify({access_token:token(i),
   refresh_token:"fake-refresh",expires_at:Math.floor(Date.now()/1000)+600,expires_in:600,token_type:"bearer",user:users[i]})).toString("base64url")
-const rpc = async (id, action, ref=null, coupon=null) =>
-  (await db.query("select public.ecocupon_referral_trial($1,$2,$3,$4) as result",[id,action,ref,coupon])).rows[0].result
+const rpc = async (id, action, ref=null, coupon=null, plan=null, limit=2) =>
+  (await db.query("select public.ecocupon_referral_trial($1,$2,$3,$4,$5,$6) as result",[id,action,ref,coupon,plan,limit])).rows[0].result
 
 const mock = createServer(async (req,res) => {
   const reply=(data,status=200)=>res.writeHead(status,{"Content-Type":"application/json"}).end(JSON.stringify(data))
@@ -39,7 +39,7 @@ const mock = createServer(async (req,res) => {
     if(pathname==="/rest/v1/rpc/ecocupon_referral_trial" && req.headers.apikey==="trial-admin-test-only") {
       let body=""; for await (const c of req) body+=c
       const a=JSON.parse(body)
-      return reply(await rpc(a.p_user,a.p_action,a.p_ref,a.p_coupon))
+      return reply(await rpc(a.p_user,a.p_action,a.p_ref,a.p_coupon,a.p_plan,a.p_limit))
     }
     return reply({message:"Fixture route not found"},404)
   } catch(e) { return reply({message:e.message},500) }
@@ -59,9 +59,9 @@ try {
   const migrations=(await readdir("supabase/migrations")).filter(n=>n.endsWith("_referral_trial.sql"))
   assert.equal(migrations.length,1)
   await db.exec(await readFile(join("supabase/migrations",migrations[0]),"utf8"))
-  const acl=(await db.query(`select has_function_privilege('anon','public.ecocupon_referral_trial(uuid,text,uuid,uuid)','execute') as anon,
-    has_function_privilege('authenticated','public.ecocupon_referral_trial(uuid,text,uuid,uuid)','execute') as authn,
-    has_function_privilege('service_role','public.ecocupon_referral_trial(uuid,text,uuid,uuid)','execute') as svc,
+  const acl=(await db.query(`select has_function_privilege('anon','public.ecocupon_referral_trial(uuid,text,uuid,uuid,text,integer)','execute') as anon,
+    has_function_privilege('authenticated','public.ecocupon_referral_trial(uuid,text,uuid,uuid,text,integer)','execute') as authn,
+    has_function_privilege('service_role','public.ecocupon_referral_trial(uuid,text,uuid,uuid,text,integer)','execute') as svc,
     has_table_privilege('authenticated','public.ecocupon_trial_invites','select') as canread`)).rows[0]
   assert.deepEqual(acl,{anon:false,authn:false,svc:true,canread:false})
 
@@ -81,7 +81,7 @@ try {
   server=spawn(process.execPath,["--import",hook,"node_modules/next/dist/bin/next","start","-p","3137","--hostname","127.0.0.1"],{
     env:{...process.env,NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1:"+mock.address().port,
       NEXT_PUBLIC_SUPABASE_ANON_KEY:"trial-anon-test-only",SUPABASE_SERVICE_ROLE_KEY:"trial-admin-test-only",
-      EMAIL_PROVIDER:"resend",RESEND_API_KEY:"fake-test-only",TRIAL_REFERRAL_ENABLED:"true"},stdio:["ignore","pipe","pipe"]})
+      EMAIL_PROVIDER:"resend",RESEND_API_KEY:"fake-test-only",TRIAL_REFERRAL_ENABLED:"true",TRIAL_CAMPAIGN_LIMIT:"2"},stdio:["ignore","pipe","pipe"]})
   server.stdout.on("data",c=>{ output+=c })
   server.stderr.on("data",c=>{ output+=c })
   let page
@@ -89,7 +89,11 @@ try {
     try { page=await fetch(origin+"/prueba"); break } catch { await sleep(200) }
   }
   assert.equal(page?.status,200,output)
-  assert.match(await page.text(),/Gana 30 días de EcoCupón Pro/)
+  assert.match(await page.text(),/Prueba EcoCupón por 30 días/)
+  const prices=await fetch(origin+"/precios")
+  const pricingHtml = await prices.text()
+  assert.ok(pricingHtml.includes('href="/prueba?plan=business"'), "Falta CTA Business")
+  assert.ok(pricingHtml.includes('href="/prueba?plan=pro"'), "Falta CTA Pro")
   const call=async (i, action, data={}, cross=false)=>{
     const headers={"Content-Type":"application/json",origin:cross?"https://example.com":origin}
     if(i!==null) headers.cookie=cookie(i)
@@ -97,29 +101,35 @@ try {
     return [resp.status,await resp.json()]
   }
   assert.equal((await call(null,"status"))[0],401)
-  assert.equal((await call(0,"start",{},true))[0],403)
-  assert.equal((await call(3,"start"))[0],403)
-  const [created,{ref}]=await call(0,"start"); assert.equal(created,200)
-  assert.equal((await call(0,"issue"))[0],409)
-  assert.equal((await call(0,"accept",{ref}))[0],400)
-  assert.equal((await call(1,"accept",{ref}))[0],200)
-  assert.equal((await call(1,"accept",{ref}))[0],200)
-  assert.equal((await call(0,"status"))[1].confirmed,true)
-  assert.equal((await call(0,"issue"))[0],200)
-  assert.equal((await call(0,"issue"))[0],429)
+  assert.equal((await call(0,"issue",{plan:"pro"},true))[0],403)
+  assert.equal((await call(3,"issue",{plan:"pro"}))[0],403)
+  assert.equal((await call(0,"issue",{plan:"premium-unlimited"}))[0],400)
+  // A verified address alone suffices: no referral required.
+  assert.equal((await call(0,"issue",{plan:"business"}))[0],200)
+  assert.equal((await call(0,"issue",{plan:"business"}))[0],429)
+  assert.equal((await call(1,"issue",{plan:"pro"}))[0],200)
+  assert.equal((await call(2,"issue",{plan:"pro"}))[0],409)
+  assert.equal((await call(2,"status"))[1].confirmed,false)
+  await db.query("update public.ecocupon_trial_invites set email_requested_at=now()-interval '5 minutes' where owner_id=$1",[owner.id])
+  assert.equal((await call(0,"issue",{plan:"pro"}))[0],409)
   const mails=(await readFile(capture,"utf8")).trim().split("\n").map(x=>JSON.parse(x))
-  assert.equal(mails.length,1); assert.deepEqual(mails[0].to,[owner.email]); assert.match(mails[0].text,/30 días/)
-  const code=mails[0].text.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/)[0]
-  assert.equal((await call(2,"redeem",{code}))[0],409)
-  await db.query("update public.profiles set plan_type='business',plan_ends_at=now()+interval '48 hours' where id=$1",[owner.id])
+  assert.equal(mails.length,2)
+  assert.deepEqual(mails[0].to,[owner.email]); assert.match(mails[0].text,/30 días.*Business/)
+  assert.deepEqual(mails[1].to,[invitee.email]); assert.match(mails[1].text,/30 días.*Pro/)
+  const codeOf = mail => mail.text.match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/)[0]
+  const code=codeOf(mails[0]), proCode=codeOf(mails[1])
+  assert.equal((await call(1,"redeem",{code}))[0],400)
+  await db.query("update public.profiles set plan_type='pro',plan_ends_at=now()+interval '48 hours' where id=$1",[owner.id])
   assert.equal((await call(0,"redeem",{code}))[0],409)
   await db.query("update public.profiles set plan_type='free',plan_ends_at=null where id=$1",[owner.id])
-  const [redeemed,grant]=await call(0,"redeem",{code}); assert.equal(redeemed,200)
+  const [redeemed,grant]=await call(0,"redeem",{code}); assert.equal(redeemed,200); assert.equal(grant.plan,"business")
   assert.equal((await call(0,"redeem",{code}))[1].activeUntil,grant.activeUntil)
+  assert.equal((await call(1,"redeem",{code:proCode}))[1].plan,"pro")
   const profile=(await db.query("select plan_type,plan_ends_at,extract(epoch from plan_ends_at-updated_at) as duration from public.profiles where id=$1",[owner.id])).rows[0]
-  assert.equal(profile.plan_type,"pro"); assert.equal(Number(profile.duration),720*3600)
-  assert.equal((await call(0,"issue"))[0],409)
-  console.log("Prueba web → autenticación y PostgreSQL de laboratorio → correo simulado → activación: OK")
+  assert.equal(profile.plan_type,"business"); assert.equal(Number(profile.duration),720*3600)
+  assert.equal((await call(0,"issue",{plan:"business"}))[0],409)
+  assert.equal((await call(2,"issue",{plan:"pro"}))[0],409)
+  console.log("Planes: Business y Pro por correo confirmado sin redes, cupos, cuenta, canje y 720 horas; 2 correos simulados: OK")
 } finally {
   server?.kill("SIGTERM")
   await new Promise(resolve=>mock.close(resolve))

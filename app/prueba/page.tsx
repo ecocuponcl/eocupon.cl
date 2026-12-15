@@ -5,33 +5,36 @@ import { EcoFooter } from "@/components/eco-footer"
 import { EcoPage } from "@/components/eco-page"
 import { createClient } from "@/lib/supabase/server"
 import { trialAuthLink, trialPath, trialUuid } from "@/lib/trial/navigation"
+import { trialCampaignLimit } from "@/lib/trial/config"
+import { isTrialPlan } from "@/lib/trial/plans"
 import { TrialPanel } from "./trial-panel"
 
 export const metadata = {
-  title: "30 días de EcoCupón Pro",
+  title: "Prueba EcoCupón Pro o Business por 30 días",
   robots: { index: false, follow: false },
 }
 export const dynamic = "force-dynamic"
 
-export default async function TrialPage({ searchParams }: { searchParams: Promise<{ ref?: string | string[] }> }) {
-  if (process.env.TRIAL_REFERRAL_ENABLED !== "true") notFound()
+export default async function TrialPage({ searchParams }: { searchParams: Promise<{ ref?: string | string[]; plan?: string | string[] }> }) {
+  if (!trialCampaignLimit()) notFound()
   const query = await searchParams
   const ref = typeof query.ref === "string" && trialUuid.test(query.ref) ? query.ref : null
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  const next = trialPath(ref)
+  const plan = isTrialPlan(query.plan) ? query.plan : "pro"
+  const next = trialPath(ref, plan)
   return <EcoPage>
     <EcoHeader/>
     <main className="eco-container max-w-3xl py-12 sm:py-16">
       <p className="mb-2 font-semibold">Piloto EcoCupón</p>
-      <h1 className="mb-3 text-4xl font-bold">Gana 30 días de EcoCupón Pro</h1>
-      <p>Verifica tu correo, comparte tu enlace por WhatsApp o redes y pide a una persona que confirme tu invitación con su cuenta verificada. Te mandamos el cupón a tu correo.</p>
-      <p className="mt-2 text-sm">Sin tarjeta ni renovación automática. Una prueba por cuenta, para quienes no tienen un plan de pago activo.</p>
+      <h1 className="mb-3 text-4xl font-bold">Prueba EcoCupón por 30 días</h1>
+      <p>Elige Pro o Business y verifica el correo de tu cuenta. Te enviamos un cupón para activar el plan que elijas. Compartir es opcional.</p>
+      <p className="mt-2 text-sm">Sin tarjeta ni renovación automática. Una prueba por cuenta, con cupos limitados, para quienes no tienen un plan de pago activo.</p>
       {!user ? <div className="mt-6 flex flex-wrap gap-4">
         <Link className="eco-btn eco-btn--primary" href={trialAuthLink("/auth/registro", next)}>Crear mi cuenta</Link>
         <Link className="eco-btn" href={trialAuthLink("/auth/login", next)}>Ya tengo cuenta</Link>
       </div> : !user.email_confirmed_at ? <p className="mt-6">Confirma el correo de tu cuenta y vuelve a esta página.</p> :
-        <TrialPanel invitedBy={ref}/>}
+        <TrialPanel invitedBy={ref} initialPlan={plan}/>}
     </main>
     <EcoFooter/>
   </EcoPage>

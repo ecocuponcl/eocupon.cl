@@ -1,23 +1,18 @@
-# Piloto: 30 días de EcoCupón Pro por invitación
+# Piloto: 30 días de EcoCupón por correo verificado
 
-El piloto está apagado por defecto. Al habilitarlo, /prueba permite:
-
-1. Registrar o iniciar sesión con una cuenta de correo confirmado.
-2. Crear y compartir un enlace de invitación por WhatsApp, la hoja de compartir del teléfono o copiarlo.
-3. Una cuenta distinta y con correo confirmado abre el enlace y confirma la invitación. Una cuenta invitada solo acredita una invitación. La app no afirma que una red social haya publicado nada.
-4. El titular solicita que se le envíe su cupón personal al correo verificado. El destino no se recibe del navegador. El canje requiere iniciar sesión en la misma cuenta con la misma dirección. El código vence 7 días desde su emisión inicial.
-5. El titular activa 30 días de Pro sin tarjeta. No se crea una suscripción en Flow, no hay renovación automática y un plan de pago activo no se reemplaza. La prueba no se acumula y solo se otorga una vez por cuenta.
+1. Elige Pro o Business en /precios o /prueba.
+2. Inicia sesión con tu cuenta y confirma el correo si falta. No es obligatorio publicar ni invitar a otra persona.
+3. Pide el cupón: se envía solo al correo verificado. El código es personal, vence en siete días y el plan elegido queda fijo hasta el vencimiento del cupón.
+4. Canjéalo en /prueba. Recibes exactamente 30 días del plan elegido, sin tarjeta, sin Flow y sin renovación. Una prueba por cuenta; no se modifica un plan de pago activo.
 
 ## Habilitación segura
 
-- Usar una base aislada de pruebas y captura de correo; no usar ni la base de producción ni la de auto.ecocupon.cl para pruebas de escritura.
-- Verificar el historial exacto de migraciones antes de aplicar solo el archivo terminado en _referral_trial.sql. Depende de auth.users y profiles existentes. No usar un push masivo de todas las migraciones de otras funcionalidades.
-- Verificar que Supabase Auth exige confirmación de correo y que conserva el parámetro next en las URLs autorizadas de callback de este entorno.
-- Solo después de verificar el esquema y el transporte transaccional, activar TRIAL_REFERRAL_ENABLED=true en ese entorno. Dejarlo inactivo en el resto. Añadir /prueba como CTA público solo al aprobar la campaña.
-- Desactivar la variable para parar nuevas invitaciones, envíos y canjes. No borra los períodos de prueba ya concedidos.
+- Apagado por defecto. TRIAL_REFERRAL_ENABLED=true habilita rutas y CTA únicamente si también se define TRIAL_CAMPAIGN_LIMIT (entero de 1 a 9999). El límite cuenta cupones vigentes reservados y pruebas activadas. Un cupón que expira sin canjear libera el cupo.
+- Utilizar una base aislada y un buzón autorizado de prueba. No probar escrituras contra las bases ya usadas por producción. Verificar Auth confirmando correo y retorno de la sesión con el plan elegido.
+- Verificar historial y aplicar únicamente el archivo terminado en _referral_trial.sql, que depende de auth.users y profiles. Esta versión del piloto nunca se aplicó en producción; no sustituir SQL desplegado sin reconciliarlo. No ejecutar en bloque las migraciones de otras funcionalidades.
+- Comprobar transporte real con buzón autorizado y aprobar el tope de la campaña antes de abrirla.
+- Desactivar la variable corta nuevas emisiones y canjes; no borra períodos ya concedidos.
 
 ## Prueba aislada
 
-Construir la app con NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 y claves ficticias. Instalar @electric-sql/pglite fuera del proyecto y apuntar PGLITE_MODULE a su dist/index.js; ejecutar node scripts/test/referral-trial.mjs desde la raíz. La prueba usa PostgreSQL en memoria, una sesión simulada y captura el correo en un archivo temporal: no toca Supabase real, WhatsApp ni cuentas de clientes.
-
-Pendiente antes de lanzar: probar registro y enlace de confirmación contra el proveedor real de Auth y entrega del cupón a un buzón de prueba autorizado. El límite de una prueba por cuenta no equivale a protección contra multicuenta; acordar un límite global de campaña si se abre al público.
+Construir con NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 y claves ficticias. Instalar @electric-sql/pglite fuera del proyecto y apuntar PGLITE_MODULE a dist/index.js; ejecutar node scripts/test/referral-trial.mjs desde la raíz. Usa PostgreSQL en memoria, sesiones simuladas y captura de correo, sin contactar Flow, WhatsApp ni clientes.

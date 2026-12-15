@@ -3,6 +3,8 @@ import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { JsonLd } from "@/components/json-ld"
+import { trialCampaignLimit } from "@/lib/trial/config"
+import { trialPath } from "@/lib/trial/navigation"
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -94,6 +96,7 @@ const faq = [
 ]
 
 export default function PreciosPage() {
+  const trialEnabled = Boolean(trialCampaignLimit())
   return (
     <EcoPage>
       <JsonLd data={softwareApplicationJsonLd()} />
@@ -150,6 +153,11 @@ export default function PreciosPage() {
                     >
                       {plan.cta}
                     </Link>
+                    {trialEnabled && plan.name !== "Gratis" && (
+                      <Link href={trialPath(null, plan.name === "Pro" ? "pro" : "business")} className="eco-btn mt-2">
+                        Probar {plan.name} 30 días
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}
