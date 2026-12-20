@@ -3,5 +3,8 @@
   <path d="M139 118h234c23 0 41 18 41 41v58c-31 0-51 17-51 39s20 39 51 39v58c0 23-18 41-41 41H139c-23 0-41-18-41-41v-58c31 0 51-17 51-39s-20-39-51-39v-58c0-23 18-41 41-41Z" fill="#FAF6EA"/>
   <path d="M337 142v226" stroke="#A7CDB4" stroke-width="8" stroke-linecap="round" stroke-dasharray="2 20"/>
   <path d="M184 208c0-28 21-49 49-49 17 0 31 8 40 22 9-14 23-22 40-22 28 0 49 21 49 49 0 50-89 107-89 107s-89-57-89-107Z" fill="#1E7A4C"/>
+  <path d="M224 183c8-36 29-72 53-77 23-5 39 33 48 68-29-8-65-5-101 9Z" fill="#C93F3A" stroke="#FAF6EA" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M221 181c34-16 76-20 112-4l-3 17c-36-13-75-10-105 5Z" fill="#FAF6EA"/>
+  <circle cx="278" cy="101" r="10" fill="#FAF6EA"/>
   <path d="M273 205v73m0-48 28-22m-28 42-26-20" stroke="#FAF6EA" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

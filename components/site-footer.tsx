@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Leaf } from "lucide-react"
+import Image from "next/image"
 
 export function SiteFooter() {
   return (
@@ -8,7 +8,7 @@ export function SiteFooter() {
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
           <Link href="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <Leaf className="h-4 w-4 text-primary-foreground" />
+              <Image src="/icon.svg" alt="" width={32} height={32} />
             </div>
             <span className="font-semibold text-foreground">Ecocupon</span>
           </Link>

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -12,7 +13,7 @@ import { TrialAuthAlternate } from "@/components/trial-auth-alternate"
 import { GoogleButton } from "@/components/google-button"
 import { browserTrialReturnTo, trialAuthLink } from "@/lib/trial/navigation"
 import { traducirErrorAuth } from "@/lib/auth-errors"
-import { Leaf, AlertCircle, CheckCircle } from "lucide-react"
+import { AlertCircle, CheckCircle } from "lucide-react"
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("")
@@ -80,8 +81,8 @@ export default function RegisterPage() {
     <div className="flex min-h-screen items-center justify-center bg-muted p-4">
       <Card className="w-full max-w-md border-border">
         <CardHeader className="text-center">
-          <Link href="/" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-            <Leaf className="h-7 w-7 text-primary-foreground" />
+          <Link href="/" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
+            <Image src="/icon.svg" alt="Ecocupon" width={48} height={48} priority />
           </Link>
           <h1 className="text-2xl font-semibold leading-none tracking-tight">
             Crea tu cuenta

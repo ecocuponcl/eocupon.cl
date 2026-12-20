@@ -1,6 +1,7 @@
 import Link from "next/link"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
-import { AlertCircle, Leaf } from "lucide-react"
+import { AlertCircle } from "lucide-react"
 
 export default function AuthErrorPage() {
   return (
@@ -22,7 +23,7 @@ export default function AuthErrorPage() {
           </Button>
         </div>
         <div className="mt-8 flex items-center justify-center gap-2 text-muted-foreground">
-          <Leaf className="h-4 w-4" />
+          <Image src="/icon.svg" alt="" width={20} height={20} />
           <span className="text-sm">Ecocupon</span>
         </div>
       </div>

@@ -2,13 +2,14 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
-import { Leaf, AlertCircle, Mail } from "lucide-react"
+import { AlertCircle, Mail } from "lucide-react"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 
 export default function RecoverPage() {
@@ -80,8 +81,8 @@ export default function RecoverPage() {
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md border-border">
         <CardHeader className="text-center">
-          <Link href="/" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-            <Leaf className="h-7 w-7 text-primary-foreground" />
+          <Link href="/" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
+            <Image src="/icon.svg" alt="Ecocupon" width={48} height={48} priority />
           </Link>
           <CardTitle className="text-2xl">Recuperar contraseña</CardTitle>
           <CardDescription>

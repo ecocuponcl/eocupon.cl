@@ -9,7 +9,7 @@ export function EcoFooter({ hideLogin = false }: { hideLogin?: boolean } = {}) {
         <div className="eco-footer__row">
           <Link href="/" className="eco-wordmark" aria-label="Ecocupon, ir al inicio">
             <span className="eco-wordmark__mark">
-              <Image src="/ecocupon-app-icon.png" alt="" width={36} height={36} />
+              <Image src="/icon.svg" alt="" width={36} height={36} />
             </span>
             <span className="eco-wordmark__text">Ecocupon</span>
           </Link>

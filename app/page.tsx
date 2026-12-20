@@ -53,7 +53,7 @@ export default function HomePage() {
           </div>
         </div>
         <div className={styles.photo}>
-          <Image src="/fotos/mercado-stand-in.jpg" fill priority sizes="(max-width: 800px) 92vw, 46vw" alt="Puestos comerciales de un mercado al aire libre"/>
+          <Image src="/imagenes/campana-navidad-ecocupon.png" fill priority sizes="(max-width: 800px) 92vw, 46vw" alt="Comerciante prepara una promoción navideña en su tienda"/>
           <Sticker/>
         </div>
       </section>

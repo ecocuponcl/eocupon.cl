@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -13,7 +14,7 @@ import { TrialAuthAlternate } from "@/components/trial-auth-alternate"
 import { GoogleButton } from "@/components/google-button"
 import { browserTrialReturnTo } from "@/lib/trial/navigation"
 import { traducirErrorAuth } from "@/lib/auth-errors"
-import { Leaf, AlertCircle } from "lucide-react"
+import { AlertCircle } from "lucide-react"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -44,11 +45,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-muted px-3 py-2 sm:p-4">
       <Card className="w-full max-w-md border-border">
         <CardHeader className="text-center">
-          <Link href="/" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-            <Leaf className="h-7 w-7 text-primary-foreground" />
+          <Link href="/" className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl">
+            <Image src="/icon.svg" alt="Ecocupon" width={40} height={40} priority />
           </Link>
           {/* Encabezado real para lectores de pantalla y para el documento:
               el título visual es un div, así que la página no tenía ningún h1. */}
@@ -58,7 +59,7 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin}>
-            <FieldGroup>
+            <FieldGroup className="gap-3">
               <Field>
                 <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>
                 <Input
@@ -97,14 +98,14 @@ export default function LoginPage() {
             </FieldGroup>
           </form>
 
-          <div className="my-6 flex items-center gap-3">
+          <div className="my-3 flex items-center gap-3">
             <div className="h-px flex-1 bg-border" />
             <span className="text-xs text-muted-foreground">o</span>
             <div className="h-px flex-1 bg-border" />
           </div>
           <GoogleButton onError={(msg) => setError(traducirErrorAuth(msg))} />
 
-          <div className="mt-4 text-center">
+          <div className="mt-3 text-center">
             <Link
               href="/auth/recuperar"
               className="text-sm font-medium text-primary hover:underline"
@@ -112,7 +113,7 @@ export default function LoginPage() {
               ¿Olvidaste tu contraseña?
             </Link>
           </div>
-          <p className="mt-6 text-center text-sm text-muted-foreground">
+          <p className="mt-3 text-center text-sm text-muted-foreground">
             ¿No tienes una cuenta?{" "}
             <TrialAuthAlternate href="/auth/registro" className="font-medium text-primary hover:underline">
               Regístrate

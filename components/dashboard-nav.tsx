@@ -53,7 +53,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
         <div className="flex items-center gap-4">
           {/* Logo */}
           <Link href="/dashboard" className="flex items-center gap-2" aria-label="Ecocupon, inicio del panel">
-            <Image src="/ecocupon-app-icon.png" alt="" width={40} height={40} className="rounded-xl" priority />
+            <Image src="/icon.svg" alt="" width={40} height={40} className="rounded-xl" priority />
             <span className="hidden text-xl font-bold text-foreground sm:inline">Ecocupon</span>
           </Link>
 
@@ -85,7 +85,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
             <SheetContent side="left" className="w-64">
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
-                  <Image src="/ecocupon-app-icon.png" alt="" width={32} height={32} className="rounded-lg" />
+                  <Image src="/icon.svg" alt="" width={32} height={32} className="rounded-lg" />
                   Ecocupon
                 </SheetTitle>
               </SheetHeader>
