@@ -209,3 +209,85 @@ aplicadas.
   recuperación.
 - `increment_views` / `increment_shares` siguen inflables sin límite.
 - Las métricas de `updated_at` empiezan a cambiar solo a partir de la aplicación.
+
+---
+
+# Registro 2026-12-20 — `20261220200000_plan_feature_gates.sql` (aplicada)
+
+**Estado: aplicada en producción** con autorización expresa del propietario,
+ejecutando el SQL del archivo directamente con
+`supabase db query --remote --yes -f`, no con `db push`. La razón está más abajo.
+
+## Qué cambió en la base
+
+| Objeto | Cambio |
+|---|---|
+| `enforce_plan_limits()` | Reemplazada: además del límite mensual, bloquea activar `loyalty_goal`/`loyalty_prize` y asignar `logo_url` en plan Gratis efectivo. En `UPDATE` solo bloquea la **activación** (paso de `null` a valor): los cupones heredados con logo siguen siendo editables. |
+| Trigger `coupons_plan_limits` | Recreado como `BEFORE INSERT OR UPDATE` (antes era solo INSERT). |
+| `effective_plan_for(uuid)` | Nueva función `SECURITY DEFINER` que devuelve el plan efectivo (respeta `plan_ends_at` vencido y trial activo). EXECUTE revocado a `anon`/`authenticated`, concedido a `service_role`. |
+| `connect_accounts` | RLS ya estaba activo; se añaden 4 policies: `select_own`, `insert_plan` (instagram→pro+, jumpseller→business, omnisend→libre), `update_own`, `delete_own`. |
+
+El DDL completo es idempotente (`create or replace`, `drop policy if exists`),
+por lo que re-ejecutar el archivo es seguro.
+
+## Verificación ejecutada (post-aplicación)
+
+```sql
+-- Trigger pasó a INSERT OR UPDATE (confirmado con pg_get_triggerdef)
+-- pg_policies sobre connect_accounts: exactamente las 4 policies nuevas
+-- effective_plan_for: secdef=true, anon_exec=false, svc_exec=true
+```
+
+Pruebas funcionales contra producción:
+
+1. `update coupons set title=title` sobre el cupón legacy `70d7ed79…` (plan
+   Gratis con `logo_url` heredado): **aceptado** — el trigger no rompe la
+   edición de datos heredados.
+2. `update coupons set loyalty_goal=5` sobre el mismo cupón: **rechazado** con
+   `23514: La tarjeta de premios requiere plan Pro o superior.` — el gate
+   funciona y la sentencia abortó sin persistir nada.
+
+## Por qué no se usó `supabase db push`
+
+`db push --dry-run` listó como pendientes **todas** las migraciones desde
+`0017` hasta `20261220151420`, además de la nueva. Esas tablas y columnas ya
+existen en producción (la app funciona contra `program_leads`, `creative_*`,
+`connect_*`), pero no tienen fila en `supabase_migrations.schema_migrations`:
+el historial volvió a divergir después de `0016`. Un `db push` re-ejecutaría
+archivos no idempotentes y abortaría a mitad de camino.
+
+## Pendiente real: reparar el historial (no es DDL)
+
+Antes del próximo `db push` hay que registrar como aplicadas las migraciones
+cuyos efectos ya existen en remoto. Verificar cada una contra la base y luego:
+
+```bash
+supabase migration repair --status applied \
+  0017_program_leads 0018_program_leads_eo_status 0019_program_leads_eo_status_email \
+  0020_loyalty_and_plan_codes 0021_loyalty_reset_clock 0022_program_leads_ciudadano \
+  20261215190911_ecocupon_referral_trial 20261215191121_ecocupon_trial_plan_precedence \
+  20261220045343_creative_assets 20261220045349_creative_generations \
+  20261220045355_creative_usage 20261220045358_creative_links \
+  20261220045400_connect 20261220134028_omnisend_integration \
+  20261220151415_revoke_check_instance_redeemable \
+  20261220151420_connect_products_details \
+  20261220200000_plan_feature_gates --linked
+```
+
+(El nombre exacto de versión es el del archivo sin `.sql`; confirmar con
+`supabase migration list --linked` antes de reparar.) Hasta que eso se haga,
+**cualquier migración nueva se aplica con `db query --remote -f`, igual que esta.**
+
+## Reversión
+
+```sql
+drop policy if exists connect_accounts_insert_plan on public.connect_accounts;
+drop policy if exists connect_accounts_select_own on public.connect_accounts;
+drop policy if exists connect_accounts_update_own on public.connect_accounts;
+drop policy if exists connect_accounts_delete_own on public.connect_accounts;
+drop function if exists public.effective_plan_for(uuid);
+-- y restaurar enforce_plan_limits a la versión de 0016 (solo límite mensual),
+-- con el trigger vuelto a BEFORE INSERT
+```
+
+Sin pérdida de datos en ningún paso.
