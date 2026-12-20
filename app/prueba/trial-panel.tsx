@@ -44,7 +44,7 @@ export function TrialPanel({ invitedBy, initialPlan }: { invitedBy: string | nul
       if (data.plan || data.activeUntil) setStatus(previous => ({ ...previous, ...data }))
       if (data.accepted) setAccepted(true)
       if (data.sent) setNotice("Enviamos el cupón de " + TRIAL_LABELS[data.plan ?? plan] + " al correo verificado de tu cuenta.")
-      if (data.activeUntil) setNotice("Activaste 30 días de Ecocupon.cl " + TRIAL_LABELS[data.plan ?? plan] + ".")
+      if (data.activeUntil) setNotice("Activaste 30 días de Ecocupon " + TRIAL_LABELS[data.plan ?? plan] + ".")
     } catch { setError("No pudimos completar la solicitud.") }
     finally { setBusy(false) }
   }
@@ -61,7 +61,7 @@ export function TrialPanel({ invitedBy, initialPlan }: { invitedBy: string | nul
 
   return <div className="mt-8 grid gap-5">
     {invitedBy && <section className="rounded-xl border p-4">
-      <h2 className="font-semibold">Te invitaron a Ecocupon.cl</h2>
+      <h2 className="font-semibold">Te invitaron a Ecocupon</h2>
       <p>Confirmar la invitación es opcional y no cambia tu plan.</p>
       <button className="eco-btn mt-3" disabled={busy || accepted}
         onClick={() => void act("accept", {ref: invitedBy})}>{accepted ? "Invitación confirmada" : "Confirmar invitación"}</button>
@@ -94,11 +94,11 @@ export function TrialPanel({ invitedBy, initialPlan }: { invitedBy: string | nul
       <summary className="font-semibold">Invitar a alguien (opcional)</summary>
       {!shareUrl ? <button className="eco-btn mt-3" disabled={busy} onClick={() => void act("start")}>Crear enlace de invitación</button> :
         <div className="mt-3 flex flex-wrap gap-3">
-          <a className="eco-btn" href={"https://wa.me/?text=" + encodeURIComponent("Conoce Ecocupon.cl: " + shareUrl)}
+          <a className="eco-btn" href={"https://wa.me/?text=" + encodeURIComponent("Conoce Ecocupon: " + shareUrl)}
             target="_blank" rel="noopener noreferrer">Compartir por WhatsApp</a>
           <button className="eco-btn" onClick={() => {
             if (!navigator.share) { setNotice("Copia el enlace para compartirlo en la red que prefieras."); return }
-            void navigator.share({ title: "Ecocupon.cl", url: shareUrl })
+            void navigator.share({ title: "Ecocupon", url: shareUrl })
               .catch(() => setNotice("Puedes copiar tu enlace y compartirlo manualmente."))
           }}>Compartir en redes</button>
           <input readOnly aria-label="Tu enlace de invitación" value={shareUrl} className="w-full rounded border px-3 py-2"/>

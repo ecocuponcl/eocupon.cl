@@ -47,7 +47,7 @@ export function QrSticker() {
       <div className="qr-stick__face">
         <QrMark />
       </div>
-      <span className="qr-stick__word">Ecocupon.cl</span>
+      <span className="qr-stick__word">Ecocupon</span>
     </div>
   )
 }

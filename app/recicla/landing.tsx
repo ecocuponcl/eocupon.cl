@@ -10,7 +10,7 @@ import { QrSticker } from "./sticker-qr"
 
 /** Se comparte entre `/` y `/recicla`: mismo contenido, distinta URL canónica. */
 export const SDR_META = {
-  title: "Ecocupon.cl · Sticker QR y software para puntos de reciclaje",
+  title: "Ecocupon · Sticker QR y software para puntos de reciclaje",
   description:
     "Sticker QR para tus puntos de reciclaje y un software que administra participantes, actividad, recompensas y canjes. Para recicladores y operadores.",
   absoluteTitle: true,
@@ -23,7 +23,7 @@ export const SDR_META = {
 }
 
 const WA = "https://wa.me/56979540471"
-const WA_TEXT = `${WA}?text=${encodeURIComponent("Hola, quiero una propuesta de Ecocupon.cl SDR")}`
+const WA_TEXT = `${WA}?text=${encodeURIComponent("Hola, quiero una propuesta de Ecocupon SDR")}`
 
 const SOFTWARE = [
   {
@@ -70,7 +70,7 @@ const FAQ = [
   },
   {
     q: "¿Quién valida los kilos?",
-    a: "El operador que recibe el material. Ecocupon.cl registra la actividad y los canjes asociados al punto.",
+    a: "El operador que recibe el material. Ecocupon registra la actividad y los canjes asociados al punto.",
   },
   {
     q: "¿Cuánto cuesta?",
@@ -83,8 +83,8 @@ export function LandingSdr() {
     <div className={`eco-sdr ${ecoFontVars}`}>
       <header className="nav">
         <div className="wrap">
-          <a className="brand" href="#top" aria-label="Ecocupon.cl SDR, inicio">
-            <span className="dot" aria-hidden="true">♻</span> Ecocupon.cl&nbsp;<span className="brand-sdr">SDR</span>
+          <a className="brand" href="#top" aria-label="Ecocupon SDR, inicio">
+            <span className="dot" aria-hidden="true">♻</span> Ecocupon&nbsp;<span className="brand-sdr">SDR</span>
           </a>
           <nav className="nav-links" aria-label="Secciones">
             <a href="#sticker">Sticker</a>
@@ -230,7 +230,7 @@ export function LandingSdr() {
               <span className="eyebrow eyebrow--light">El piloto</span>
               <h2 id="piloto-band">Recicla-Ya opera la recepción y la validación.</h2>
               <p>
-                Ecocupon.cl administra el programa: puntos, participantes, recompensas y canjes. Recicla-Ya
+                Ecocupon administra el programa: puntos, participantes, recompensas y canjes. Recicla-Ya
                 recibe los materiales y valida tipo y kilos de cada entrega.
               </p>
             </div>
@@ -303,7 +303,7 @@ export function LandingSdr() {
       <footer>
         <div className="wrap">
           <div>
-            <div className="brand brand--foot"><span className="dot" aria-hidden="true">♻</span> Ecocupon.cl <span className="brand-sdr">SDR</span></div>
+            <div className="brand brand--foot"><span className="dot" aria-hidden="true">♻</span> Ecocupon <span className="brand-sdr">SDR</span></div>
             <p>Sticker QR y software SDR para empresas de reciclaje, operadores y municipios. En el piloto, con Recicla-Ya como operador aliado.</p>
           </div>
           <div>
@@ -324,7 +324,7 @@ export function LandingSdr() {
           </div>
         </div>
         <div className="wrap foot-bottom">
-          <span>© {new Date().getFullYear()} Ecocupon.cl SDR · Programa piloto</span>
+          <span>© {new Date().getFullYear()} Ecocupon SDR · Programa piloto</span>
           <p className="credits">
             Fotografías de referencia con licencia libre:{" "}
             <a href="https://www.pexels.com/license/" target="_blank" rel="noopener">Pexels</a> y{" "}

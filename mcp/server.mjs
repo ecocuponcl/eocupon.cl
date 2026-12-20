@@ -32,7 +32,7 @@ async function request(path, body, extra = {}) {
       ...(binary ? {"Content-Length": String(body.length)} : {"Content-Type":"application/json"}) },
     body: binary ? body : JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(95000)
   })
-  if (!res.ok) throw new Error("Ecocupon.cl HTTP " + res.status)
+  if (!res.ok) throw new Error("Ecocupon HTTP " + res.status)
   if (res.headers.get("content-type")?.startsWith("image/png")) {
     return {content:[{type:"image",mimeType:"image/png",data:Buffer.from(await res.arrayBuffer()).toString("base64")}]}
   }
@@ -47,7 +47,7 @@ function tool(name, description, schema, scope, run) {
   }, async input => {
     try { return await run(input) }
     catch (error) {
-      const message = /^(Ecocupon\.cl HTTP \d+|Configura ECOCUPON_|Se requiere un origen)/.test(error.message)
+      const message = /^(Ecocupon HTTP \d+|Configura ECOCUPON_|Se requiere un origen)/.test(error.message)
         ? error.message : "Error de conexión o respuesta. Verifica el resultado antes de reintentar."
       return { ...text(message), isError:true }
     }

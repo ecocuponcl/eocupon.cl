@@ -10,11 +10,11 @@ import s from "./guide.module.css"
 
 export const metadata = pageMetadata({
   title: "Ecocupon · Jumpseller, Instagram y asistentes IA",
-  description: "Prueba los cupones públicos y conecta tu asistente con Ecocupon.cl MCP. Tutorial en video y comandos listos para copiar.",
+  description: "Prueba los cupones públicos y conecta tu asistente con Ecocupon MCP. Tutorial en video y comandos listos para copiar.",
   path: "/integraciones",
 })
 const url = "https://www.ecocupon.cl/api/mcp"
-const prompt = "Usa Ecocupon.cl para buscar descuentos. Muéstrame el comercio, el porcentaje y el enlace de cada oferta. Si no hay resultados, avísame."
+const prompt = "Usa Ecocupon para buscar descuentos. Muéstrame el comercio, el porcentaje y el enlace de cada oferta. Si no hay resultados, avísame."
 const terminals = [
   ["Codex CLI", "codex mcp add ecocupon --url ", "codex mcp list", "https://developers.openai.com/codex/mcp/"],
   ["Claude Code", "claude mcp add --transport http ecocupon ", "claude mcp list", "https://code.claude.com/docs/en/mcp"],
@@ -27,10 +27,10 @@ export default function Integrations(){
       <Connect/>
       <section id="asistentes" className={s.intro}>
         <div>
-          <p className={s.tag}>Ecocupon.cl MCP · Guía de conexión</p>
+          <p className={s.tag}>Ecocupon MCP · Guía de conexión</p>
           <h2>Encuentra descuentos desde tu asistente.</h2>
           <p>Prueba el catálogo público aquí mismo. Después, conecta tu asistente para pedirle ofertas y copiar el enlace que quieras compartir por WhatsApp.</p>
-          <p><strong>La consulta es gratuita y no requiere una cuenta de Ecocupon.cl.</strong></p>
+          <p><strong>La consulta es gratuita y no requiere una cuenta de Ecocupon.</strong></p>
           <a className="eco-btn eco-btn--primary" href="#probar">Probar sin instalar nada ↓</a>
         </div>
         <figure>
@@ -52,14 +52,14 @@ export default function Integrations(){
           <p>Solo necesitas seguir una guía. Si tu cuenta pertenece a una organización, el administrador puede limitar los conectores personalizados.</p>
           <details open id="chatgpt"><summary>ChatGPT en la web</summary>
             <ol><li>En ChatGPT abre <strong>Plugins</strong>, pulsa + y elige <strong>Add custom MCP server</strong>.</li>
-            <li>Escribe Ecocupon.cl como nombre. En Connection, selecciona Server URL y pega la dirección.</li>
+            <li>Escribe Ecocupon como nombre. En Connection, selecciona Server URL y pega la dirección.</li>
             <li>Elige <strong>No authentication</strong>. Revisa los permisos y el aviso antes de crear el plugin.</li>
-            <li>Abre un chat nuevo y selecciona Ecocupon.cl en las herramientas disponibles.</li></ol>
+            <li>Abre un chat nuevo y selecciona Ecocupon en las herramientas disponibles.</li></ol>
             <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">Guía oficial de ChatGPT ↗</a>
           </details>
           <details id="claude"><summary>Claude en la web y escritorio</summary>
             <ol><li>Abre <strong>Personalizar → Conectores</strong> y pulsa Añadir.</li>
-            <li>Selecciona <strong>Personalizado → Web</strong>. Escribe Ecocupon.cl, pega la dirección y continúa.</li>
+            <li>Selecciona <strong>Personalizado → Web</strong>. Escribe Ecocupon, pega la dirección y continúa.</li>
             <li>Revisa la autenticación, selecciona <strong>No sign in</strong> y añade el conector. Actívalo en tu conversación.</li></ol>
             <a href="https://support.claude.com/en/articles/11176164">Guía oficial de Claude ↗</a>
           </details>
@@ -79,10 +79,10 @@ export default function Integrations(){
           <p className={s.tag}>Opcional · Claude Skill</p>
           <h2>Prepara un mensaje para WhatsApp</h2>
           <p>La skill usa el conector de Claude para consultar el catálogo y redactar una recomendación con el descuento y el enlace. Tú decides si la envías.</p>
-          <ol><li>Conecta Ecocupon.cl siguiendo la guía de Claude.</li>
+          <ol><li>Conecta Ecocupon siguiendo la guía de Claude.</li>
           <li>Descarga el ZIP. En Claude, abre Personalizar → Skills y elige la opción para subir una skill. Selecciona el ZIP sin descomprimir y actívala.</li>
           <li>Prueba la siguiente petición.</li></ol>
-          <Copy value="Busca una oferta de Ecocupon.cl y prepara un mensaje breve para compartirla por WhatsApp."/>
+          <Copy value="Busca una oferta de Ecocupon y prepara un mensaje breve para compartirla por WhatsApp."/>
           <a className="eco-btn eco-btn--primary" href="/tutorial/ecocupon-ofertas.zip" download>Descargar skill de Claude</a>
         </section>
         <details><summary>Ficha técnica y límites</summary>

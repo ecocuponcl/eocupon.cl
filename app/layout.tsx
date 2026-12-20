@@ -13,17 +13,17 @@ export const metadata: Metadata = {
   // Necesario para que `alternates.canonical` relativo se resuelva a una URL absoluta.
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'Ecocupon.cl - Cupones de descuento para tu negocio',
-    template: '%s · Ecocupon.cl',
+    default: 'Ecocupon - Cupones de descuento para tu negocio',
+    template: '%s · Ecocupon',
   },
   description: 'Crea cupones con descuento, código y QR, compártelos por WhatsApp y mide cuánta gente los vio.',
-  generator: 'ecocupon.cl',
+  generator: 'Ecocupon',
   // Sin `url` acá: si vive en el layout, todas las páginas heredan la portada
   // como su propia URL. Cada página lo declara vía `pageMetadata`.
   openGraph: {
     type: 'website',
     locale: 'es_CL',
-    siteName: 'Ecocupon.cl',
+    siteName: 'Ecocupon',
     images: [DEFAULT_OG_IMAGE],
   },
   twitter: {

@@ -6,11 +6,11 @@ export function EcoHeader({ accountMode = "default" }: { accountMode?: "default"
   return (
     <header className="eco-nav">
       <div className="eco-container eco-nav__inner">
-        <Link href="/" className="eco-wordmark" aria-label="Ecocupon.cl, ir al inicio">
+        <Link href="/" className="eco-wordmark" aria-label="Ecocupon, ir al inicio">
           <span className="eco-wordmark__mark">
             <Leaf className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="eco-wordmark__text">Ecocupon.cl</span>
+          <span className="eco-wordmark__text">Ecocupon</span>
         </Link>
 
         <nav className="eco-nav__actions" aria-label="Cuenta">

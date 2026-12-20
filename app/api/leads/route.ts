@@ -4,9 +4,9 @@ import { leadConfirmationEmail } from "@/lib/email/lead-confirmation"
 import { sendEmail } from "@/lib/email/send"
 
 /**
- * Registro de interesados del programa Ecocupon.cl Recicla.
+ * Registro de interesados del programa Ecocupon Recicla.
  *
- * Usa la base principal de Ecocupon.cl para que el formulario y su webhook
+ * Usa la base principal de Ecocupon para que el formulario y su webhook
  * trabajen sobre el mismo catálogo de interesados que el resto del producto.
  *
  * Escribe en `public.program_leads` (RLS activo, sin policies). Si falta

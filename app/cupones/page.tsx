@@ -6,12 +6,12 @@ import { ReelPlayer } from "@/components/reel-player"
 import { JsonLd } from "@/components/json-ld"
 import { faqJsonLd, pageMetadata, softwareApplicationJsonLd } from "@/lib/seo"
 
-// La plantilla `%s · Ecocupon.cl` del layout no se aplica a la portada, así que el
+// La plantilla `%s · Ecocupon` del layout no se aplica a la portada, así que el
 // título lleva la marca escrito a mano.
 export const metadata = pageMetadata({
-  title: "Cupones de descuento para tu negocio | Ecocupon.cl",
+  title: "Cupones de descuento para tu negocio | Ecocupon",
   description:
-    "Crea cupones de descuento para tu comercio, compártelos por WhatsApp y publícalos en la cuponera de Ecocupon.cl. Gratis para empezar.",
+    "Crea cupones de descuento para tu comercio, compártelos por WhatsApp y publícalos en la cuponera de Ecocupon. Gratis para empezar.",
   path: "/cupones",
   absoluteTitle: true,
 })
@@ -30,7 +30,7 @@ const steps = [
   {
     title: "Compártelo",
     line: "Descárgalo o mándalo por WhatsApp, y publícalo en la cuponera.",
-    detail: "ecocupon.cl",
+    detail: "Ecocupon",
   },
 ]
 
@@ -146,7 +146,7 @@ export default function LandingPage() {
                 src="/producto/cupon-verano20.png"
                 width={800}
                 height={600}
-                alt="Cupón de descuento del 20% con el código VERANO20 y su código QR, generado por Ecocupon.cl"
+                alt="Cupón de descuento del 20% con el código VERANO20 y su código QR, generado por Ecocupon"
                 fetchPriority="high"
               />
               <figcaption className="eco-label">
@@ -228,7 +228,7 @@ export default function LandingPage() {
             </div>
 
             <figure className="eco-split__visual">
-              <div className="eco-slot" data-slot="cuponera" data-alt="Foto propia de los comercios que usan Ecocupon.cl">
+              <div className="eco-slot" data-slot="cuponera" data-alt="Foto propia de los comercios que usan Ecocupon">
                 <img
                   src="/fotos/mercado-stand-in.jpg"
                   width={1920}
@@ -320,7 +320,7 @@ export default function LandingPage() {
 
             <p className="eco-small" style={{ marginTop: "var(--space-xl)" }}>
               ¿Buscas el programa de reciclaje y recompensas?{" "}
-              <Link href="/recicla">Conoce Ecocupon.cl SDR →</Link>
+              <Link href="/recicla">Conoce Ecocupon SDR →</Link>
             </p>
           </div>
         </section>

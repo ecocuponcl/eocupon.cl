@@ -26,14 +26,14 @@ type Data = {
   products: {
     id: string;
     title: string;
-    sku: string;
+    sku: string | null;
     variant: string;
     price: number | null;
     stock: number | null;
   }[];
   count: number;
   coupons: { id: string; title: string; coupon_code: string }[];
-  offers: { coupon_id: string; connect_products: { title: string } }[];
+  offers: { coupon_id: string; product_id: string; connect_products: { title: string } }[];
   posts: {
     coupon_id: string;
     status: string;
@@ -58,6 +58,7 @@ export default function Connect() {
   const [busy, setBusy] = useState(false);
   const [coupon, choose] = useState("");
   const [channel, setChannel] = useState<Channel>("direct");
+  const [productSearch, setProductSearch] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
   useEffect(() => {
@@ -150,6 +151,11 @@ export default function Connect() {
   const post = data?.posts.find((x) => x.coupon_id === coupon);
   const url = SITE_URL + "/cupon/" + coupon + "?canal=" + channel;
   const offer = data?.offers.find((x) => x.coupon_id === coupon);
+  const products = (data?.products ?? []).filter((product) => {
+    const query = productSearch.trim().toLocaleLowerCase("es-CL");
+    return !query || [product.title, product.sku, product.variant]
+      .some((value) => value?.toLocaleLowerCase("es-CL").includes(query));
+  });
   return (
     <section className={s.panel} id="comercios">
       <div className={s.top}>
@@ -158,9 +164,15 @@ export default function Connect() {
       </div>
       <h1>Ecocupon</h1>
       <p>
-        Elige productos de tu tienda, comparte promociones y consulta de dónde
-        llegan tus clientes.
+        Convierte productos de tu catálogo en promociones digitales. Jumpseller
+        conserva tus productos y stock; Ecocupon administra los cupones, la
+        difusión y los canjes.
       </p>
+      <ol className={s.flow} aria-label="Flujo de una promoción">
+        <li><span>1</span><strong>Conecta</strong><small>Autoriza tu tienda</small></li>
+        <li><span>2</span><strong>Elige</strong><small>Importa y selecciona un producto</small></li>
+        <li><span>3</span><strong>Promociona</strong><small>Crea el cupón y compártelo</small></li>
+      </ol>
       <div className={s.grid}>
         {(data?.accounts || anonymous).map((a) => {
           const shop = a.provider === "jumpseller";
@@ -246,6 +258,7 @@ export default function Connect() {
       {data && (
         <>
           <h2>Promociones</h2>
+          <p>Los descuentos y sus condiciones se administran en Ecocupon. No se aplican automáticamente en el checkout de Jumpseller.</p>
           <div className={s.row}>
             <select
               aria-label="Cupón"
@@ -351,7 +364,18 @@ export default function Connect() {
           {data.count > 0 && (
             <>
               <h2>Catálogo de la tienda</h2>
-              {data.products.map((p) => (
+              <p>Selecciona un producto para crear un cupón con el título precargado o asócialo a un cupón existente.</p>
+              <label className={s.search}>
+                <span>Buscar producto, SKU o variante</span>
+                <input
+                  type="search"
+                  value={productSearch}
+                  onChange={(event) => setProductSearch(event.target.value)}
+                  placeholder="Ej.: filtro de aceite o SKU"
+                />
+              </label>
+              {products.length === 0 && <p>No hay productos que coincidan con esa búsqueda.</p>}
+              {products.map((p) => (
                 <div className={s.item} key={p.id}>
                   <div>
                     <strong>{p.title}</strong>
@@ -363,7 +387,11 @@ export default function Connect() {
                     <Link
                       href={
                         "/dashboard/crear?" +
-                        new URLSearchParams({ producto: p.id, titulo: p.title })
+                        new URLSearchParams({
+                          producto: p.id,
+                          titulo: p.title,
+                          ...(p.sku ? { sku: p.sku } : {}),
+                        })
                       }
                     >
                       Crear cupón

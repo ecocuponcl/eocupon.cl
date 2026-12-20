@@ -24,7 +24,7 @@ export default function VerificarPage() {
         </Button>
         <div className="mt-8 flex items-center justify-center gap-2 text-muted-foreground">
           <Leaf className="h-4 w-4" />
-          <span className="text-sm">Ecocupon.cl</span>
+          <span className="text-sm">Ecocupon</span>
         </div>
       </div>
     </div>

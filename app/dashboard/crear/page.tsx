@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
@@ -38,6 +38,8 @@ export default function CreateCouponPage() {
   const { limits } = usePlan()
 
   const query = useSearchParams()
+  const selectedProductTitle = query.get("titulo")?.slice(0, 60) || ""
+  const selectedProductSku = query.get("sku") || ""
   const [title, setTitle] = useState(() =>
     query.has("producto") ? query.get("titulo")?.slice(0, 60) || "" : ""
   )
@@ -58,6 +60,16 @@ export default function CreateCouponPage() {
   const [copied, setCopied] = useState(false)
   const [savedCouponId, setSavedCouponId] = useState<string | null>(null)
   const [finalImageUrl, setFinalImageUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    void createClient().auth.getUser().then(({ data }) => {
+      const business = data.user?.user_metadata?.business_name
+      if (active && typeof business === "string" && business.trim())
+        setBusinessName((current) => current || business.trim())
+    })
+    return () => { active = false }
+  }, [])
 
   // Preview sin QR hasta que existe el id del cupón; tras guardar usamos la
   // imagen final (con QR) para que lo que se vea sea exactamente lo que se comparte.
@@ -214,6 +226,23 @@ export default function CreateCouponPage() {
         <h1 className="text-2xl font-bold text-foreground">Crear Cupón</h1>
         <p className="text-muted-foreground">Diseña tu cupón de descuento y compártelo al instante</p>
       </div>
+
+      {selectedProductTitle && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div>
+              <p className="text-sm font-semibold">Promoción desde Jumpseller</p>
+              <p className="text-sm text-muted-foreground">
+                Producto precargado: {selectedProductTitle}
+                {selectedProductSku ? ` · SKU ${selectedProductSku}` : ""}
+              </p>
+            </div>
+            <Link href="/integraciones#comercios" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+              Volver al catálogo
+            </Link>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Preview Section */}

@@ -11,11 +11,11 @@ export function PanelMockup() {
       <div
         className="pane"
         role="img"
-        aria-label="Vista del panel de Ecocupon.cl: navegación por puntos, participantes, recompensas, canjes y reportes. La tabla de puntos aparece vacía a propósito."
+        aria-label="Vista del panel de Ecocupon: navegación por puntos, participantes, recompensas, canjes y reportes. La tabla de puntos aparece vacía a propósito."
       >
         <div className="pane__side">
           <span className="pane__brand">
-            <i aria-hidden="true" /> Ecocupon.cl
+            <i aria-hidden="true" /> Ecocupon
           </span>
           <ul>
             {NAV.map((item, index) => (

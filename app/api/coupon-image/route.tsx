@@ -147,7 +147,7 @@ export async function GET(request: Request) {
               )}
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <div style={{ display: "flex", fontSize: 26, fontWeight: 700, color: ink }}>
-                  {business || "Ecocupon.cl"}
+                  {business || "Ecocupon"}
                 </div>
                 <div style={{ display: "flex", fontSize: 15, color: muted }}>
                   Cupón de descuento
@@ -251,7 +251,7 @@ export async function GET(request: Request) {
                   Usa este código en tu compra
                 </div>
                 <div style={{ display: "flex", fontSize: 13, color: muted }}>
-                  Creado con Ecocupon.cl
+                  Creado con Ecocupon
                 </div>
               </div>
             </div>
@@ -317,7 +317,7 @@ export async function GET(request: Request) {
             )}
             <div style={{ display: "flex", flexDirection: "column" }}>
               <div style={{ display: "flex", fontSize: 22, fontWeight: 700, color: ink }}>
-                {business || "Ecocupon.cl"}
+                {business || "Ecocupon"}
               </div>
               <div style={{ display: "flex", fontSize: 14, color: muted }}>
                 Cupón de descuento
@@ -358,7 +358,7 @@ export async function GET(request: Request) {
               Usa este código en tu compra
             </div>
             <div style={{ display: "flex", fontSize: 13, color: muted }}>
-              Creado con Ecocupon.cl
+              Creado con Ecocupon
             </div>
           </div>
         </div>

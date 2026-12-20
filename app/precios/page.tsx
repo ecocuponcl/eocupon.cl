@@ -15,7 +15,7 @@ import {
 export const metadata = pageMetadata({
   title: "Planes y precios",
   description:
-    "Planes de Ecocupon.cl para comercios: empieza gratis y sube a Pro o Business cuando lo necesites.",
+    "Planes de Ecocupon para comercios: empieza gratis y sube a Pro o Business cuando lo necesites.",
   path: "/precios",
 })
 
@@ -183,7 +183,7 @@ export default function PreciosPage() {
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">¿Eres municipio, operador, marca o empresa?</h2>
               <p className="eco-lead">
-                Los planes de arriba son para comercios. El programa Ecocupon.cl SDR —devolución de
+                Los planes de arriba son para comercios. El programa Ecocupon SDR —devolución de
                 materiales y recompensas— se cotiza según el alcance de la campaña.
               </p>
               <div>
