@@ -196,7 +196,6 @@ const tools = [
 async function toolGetAccount(
   userId: string,
   plan: PlanType,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   anonDb: any,
 ) {
   const { data: profile } = await anonDb
@@ -262,7 +261,6 @@ async function toolGetAccount(
   })
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function toolListCoupons(userId: string, offset: number, anonDb: any) {
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
   const start = Math.max(0, offset)
@@ -277,7 +275,6 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any) {
   return toolOk(data)
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any) {
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
   const { data, error } = await anonDb
@@ -300,7 +297,6 @@ async function toolCreateCoupon(
   userId: string,
   plan: PlanType,
   args: Record<string, unknown>,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   anonDb: any,
 ) {
   const { title, business_name, discount_percentage, coupon_code,
@@ -359,7 +355,6 @@ async function toolPublishToInstagram(
   userId: string,
   plan: PlanType,
   couponId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   anonDb: any,
 ) {
   if (plan === "free")
@@ -408,7 +403,6 @@ async function toolLinkJumpsellerProduct(
   plan: PlanType,
   couponId: string,
   productId: string,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   anonDb: any,
 ) {
   if (plan !== "business")

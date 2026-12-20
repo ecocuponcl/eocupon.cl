@@ -8,7 +8,6 @@
  */
 import "server-only"
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnySupabaseClient = { from: (table: string) => any }
 
 import { effectivePlan, type PlanType } from "@/lib/plans"

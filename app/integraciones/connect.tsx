@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import s from "./connect.module.css";
 import { SITE_URL } from "@/lib/site-url";
+import type { PlanType } from "@/lib/plans";
 
 const channels = {
   instagram: "Instagram",
@@ -22,6 +23,7 @@ type Account = {
   issue?: string;
 };
 type Data = {
+  plan: PlanType;
   accounts: Account[];
   products: {
     id: string;
@@ -57,6 +59,20 @@ const anonymous: Account[] = [
   { provider: "instagram", enabled: false },
   { provider: "omnisend", enabled: true },
 ];
+
+/** Mínimo de plan para cada proveedor. Omnisend no tiene requisito. */
+const PROVIDER_PLAN_REQUIRED: Record<string, PlanType | null> = {
+  instagram: "pro",
+  jumpseller: "business",
+  omnisend: null,
+};
+const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2 };
+function planAllows(userPlan: PlanType, required: PlanType | null) {
+  if (!required) return true;
+  return PLAN_RANK[userPlan] >= PLAN_RANK[required];
+}
+const PLAN_LABEL: Record<PlanType, string> = { free: "Gratis", pro: "Pro", business: "Business" };
+
 export default function Connect() {
   const [data, setData] = useState<Data | null>();
   const [notice, setNotice] = useState("");
@@ -67,6 +83,7 @@ export default function Connect() {
   const [omnisendKey, setOmnisendKey] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
+
   useEffect(() => {
     const u = new URL(location.href);
     if (u.searchParams.has("error")) {
@@ -90,55 +107,31 @@ export default function Connect() {
           cache: "no-store",
         });
         if (!active) return;
-        if (r.status === 401) {
-          setData(null);
-          return;
-        }
+        if (r.status === 401) { setData(null); return; }
         if (!r.ok) throw Error();
         const d: Data = await r.json();
         if (!active) return;
         setData(d);
-        if (
-          d.accounts.some(
-            (a) =>
-              a.provider !== "omnisend" &&
-              (a.busy || (a.label && !a.synced && !a.issue)),
-          )
-        )
+        if (d.accounts.some((a) => a.provider !== "omnisend" && (a.busy || (a.label && !a.synced && !a.issue))))
           timer = setTimeout(load, 4000);
       } catch {
-        if (active)
-          setNotice("No se pudo consultar el estado. Recarga la página.");
+        if (active) setNotice("No se pudo consultar el estado. Recarga la página.");
       }
     }
-    const fetchDelay = productSearch.trim() ? 250 : 0;
-    const debounce = setTimeout(() => {
-      void load();
-    }, fetchDelay);
-    return () => {
-      active = false;
-      clearTimeout(debounce);
-      clearTimeout(timer);
-    };
+    const debounce = setTimeout(load, productSearch.trim() ? 250 : 0);
+    return () => { active = false; clearTimeout(debounce); clearTimeout(timer); };
   }, [page, productSearch, revision]);
+
   async function run(path: string, product?: string, apiKey?: string) {
     if (busy) return;
-    if (
-      path.endsWith("/disconnect") &&
-      !confirm(
-        path.startsWith("omnisend/")
-          ? "Se borrará de Ecocupon la API key cifrada de Omnisend. Los contactos que ya se enviaron a Omnisend se conservarán en esa cuenta."
-          : "Se borrarán las credenciales, los productos importados y el historial local de publicaciones de esta conexión. Tus cupones se conservarán. Para revocar el permiso externo, elimina también la app en el proveedor.",
-      )
-    )
-      return;
-    if (
-      path.endsWith("/publish") &&
-      !confirm(
-        "¿Publicar ahora esta promoción en Instagram? El código y el enlace serán públicos.",
-      )
-    )
-      return;
+    if (path.endsWith("/disconnect") && !confirm(
+      path.startsWith("omnisend/")
+        ? "Se borrará de Ecocupon la API key cifrada de Omnisend. Los contactos que ya se enviaron a Omnisend se conservarán en esa cuenta."
+        : "Se borrarán las credenciales, los productos importados y el historial local de publicaciones de esta conexión. Tus cupones se conservarán. Para revocar el permiso externo, elimina también la app en el proveedor.",
+    )) return;
+    if (path.endsWith("/publish") && !confirm(
+      "¿Publicar ahora esta promoción en Instagram? El código y el enlace serán públicos.",
+    )) return;
     setBusy(true);
     setNotice("");
     try {
@@ -149,10 +142,7 @@ export default function Connect() {
       });
       const result = await r.json();
       if (!r.ok) throw Error(result.error);
-      if (result.url) {
-        location.assign(result.url);
-        return;
-      }
+      if (result.url) { location.assign(result.url); return; }
       setNotice(
         path.endsWith("/disconnect")
           ? "Conexión eliminada en Ecocupon. Puedes retirar el permiso en el proveedor."
@@ -166,11 +156,14 @@ export default function Connect() {
       refresh((v) => v + 1);
     }
   }
+
+  const userPlan: PlanType = data?.plan ?? "free";
   const account = data?.accounts.find((a) => a.provider === "instagram");
   const post = data?.posts.find((x) => x.coupon_id === coupon);
   const url = SITE_URL + "/cupon/" + coupon + "?canal=" + channel;
   const offer = data?.offers.find((x) => x.coupon_id === coupon);
   const products = data?.products ?? [];
+
   return (
     <section className={s.panel} id="comercios">
       <div className={s.top}>
@@ -192,6 +185,10 @@ export default function Connect() {
         {(data?.accounts || anonymous).map((a) => {
           const shop = a.provider === "jumpseller";
           const omn = a.provider === "omnisend";
+          const required = PROVIDER_PLAN_REQUIRED[a.provider];
+          const allowed = planAllows(userPlan, required);
+          const planGated = data !== undefined && data !== null && !allowed;
+
           return (
             <article key={a.provider} className={s.card}>
               <div className={s.providerHead}>
@@ -211,14 +208,28 @@ export default function Connect() {
                 <h2 className={shop || omn ? s.srOnly : undefined}>
                   {shop ? "Jumpseller" : omn ? "Omnisend" : "Instagram"}
                 </h2>
+                {/* Badge de plan requerido */}
+                {required && (
+                  <span
+                    className={allowed ? s.badgeAllowed : s.badgeLocked}
+                    title={allowed
+                      ? `Disponible en tu plan ${PLAN_LABEL[userPlan]}`
+                      : `Requiere plan ${PLAN_LABEL[required]}`}
+                  >
+                    {PLAN_LABEL[required]}
+                  </span>
+                )}
               </div>
+
               <p className={s.description}>
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
                   : omn
                     ? "Envía eventos de activación y canje a la cuenta Omnisend del comercio, respetando el consentimiento de email."
-                  : "Vincula una cuenta profesional para publicar cupones y consultar su alcance."}
+                    : "Vincula una cuenta profesional para publicar cupones y consultar su alcance."}
               </p>
+
+              {/* Tarjeta conectada */}
               {a.label ? (
                 <div className={s.connection}>
                   <strong className={s.connected}>
@@ -236,10 +247,9 @@ export default function Connect() {
                       ? data?.count + " productos y variantes"
                       : omn
                         ? "Consentimiento y eventos de cupones"
-                      : data?.posts.filter((p) => p.status === "published")
-                          .length + " publicaciones"}{" "}
+                        : data?.posts.filter((p) => p.status === "published").length + " publicaciones"}{" "}
                     ·{" "}
-                      {a.synced
+                    {a.synced
                       ? (omn ? "Verificada " : "Última sincronización ") +
                         new Date(a.synced).toLocaleString("es-CL")
                       : omn
@@ -248,24 +258,37 @@ export default function Connect() {
                   </p>
                   {a.issue && <p role="alert">{a.issue}</p>}
                   <div className={`${s.row} ${s.cardActions}`}>
-                    <button
-                      disabled={busy || a.busy}
-                      onClick={() => run(a.provider + "/sync")}
-                    >
+                    <button disabled={busy || a.busy} onClick={() => run(a.provider + "/sync")}>
                       {omn ? "Verificar" : "Sincronizar"}
                     </button>
-                    <button
-                      disabled={busy || a.busy}
-                      onClick={() => run(a.provider + "/disconnect")}
-                    >
+                    <button disabled={busy || a.busy} onClick={() => run(a.provider + "/disconnect")}>
                       Desconectar
                     </button>
                   </div>
                 </div>
+
+              /* Cargando */
               ) : data === undefined ? (
                 <span>Consultando estado…</span>
+
+              /* No autenticado */
               ) : !data ? (
                 <Link href="/auth/login">Iniciar sesión para gestionar →</Link>
+
+              /* Bloqueado por plan */
+              ) : planGated ? (
+                <div className={s.planGate}>
+                  <p className={s.planGateMsg}>
+                    {shop
+                      ? "Conectar Jumpseller es exclusivo del plan Business."
+                      : "Conectar Instagram requiere plan Pro o Business."}
+                  </p>
+                  <Link href="/precios" className={s.planGateLink}>
+                    Ver planes y precios →
+                  </Link>
+                </div>
+
+              /* Proveedor disponible pero no conectado (OAuth) */
               ) : a.enabled && !omn ? (
                 <button
                   disabled={busy}
@@ -274,7 +297,12 @@ export default function Connect() {
                 >
                   {shop ? "Conectar tienda" : "Conectar Instagram"}
                 </button>
-              ) : a.enabled && omn ? null : (
+
+              /* Omnisend disponible pero no conectado */
+              ) : a.enabled && omn ? null
+
+              /* Proveedor no configurado en el servidor */
+              : (
                 <>
                   <strong className={s.pending}>Pendiente de configuración</strong>
                   {!omn && !shop && (
@@ -284,6 +312,8 @@ export default function Connect() {
                   )}
                 </>
               )}
+
+              {/* Formulario Omnisend */}
               {omn && data && !a.label && a.enabled && (
                 <div className={s.search}>
                   <label htmlFor="omnisend-key">API key de Omnisend</label>
@@ -304,6 +334,8 @@ export default function Connect() {
                   </button>
                 </div>
               )}
+
+              {/* Enlace para crear tienda en Jumpseller si no tiene */}
               {shop && !a.label && (
                 <p>
                   ¿Aún no tienes tienda?{" "}
@@ -322,7 +354,9 @@ export default function Connect() {
           );
         })}
       </div>
+
       <div role="status">{busy ? "Procesando…" : notice}</div>
+
       {data && (
         <>
           <h2>Promociones</h2>
@@ -344,9 +378,7 @@ export default function Connect() {
           </div>
           {coupon && (
             <>
-              {offer && (
-                <p>Producto asociado · {offer.connect_products.title}</p>
-              )}
+              {offer && <p>Producto asociado · {offer.connect_products.title}</p>}
               <div className={s.row}>
                 <Link href={"/cupon/" + coupon}>Ver promoción</Link>
                 {post ? (
@@ -361,15 +393,16 @@ export default function Connect() {
                         : "Preparando imagen"}
                   </span>
                 ) : (
-                  account?.label &&
-                  account.enabled && (
-                    <button
-                      disabled={busy}
-                      onClick={() => run("instagram/publish")}
-                    >
+                  account?.label && account.enabled && planAllows(userPlan, "pro") ? (
+                    <button disabled={busy} onClick={() => run("instagram/publish")}>
                       Publicar imagen en Instagram
                     </button>
-                  )
+                  ) : account?.label && !planAllows(userPlan, "pro") ? (
+                    <span className={s.inlineGate}>
+                      Publicar en Instagram requiere plan Pro.{" "}
+                      <Link href="/precios">Ver planes →</Link>
+                    </span>
+                  ) : null
                 )}
               </div>
               <div className={s.row}>
@@ -379,9 +412,7 @@ export default function Connect() {
                   onChange={(e) => setChannel(e.target.value as Channel)}
                 >
                   {Object.entries(channels).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
+                    <option key={k} value={k}>{v}</option>
                   ))}
                 </select>
                 <button
@@ -394,10 +425,7 @@ export default function Connect() {
                 >
                   Copiar enlace
                 </button>
-                <a
-                  download="ecocupon.png"
-                  href={"/api/qr?data=" + encodeURIComponent(url)}
-                >
+                <a download="ecocupon.png" href={"/api/qr?data=" + encodeURIComponent(url)}>
                   Descargar QR
                 </a>
               </div>
@@ -412,16 +440,14 @@ export default function Connect() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.metrics
-                    .filter((m) => m.coupon_id === coupon)
-                    .map((m) => (
-                      <tr key={m.channel}>
-                        <td>{channels[m.channel]}</td>
-                        <td>{m.visits}</td>
-                        <td>{m.claims}</td>
-                        <td>{m.redeemed}</td>
-                      </tr>
-                    ))}
+                  {data.metrics.filter((m) => m.coupon_id === coupon).map((m) => (
+                    <tr key={m.channel}>
+                      <td>{channels[m.channel]}</td>
+                      <td>{m.visits}</td>
+                      <td>{m.claims}</td>
+                      <td>{m.redeemed}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
               {!data.metrics.some((m) => m.coupon_id === coupon) && (
@@ -438,10 +464,7 @@ export default function Connect() {
                 <input
                   type="search"
                   value={productSearch}
-                  onChange={(event) => {
-                    setProductSearch(event.target.value);
-                    setPage(0);
-                  }}
+                  onChange={(event) => { setProductSearch(event.target.value); setPage(0); }}
                   placeholder="Ej.: filtro de aceite o SKU"
                 />
               </label>
@@ -457,34 +480,24 @@ export default function Connect() {
                   </div>
                   <div className={s.row}>
                     <Link
-                      href={
-                        "/dashboard/crear?" +
-                        new URLSearchParams({
-                          producto: p.id,
-                          titulo: p.title,
-                          ...(p.sku ? { sku: p.sku } : {}),
-                        })
-                      }
+                      href={"/dashboard/crear?" + new URLSearchParams({
+                        producto: p.id,
+                        titulo: p.title,
+                        ...(p.sku ? { sku: p.sku } : {}),
+                      })}
                     >
                       Crear cupón
                     </Link>
                     {coupon && (
-                      <button
-                        disabled={busy}
-                        onClick={() => run("jumpseller/link", p.id)}
-                      >
+                      <button disabled={busy} onClick={() => run("jumpseller/link", p.id)}>
                         Asociar al cupón elegido
                       </button>
                     )}
                   </div>
                 </div>
               ))}
-              {page > 0 && (
-                <button onClick={() => setPage(page - 1)}>Anterior</button>
-              )}{" "}
-              {(page + 1) * 50 < data.count && (
-                <button onClick={() => setPage(page + 1)}>Siguiente</button>
-              )}
+              {page > 0 && <button onClick={() => setPage(page - 1)}>Anterior</button>}{" "}
+              {(page + 1) * 50 < data.count && <button onClick={() => setPage(page + 1)}>Siguiente</button>}
             </>
           )}
         </>

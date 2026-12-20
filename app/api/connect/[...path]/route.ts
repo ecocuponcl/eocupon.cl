@@ -32,7 +32,6 @@ import { readEffectivePlan } from "@/lib/plan-gate";
 //   jumpseller → Business
 //   omnisend   → sin restricción de plan
 // ---------------------------------------------------------------------------
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function assertProviderPlan(supabase: any, uid: string, p: Provider): Promise<void> {
   if (p === "omnisend") return; // sin restricción
 
@@ -186,6 +185,7 @@ async function handle(req: NextRequest, ctx: Context) {
         coupons().order("created_at", { ascending: false }),
       ]);
       return json({
+        plan: await readEffectivePlan(supabase, uid),
         accounts: providers.map((provider) => {
           const a = list.find((x) => x.provider === provider);
           return {

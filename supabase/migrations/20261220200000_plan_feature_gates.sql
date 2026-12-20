@@ -160,10 +160,14 @@ grant  execute on function public.effective_plan_for(uuid) to service_role;
 -- ---------------------------------------------------------------------------
 -- 3. RLS policies en connect_accounts
 --
---    La tabla connect_accounts actualmente no tiene RLS; la service_role
---    es la única que escribe vía db() en el connect handler.
---    Añadimos RLS + policies de plan para que un INSERT directo vía
---    PostgREST o herramienta de agente mal configurada sea bloqueado.
+--    La tabla ya tiene RLS habilitado (20261220045400_connect.sql) y
+--    todos los permisos directos de anon/authenticated están revocados:
+--    solo service_role puede escribir via db() en el handler de connect.
+--
+--    Añadimos policies de plan como tercera línea de defensa: si un JWT de
+--    usuario llegara al cliente de Supabase con RLS activo (por error de
+--    configuración o herramienta externa), la policy bloquea el INSERT.
+--    La service_role bypasea RLS y sigue funcionando normalmente.
 -- ---------------------------------------------------------------------------
 alter table public.connect_accounts enable row level security;
 
