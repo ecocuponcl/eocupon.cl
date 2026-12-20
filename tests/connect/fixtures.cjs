@@ -42,8 +42,13 @@ global.fetch = async (req, init) => {
           product: {
             id: 20,
             name: "Filtro",
+            description: "<p>Filtro de aceite <strong>original</strong></p>",
+            permalink: "https://demo.jumpseller.com/filtro",
+            images: [
+              { url: "https://cdnx.jumpseller.com/demo/filtro.jpg", position: 1 },
+            ],
             variants: [
-              { id: 11, sku: "F1", price: 1500, stock: 4 },
+              { id: 11, sku: "F1", price: 1500, discount_price: 1200, stock: 4 },
               { id: 12, sku: "F2", price: 1700, stock: 3 },
             ],
           },

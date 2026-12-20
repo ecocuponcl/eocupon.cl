@@ -29,7 +29,11 @@ type Data = {
     sku: string | null;
     variant: string;
     price: number | null;
+    discount_price?: number | null;
     stock: number | null;
+    image_url?: string | null;
+    description?: string | null;
+    permalink?: string | null;
   }[];
   count: number;
   coupons: { id: string; title: string; coupon_code: string }[];
@@ -80,7 +84,9 @@ export default function Connect() {
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
-        const r = await fetch("/api/connect/status?page=" + page, {
+        const params = new URLSearchParams({ page: String(page) });
+        if (productSearch.trim()) params.set("q", productSearch.trim());
+        const r = await fetch("/api/connect/status?" + params.toString(), {
           cache: "no-store",
         });
         if (!active) return;
@@ -105,12 +111,16 @@ export default function Connect() {
           setNotice("No se pudo consultar el estado. Recarga la página.");
       }
     }
-    void load();
+    const fetchDelay = productSearch.trim() ? 250 : 0;
+    const debounce = setTimeout(() => {
+      void load();
+    }, fetchDelay);
     return () => {
       active = false;
+      clearTimeout(debounce);
       clearTimeout(timer);
     };
-  }, [page, revision]);
+  }, [page, productSearch, revision]);
   async function run(path: string, product?: string, apiKey?: string) {
     if (busy) return;
     if (
@@ -160,11 +170,7 @@ export default function Connect() {
   const post = data?.posts.find((x) => x.coupon_id === coupon);
   const url = SITE_URL + "/cupon/" + coupon + "?canal=" + channel;
   const offer = data?.offers.find((x) => x.coupon_id === coupon);
-  const products = (data?.products ?? []).filter((product) => {
-    const query = productSearch.trim().toLocaleLowerCase("es-CL");
-    return !query || [product.title, product.sku, product.variant]
-      .some((value) => value?.toLocaleLowerCase("es-CL").includes(query));
-  });
+  const products = data?.products ?? [];
   return (
     <section className={s.panel} id="comercios">
       <div className={s.top}>
@@ -205,7 +211,7 @@ export default function Connect() {
                       ? "Sincronizando"
                       : a.issue
                         ? "Requiere atención"
-                        : omn
+                        : omn && !a.synced
                           ? "API key guardada · verificación pendiente"
                           : "Conectada"}
                   </strong>
@@ -217,23 +223,21 @@ export default function Connect() {
                       : data?.posts.filter((p) => p.status === "published")
                           .length + " publicaciones"}{" "}
                     ·{" "}
-                      {omn
-                        ? "La API key se usa solo desde el servidor"
-                        : a.synced
-                      ? "Última sincronización " +
+                      {a.synced
+                      ? (omn ? "Verificada " : "Última sincronización ") +
                         new Date(a.synced).toLocaleString("es-CL")
-                      : "Primera sincronización pendiente"}
+                      : omn
+                        ? "La API key se usa solo desde el servidor"
+                        : "Primera sincronización pendiente"}
                   </p>
                   {a.issue && <p role="alert">{a.issue}</p>}
                   <div className={s.row}>
-                    {!omn && (
-                      <button
-                        disabled={busy || a.busy}
-                        onClick={() => run(a.provider + "/sync")}
-                      >
-                        Sincronizar
-                      </button>
-                    )}
+                    <button
+                      disabled={busy || a.busy}
+                      onClick={() => run(a.provider + "/sync")}
+                    >
+                      {omn ? "Verificar" : "Sincronizar"}
+                    </button>
                     <button
                       disabled={busy || a.busy}
                       onClick={() => run(a.provider + "/disconnect")}
@@ -246,15 +250,22 @@ export default function Connect() {
                 <span>Consultando estado…</span>
               ) : !data ? (
                 <Link href="/auth/login">Iniciar sesión para gestionar →</Link>
-              ) : a.enabled ? (
+              ) : a.enabled && !omn ? (
                 <button
                   disabled={busy}
                   onClick={() => run(a.provider + "/start")}
                 >
-                      {shop ? "Conectar tienda" : omn ? "Conectar Omnisend" : "Conectar cuenta profesional"}
+                  {shop ? "Conectar tienda" : "Conectar Instagram"}
                 </button>
-              ) : (
-                <strong>Pendiente de configuración</strong>
+              ) : a.enabled && omn ? null : (
+                <>
+                  <strong>Pendiente de configuración</strong>
+                  {!omn && !shop && (
+                    <p>
+                      El inicio de sesión oficial de Meta se habilitará cuando termine la configuración de la aplicación Ecocupon.
+                    </p>
+                  )}
+                </>
               )}
               {omn && data && !a.label && a.enabled && (
                 <div className={s.search}>
@@ -267,7 +278,7 @@ export default function Connect() {
                     onChange={(event) => setOmnisendKey(event.target.value)}
                     placeholder="Pega la API key generada para Ecocupon"
                   />
-                  <small>Se cifra y almacena en el servidor. Usa permisos para contactos y eventos.</small>
+                  <small>Se cifra y almacena en el servidor. Usa permisos de lectura y escritura para contactos y eventos.</small>
                   <button
                     disabled={busy || omnisendKey.trim().length < 16}
                     onClick={() => run("omnisend/connect", undefined, omnisendKey.trim())}
@@ -401,16 +412,19 @@ export default function Connect() {
               )}
             </>
           )}
-          {data.count > 0 && (
+          {(data.count > 0 || productSearch.trim().length > 0) && (
             <>
               <h2>Catálogo de la tienda</h2>
-              <p>Selecciona un producto para crear un cupón con el título precargado o asócialo a un cupón existente.</p>
+              <p>Selecciona un producto para crear un cupón con el título, precio y descripción precargados, o asócialo a un cupón existente.</p>
               <label className={s.search}>
-                <span>Buscar producto, SKU o variante</span>
+                <span>Buscar producto o SKU</span>
                 <input
                   type="search"
                   value={productSearch}
-                  onChange={(event) => setProductSearch(event.target.value)}
+                  onChange={(event) => {
+                    setProductSearch(event.target.value);
+                    setPage(0);
+                  }}
                   placeholder="Ej.: filtro de aceite o SKU"
                 />
               </label>
@@ -420,7 +434,8 @@ export default function Connect() {
                   <div>
                     <strong>{p.title}</strong>
                     <br />
-                    {p.sku || p.variant} · Precio {p.price ?? "—"} · Stock{" "}
+                    {p.sku || p.variant || "Producto"} · Precio{" "}
+                    {p.discount_price ?? p.price ?? "—"} · Stock{" "}
                     {p.stock ?? "—"}
                   </div>
                   <div className={s.row}>

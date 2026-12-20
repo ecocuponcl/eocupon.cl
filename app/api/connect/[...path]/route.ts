@@ -21,6 +21,7 @@ import {
   sync,
 } from "@/lib/connect/service";
 import { webhook } from "@/lib/connect/hooks";
+import { verifyApiKey } from "@/lib/connect/omnisend";
 import { GET as render } from "@/app/api/coupon-image/route";
 import sharp from "sharp";
 
@@ -111,17 +112,37 @@ async function handle(req: NextRequest, ctx: Context) {
     if (get && name === "status") {
       const list = checked(await accounts());
       const ids = list.map((a) => a.id);
-      const [items, posts, offers, metrics, cs] = await Promise.all([
-        db()
-          .from("connect_products")
-          .select("id,title,sku,stock,variant,price", { count: "exact" })
-          .in("account_id", ids)
+      const search = (q.get("q") || "")
+        .trim()
+        .replace(/[,()%\\]/g, " ")
+        .trim()
+        .slice(0, 80);
+      const page = Math.max(0, Number(q.get("page") || 0) || 0);
+      const productId = (q.get("product") || "").trim();
+      const productColumns =
+        "id,title,sku,stock,variant,price,discount_price,image_url,description,permalink";
+      let productsQuery = db()
+        .from("connect_products")
+        .select(productColumns, { count: "exact" })
+        .in("account_id", ids);
+      if (search) {
+        productsQuery = productsQuery.or(
+          `title.ilike.%${search}%,sku.ilike.%${search}%`,
+        );
+      }
+      const [items, selectedItem, posts, offers, metrics, cs] = await Promise.all([
+        productsQuery
           .order("title")
           .order("id")
-          .range(
-            Number(q.get("page") || 0) * 50,
-            Number(q.get("page") || 0) * 50 + 49,
-          ),
+          .range(page * 50, page * 50 + 49),
+        /^[a-f0-9-]{36}$/i.test(productId) && ids.length
+          ? db()
+              .from("connect_products")
+              .select(productColumns)
+              .in("account_id", ids)
+              .eq("id", productId)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
         db()
           .from("connect_posts")
           .select("coupon_id,created_at,status,reach")
@@ -148,6 +169,7 @@ async function handle(req: NextRequest, ctx: Context) {
           };
         }),
         products: checked(items),
+        selectedProduct: checked(selectedItem),
         count: items.count,
         posts: checked(posts),
         offers: checked(offers),
@@ -184,6 +206,8 @@ async function handle(req: NextRequest, ctx: Context) {
       const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
       if (apiKey.length < 16 || apiKey.length > 256)
         throw new Failure("Ingresa una API key válida de Omnisend");
+      await verifyApiKey(apiKey);
+      const now = new Date().toISOString();
       const externalId = "owner:" + hash(uid).slice(0, 40);
       const secret = seal(
         { token: apiKey },
@@ -196,7 +220,7 @@ async function handle(req: NextRequest, ctx: Context) {
         checked(
           await db()
             .from("connect_accounts")
-            .update({ secret, issue: null, label: "Omnisend" })
+            .update({ secret, issue: null, label: "Omnisend", synced_at: now })
             .eq("id", existing.id)
             .eq("owner_id", uid),
         );
@@ -208,6 +232,7 @@ async function handle(req: NextRequest, ctx: Context) {
             external_id: externalId,
             label: "Omnisend",
             secret,
+            synced_at: now,
           }),
         );
       }
@@ -238,13 +263,28 @@ async function handle(req: NextRequest, ctx: Context) {
       const c = await exchange(p, code);
       const account = await identity(p, c);
       const secret = seal(c, uid + ":" + p + ":" + account.external_id);
-      const a = checked(
-        await db()
-          .from("connect_accounts")
-          .insert({ owner_id: uid, provider: p, ...account, secret })
-          .select()
-          .single(),
-      );
+      const existing = checked(await accounts().eq("provider", p).maybeSingle());
+      if (existing && existing.external_id !== account.external_id) {
+        await disconnect(existing);
+      }
+      const a =
+        existing && existing.external_id === account.external_id
+          ? checked(
+              await db()
+                .from("connect_accounts")
+                .update({ label: account.label, secret, issue: null })
+                .eq("id", existing.id)
+                .eq("owner_id", uid)
+                .select()
+                .single(),
+            )
+          : checked(
+              await db()
+                .from("connect_accounts")
+                .insert({ owner_id: uid, provider: p, ...account, secret })
+                .select()
+                .single(),
+            );
       after(async () => {
         await sync(a).catch(() => {});
       });

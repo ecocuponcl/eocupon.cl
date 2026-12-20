@@ -13,7 +13,25 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { Sparkles, Globe, Download, MessageCircle, Copy, Check, AlertCircle, QrCode, Gift } from "lucide-react"
+import { Sparkles, Globe, Download, MessageCircle, Copy, Check, AlertCircle, QrCode, Gift, Store, Search, X } from "lucide-react"
+
+type StoreProduct = {
+  id: string
+  title: string
+  sku: string | null
+  variant: string
+  price: number | null
+  discount_price: number | null
+  stock: number | null
+  image_url: string | null
+  description: string | null
+  permalink: string | null
+}
+
+function formatPrice(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null
+  return "$" + value.toLocaleString("es-CL")
+}
 
 function buildImageUrl(
   title: string,
@@ -38,11 +56,14 @@ export default function CreateCouponPage() {
   const { limits } = usePlan()
 
   const query = useSearchParams()
+  const initialProductId = query.get("producto") || ""
   const selectedProductTitle = query.get("titulo")?.slice(0, 60) || ""
   const selectedProductSku = query.get("sku") || ""
   const [title, setTitle] = useState(() =>
     query.has("producto") ? query.get("titulo")?.slice(0, 60) || "" : ""
   )
+  const [description, setDescription] = useState("")
+  const [conditions, setConditions] = useState("")
   const [discountPercentage, setDiscountPercentage] = useState("20")
   const [couponCode, setCouponCode] = useState("")
   const [businessName, setBusinessName] = useState("")
@@ -55,11 +76,24 @@ export default function CreateCouponPage() {
   const [loyaltyGoal, setLoyaltyGoal] = useState("10")
   const [loyaltyPrize, setLoyaltyPrize] = useState("")
 
+  const [storeLabel, setStoreLabel] = useState<string | null>(null)
+  const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([])
+  const [storeSearch, setStoreSearch] = useState("")
+  const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null)
+
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [savedCouponId, setSavedCouponId] = useState<string | null>(null)
   const [finalImageUrl, setFinalImageUrl] = useState<string | null>(null)
+
+  const applyProduct = (product: StoreProduct) => {
+    setSelectedProduct(product)
+    setTitle((current) => (!current || current === selectedProductTitle ? product.title.slice(0, 60) : current))
+    if (product.description) {
+      setDescription((current) => current || product.description!.slice(0, 500))
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -70,6 +104,40 @@ export default function CreateCouponPage() {
     })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    const params = new URLSearchParams({ page: "0" })
+    if (storeSearch.trim()) params.set("q", storeSearch.trim())
+    if (initialProductId) params.set("product", initialProductId)
+    const timer = setTimeout(() => {
+      void fetch("/api/connect/status?" + params.toString(), { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!active || !data) return
+          const shop = data.accounts?.find((a: { provider: string; label?: string }) => a.provider === "jumpseller")
+          if (shop?.label) {
+            setStoreLabel(shop.label)
+            setBusinessName((current) => current || shop.label)
+          }
+          if (Array.isArray(data.products)) setStoreProducts(data.products)
+          if (data.selectedProduct) {
+            setSelectedProduct((current) => {
+              if (current) return current
+              const p = data.selectedProduct as StoreProduct
+              setTitle((cur) => (!cur || cur === selectedProductTitle ? p.title.slice(0, 60) : cur))
+              if (p.description) setDescription((cur) => cur || p.description!.slice(0, 500))
+              return p
+            })
+          }
+        })
+        .catch(() => {})
+    }, storeSearch.trim() ? 250 : 0)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [initialProductId, selectedProductTitle, storeSearch])
 
   // Preview sin QR hasta que existe el id del cupón; tras guardar usamos la
   // imagen final (con QR) para que lo que se vea sea exactamente lo que se comparte.
@@ -131,7 +199,8 @@ export default function CreateCouponPage() {
         .insert({
           user_id: user.id,
           title,
-          description: "",
+          description: description.trim(),
+          conditions: conditions.trim() || null,
           discount_percentage: parseInt(discountPercentage, 10) || 0,
           coupon_code: couponCode,
           business_name: businessName,
@@ -175,7 +244,7 @@ export default function CreateCouponPage() {
 
       setSavedCouponId(data.id)
       setFinalImageUrl(finalUrl)
-      const product = new URLSearchParams(location.search).get("producto")
+      const product = selectedProduct?.id || initialProductId
       if (product) {
         const linked = await fetch("/api/connect/jumpseller/link", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -191,7 +260,7 @@ export default function CreateCouponPage() {
   }
 
   const handleWhatsApp = () => {
-    const text = `${title} - ${discountPercentage}% OFF con el código ${couponCode}. ${savedCouponId ? `Ver cupón: ${SITE_URL}/cupon/${savedCouponId}` : ""}`
+    const text = `${title} - ${discountPercentage}% OFF con el código ${couponCode}. ${savedCouponId ? `Ver cupón: ${SITE_URL}/cupon/${savedCouponId}?canal=whatsapp` : ""}`
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank")
   }
 
@@ -227,19 +296,112 @@ export default function CreateCouponPage() {
         <p className="text-muted-foreground">Diseña tu cupón de descuento y compártelo al instante</p>
       </div>
 
-      {selectedProductTitle && (
+      {(selectedProduct || selectedProductTitle || storeLabel) && (
         <Card className="border-primary/30 bg-primary/5">
-          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <p className="text-sm font-semibold">Promoción desde Jumpseller</p>
-              <p className="text-sm text-muted-foreground">
-                Producto precargado: {selectedProductTitle}
-                {selectedProductSku ? ` · SKU ${selectedProductSku}` : ""}
-              </p>
+          <CardContent className="space-y-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {selectedProduct?.image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={selectedProduct.image_url}
+                    alt={selectedProduct.title}
+                    className="h-14 w-14 rounded-lg border border-border object-cover bg-background"
+                  />
+                ) : (
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Store className="h-5 w-5" />
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm font-semibold">
+                    {selectedProduct
+                      ? "Producto de Jumpseller vinculado"
+                      : selectedProductTitle
+                        ? "Promoción desde Jumpseller"
+                        : `Catálogo conectado · ${storeLabel}`}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedProduct ? (
+                      <>
+                        {selectedProduct.title}
+                        {selectedProduct.sku ? ` · SKU ${selectedProduct.sku}` : ""}
+                        {formatPrice(selectedProduct.discount_price ?? selectedProduct.price)
+                          ? ` · ${formatPrice(selectedProduct.discount_price ?? selectedProduct.price)}`
+                          : ""}
+                        {selectedProduct.stock !== null ? ` · Stock ${selectedProduct.stock}` : ""}
+                      </>
+                    ) : selectedProductTitle ? (
+                      <>
+                        {selectedProductTitle}
+                        {selectedProductSku ? ` · SKU ${selectedProductSku}` : ""}
+                      </>
+                    ) : (
+                      "Busca y selecciona un producto para precargar datos en tu cupón."
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {selectedProduct && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedProduct(null)}
+                  >
+                    <X className="mr-1 h-4 w-4" />
+                    Quitar
+                  </Button>
+                )}
+                <Link href="/integraciones#comercios" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                  Ir al catálogo
+                </Link>
+              </div>
             </div>
-            <Link href="/integraciones#comercios" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-              Volver al catálogo
-            </Link>
+            {storeLabel && !selectedProduct && (
+              <div className="space-y-2">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    placeholder="Buscar producto de Jumpseller por nombre o SKU..."
+                    value={storeSearch}
+                    onChange={(e) => setStoreSearch(e.target.value)}
+                    className="bg-background pl-9"
+                  />
+                </div>
+                {storeProducts.length > 0 && (
+                  <div className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
+                    {storeProducts.slice(0, 8).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => applyProduct(p)}
+                        className="flex items-center gap-3 rounded-lg border border-border bg-background p-2.5 text-left transition-colors hover:border-primary"
+                      >
+                        {p.image_url && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={p.image_url}
+                            alt=""
+                            className="h-10 w-10 shrink-0 rounded object-cover"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-foreground">{p.title}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {p.sku ? `${p.sku} · ` : ""}
+                            {formatPrice(p.discount_price ?? p.price) ?? "Sin precio"}
+                            {p.stock !== null ? ` · Stock ${p.stock}` : ""}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
       )}
@@ -426,6 +588,32 @@ export default function CreateCouponPage() {
                     placeholder="Mi Tienda"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>
+                    Descripción{" "}
+                    <span className="font-normal text-muted-foreground">(opcional)</span>
+                  </FieldLabel>
+                  <Textarea
+                    rows={2}
+                    maxLength={500}
+                    placeholder="Describe el producto o beneficio del cupón"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel>
+                    Condiciones{" "}
+                    <span className="font-normal text-muted-foreground">(opcional)</span>
+                  </FieldLabel>
+                  <Textarea
+                    rows={2}
+                    maxLength={500}
+                    placeholder="Ej: Válido en tienda física y online, sujeto a stock disponible."
+                    value={conditions}
+                    onChange={(e) => setConditions(e.target.value)}
                   />
                 </Field>
                 <div className="grid grid-cols-2 gap-4">

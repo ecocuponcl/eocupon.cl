@@ -1,7 +1,10 @@
 import { after, NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { createClient as createServerClient } from "@/lib/supabase/server"
-import { activated } from "@/lib/connect/omnisend"
+import {
+  dispatchOmnisendActivated,
+  loadOmnisendAccount,
+} from "@/lib/connect/omnisend"
 
 // Activa una instancia de cupón para un consumidor.
 // No requiere sesión de consumidor: el UUID del cupón actúa como capacidad.
@@ -132,6 +135,30 @@ export async function POST(req: NextRequest) {
   const expiresAt = computeExpiresAt(coupon.redemption_period, null)
   const consentAt = marketingOptIn ? new Date().toISOString() : null
 
+  const scheduleOmnisendSync = async (instanceId: string) => {
+    if (!consentAt) return
+    const account = await loadOmnisendAccount(admin, coupon.user_id)
+    if (!account) return
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    const userAgent = req.headers.get("user-agent") || undefined
+    after(async () => {
+      await dispatchOmnisendActivated(admin, account, {
+        instanceId,
+        email,
+        name,
+        consentAt,
+        ip,
+        userAgent,
+        coupon: {
+          id: coupon.id,
+          title: coupon.title,
+          business_name: coupon.business_name,
+          coupon_code: coupon.coupon_code,
+        },
+      })
+    })
+  }
+
   // Si hay teléfono, buscar instancia existente activa para este cupón y teléfono
   if (phone) {
     const { data: existing } = await admin
@@ -143,6 +170,16 @@ export async function POST(req: NextRequest) {
       .maybeSingle()
 
     if (existing) {
+      if (consentAt && email) {
+        await admin
+          .from("coupon_instances")
+          .update({
+            consumer_email: email,
+            email_marketing_opted_in_at: consentAt,
+          })
+          .eq("id", existing.id)
+        await scheduleOmnisendSync(existing.id)
+      }
       return NextResponse.json({
         id: existing.id,
         coupon_id: existing.coupon_id,
@@ -178,38 +215,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  if (consentAt) {
-    const { data: account } = await admin
-      .from("connect_accounts")
-      .select("id,owner_id,provider,external_id,secret")
-      .eq("owner_id", coupon.user_id)
-      .eq("provider", "omnisend")
-      .maybeSingle()
-    if (account) {
-      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-      const userAgent = req.headers.get("user-agent") || undefined
-      after(async () => {
-        try {
-          await activated(account, {
-            instanceId: instance.id,
-            email,
-            name,
-            consentAt,
-            ip,
-            userAgent,
-            coupon: {
-              id: coupon.id,
-              title: coupon.title,
-              business_name: coupon.business_name,
-              coupon_code: coupon.coupon_code,
-            },
-          })
-        } catch {
-          console.error("[coupon-instance] No se pudo sincronizar evento con Omnisend")
-        }
-      })
-    }
-  }
+  await scheduleOmnisendSync(instance.id)
 
   if (body.visit && UUID_RE.test(body.visit)) {
     await admin.from("connect_visits").update({ instance_id: instance.id })

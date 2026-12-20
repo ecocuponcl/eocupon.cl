@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { verifyAccount } from "./omnisend";
 import {
   Account,
   api,
@@ -148,9 +149,13 @@ export async function sync(a: Account) {
   let issue = null;
   let revoked = false;
   try {
-    const c = await token(current);
-    if (a.provider === "jumpseller") await catalog(a, c);
-    else await insights(a, c);
+    if (a.provider === "omnisend") {
+      await verifyAccount(current);
+    } else {
+      const c = await token(current);
+      if (a.provider === "jumpseller") await catalog(a, c);
+      else await insights(a, c);
+    }
     checked(
       await db()
         .from("connect_events")

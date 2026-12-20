@@ -3,7 +3,10 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { notifyMerchant } from "@/lib/email/notify"
 import { SITE_URL } from "@/lib/site-url"
-import { redeemed } from "@/lib/connect/omnisend"
+import {
+  dispatchOmnisendRedeemed,
+  loadOmnisendAccount,
+} from "@/lib/connect/omnisend"
 
 // Registra un canje confirmado por el comercio.
 // Requiere sesión autenticada: el handler verifica que el coupon_id del que se
@@ -221,29 +224,20 @@ export async function POST(req: NextRequest) {
   }
 
   if (instance.consumer_email && instance.email_marketing_opted_in_at) {
-    const { data: account } = await admin
-      .from("connect_accounts")
-      .select("id,owner_id,provider,external_id,secret")
-      .eq("owner_id", coupon.user_id)
-      .eq("provider", "omnisend")
-      .maybeSingle()
+    const account = await loadOmnisendAccount(admin, coupon.user_id)
     if (account) {
       after(async () => {
-        try {
-          await redeemed(account, {
-            redemptionId: redemption.id,
-            redeemedAt: redemption.redeemed_at,
-            email: instance.consumer_email!,
-            coupon: {
-              id: coupon.id,
-              title: coupon.title,
-              business_name: coupon.business_name,
-              coupon_code: coupon.coupon_code,
-            },
-          })
-        } catch {
-          console.error("[redeem] No se pudo sincronizar evento con Omnisend")
-        }
+        await dispatchOmnisendRedeemed(admin, account, {
+          redemptionId: redemption.id,
+          redeemedAt: redemption.redeemed_at,
+          email: instance.consumer_email!,
+          coupon: {
+            id: coupon.id,
+            title: coupon.title,
+            business_name: coupon.business_name,
+            coupon_code: coupon.coupon_code,
+          },
+        })
       })
     }
   }

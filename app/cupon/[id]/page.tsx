@@ -125,6 +125,25 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
     }
   }
 
+  type LinkedProduct = {
+    title: string
+    sku: string | null
+    price: number | null
+    discount_price: number | null
+    image_url: string | null
+    permalink: string | null
+  }
+  let linkedProduct: LinkedProduct | null = null
+  if (reader) {
+    const { data: offer } = await reader
+      .from("connect_offers")
+      .select("connect_products(title, sku, price, discount_price, image_url, permalink)")
+      .eq("coupon_id", id)
+      .maybeSingle()
+    const rawProduct = offer?.connect_products as unknown as LinkedProduct | LinkedProduct[] | null
+    linkedProduct = Array.isArray(rawProduct) ? (rawProduct[0] ?? null) : rawProduct
+  }
+
   const isExpired =
     coupon.expires_campaign_at ? new Date() > new Date(coupon.expires_campaign_at) : false
 
@@ -206,6 +225,40 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
               </div>
 
               {coupon.description && <p className="eco-coupon__desc">{coupon.description}</p>}
+
+              {linkedProduct && (
+                <div className="eco-note" style={{ display: "flex", gap: "0.875rem", alignItems: "center" }}>
+                  {linkedProduct.image_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={linkedProduct.image_url}
+                      alt={linkedProduct.title}
+                      style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 10, flexShrink: 0 }}
+                    />
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <span className="eco-note__label">Producto asociado</span>
+                    <p style={{ fontWeight: 600, marginBottom: 2 }}>{linkedProduct.title}</p>
+                    {(linkedProduct.discount_price ?? linkedProduct.price) !== null && (
+                      <p style={{ fontSize: "0.9rem" }}>
+                        Precio referencia: $
+                        {Number(linkedProduct.discount_price ?? linkedProduct.price).toLocaleString("es-CL")}
+                        {linkedProduct.sku ? ` · SKU ${linkedProduct.sku}` : ""}
+                      </p>
+                    )}
+                    {linkedProduct.permalink?.startsWith("https://") && (
+                      <a
+                        href={linkedProduct.permalink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontSize: "0.85rem", fontWeight: 600 }}
+                      >
+                        Ver producto en tienda ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {(coupon.expires_campaign_at || coupon.redemption_period) && (
                 <div className="eco-chips">

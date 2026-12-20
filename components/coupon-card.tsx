@@ -45,7 +45,7 @@ export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }:
   }
 
   const handleWhatsApp = () => {
-    const text = `${coupon.title} - ${coupon.discount_percentage}% OFF con el código ${coupon.coupon_code}. Ver cupón: ${window.location.origin}/cupon/${coupon.id}`
+    const text = `${coupon.title} - ${coupon.discount_percentage}% OFF con el código ${coupon.coupon_code}. Ver cupón: ${window.location.origin}/cupon/${coupon.id}?canal=whatsapp`
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank")
   }
 

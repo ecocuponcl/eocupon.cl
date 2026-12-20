@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia, EmptyContent } from "@/components/ui/empty"
-import { AlertCircle, Plus, Ticket, Eye, QrCode } from "lucide-react"
+import { AlertCircle, Plus, Ticket, Eye, QrCode, Instagram, ArrowRight } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
 
 export default async function DashboardPage() {
@@ -98,6 +98,28 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-border bg-gradient-to-r from-rose-50 to-orange-50">
+        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="flex items-start gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-rose-600 shadow-sm">
+              <Instagram className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-foreground">Conecta Instagram</h2>
+              <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                Autoriza tu cuenta profesional desde el centro de integraciones. El acceso se completa en el inicio de sesión oficial de Meta.
+              </p>
+            </div>
+          </div>
+          <Button asChild className="shrink-0 gap-2">
+            <Link href="/integraciones#comercios">
+              Abrir conexión de Instagram
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Coupons Grid */}
       {coupons && coupons.length > 0 ? (

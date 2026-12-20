@@ -220,19 +220,59 @@ type Variant = {
   id: number;
   sku?: string;
   price?: number;
+  discount_price?: number;
   stock?: number;
   stock_unlimited?: boolean;
+  image?: { url?: string };
 };
-type Product = Variant & { name: string; variants?: Variant[] };
+type ProductImage = { url?: string; position?: number };
+type Product = Variant & {
+  name: string;
+  description?: string | null;
+  permalink?: string | null;
+  images?: ProductImage[];
+  variants?: Variant[];
+};
+function httpsUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" ? parsed.toString().slice(0, 500) : null;
+  } catch {
+    return null;
+  }
+}
+function plainDescription(raw?: string | null): string | null {
+  if (!raw) return null;
+  const text = raw
+    .replace(/<(br|\/p|\/li|\/div)[^>]*>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/\s+/g, " ")
+    .trim();
+  return text ? text.slice(0, 500) : null;
+}
 export function products(
   rows: { product: Product }[],
   account_id: string,
   batch: string,
 ) {
+  const now = new Date().toISOString();
   return rows.flatMap(({ product: p }) => {
     if (!p?.id || !p.name) throw new Failure("Producto sin identificar");
+    const sortedImages = [...(p.images || [])].sort(
+      (a, b) => (a.position ?? 0) - (b.position ?? 0),
+    );
+    const productImage = httpsUrl(sortedImages[0]?.url);
+    const description = plainDescription(p.description);
+    const permalink = p.permalink ? String(p.permalink).trim().slice(0, 300) : null;
     return (p.variants?.length ? p.variants : [p]).map((v) => {
       if (!v.id) throw new Failure("Variante sin identificar");
+      const discountPrice = v.discount_price ?? p.discount_price ?? null;
       return {
         account_id,
         external_id: String(p.id),
@@ -240,7 +280,15 @@ export function products(
         title: p.name,
         sku: v.sku ?? null,
         price: v.price ?? p.price ?? null,
+        discount_price:
+          typeof discountPrice === "number" && discountPrice > 0
+            ? discountPrice
+            : null,
         stock: v.stock_unlimited ? null : (v.stock ?? null),
+        image_url: httpsUrl(v.image?.url) || productImage,
+        description,
+        permalink,
+        updated_at: now,
         batch,
       };
     });
