@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { SITE_URL } from "@/lib/site-url"
@@ -37,7 +37,10 @@ export default function CreateCouponPage() {
   const router = useRouter()
   const { limits } = usePlan()
 
-  const [title, setTitle] = useState("")
+  const query = useSearchParams()
+  const [title, setTitle] = useState(() =>
+    query.has("producto") ? query.get("titulo")?.slice(0, 60) || "" : ""
+  )
   const [discountPercentage, setDiscountPercentage] = useState("20")
   const [couponCode, setCouponCode] = useState("")
   const [businessName, setBusinessName] = useState("")
@@ -145,7 +148,7 @@ export default function CreateCouponPage() {
         couponCode,
         discountPercentage,
         logoUrl || "",
-        `${SITE_URL}/cupon/${data.id}`,
+        `${SITE_URL}/cupon/${data.id}?canal=qr`,
       )
       // El cupón ya existe; si este update falla solo se pierde la URL de la
       // imagen generada, así que no abortamos el guardado.
@@ -160,6 +163,14 @@ export default function CreateCouponPage() {
 
       setSavedCouponId(data.id)
       setFinalImageUrl(finalUrl)
+      const product = new URLSearchParams(location.search).get("producto")
+      if (product) {
+        const linked = await fetch("/api/connect/jumpseller/link", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ product, coupon: data.id }),
+        }).catch(() => null)
+        if (!linked?.ok) setError("Cupón guardado. Vuelve a asociar el producto en Integraciones.")
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar")
     } finally {

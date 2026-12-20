@@ -135,7 +135,7 @@ export function CouponShareButtons({
 
     if (isMobile && (await shareImage())) return
 
-    const whatsapp = `https://wa.me/?text=${encodeURIComponent(shareTextWithLink)}`
+    const whatsapp = `https://wa.me/?text=${encodeURIComponent(couponUrl ? shareTextWithLink + "?canal=whatsapp" : shareTextWithLink)}`
 
     // La pestaña se abre en blanco dentro del clic (si se abre después del
     // `await`, el navegador la bloquea) y recién navega cuando la imagen ya

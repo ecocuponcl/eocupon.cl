@@ -70,10 +70,10 @@ Reservar números solo después de actualizar la rama base. Cada migración se r
 
 | Propuesta | Cambio aditivo | Control de aceptación |
 |---|---|---|
-| 0023_creative_assets.sql | Crear creative_photos y bucket privado independiente con políticas de lectura por dueño. Registrar rutas, tipo, tamaño y hash. | Un segundo usuario no lista ni descarga objetos. No reintroducir el bucket eliminado en 0009. |
-| 0024_creative_generations.sql | Depende de 0023. Crear creative_generations y coupon_creatives con RLS, índices y restricciones. | Un trabajo tiene como máximo una pieza por formato. Rechazar cruces de propietarios. |
-| 0025_creative_usage.sql | Depende de 0024. Crear creative_usage y operaciones atómicas de reserva, confirmación y liberación. | Con una unidad disponible y dos solicitudes distintas solo una reserva prospera. |
-| 0026_creative_links.sql | Depende de 0024. Crear enlaces con hash de token, vencimiento y revocación. | El acceso anónimo directo a tablas y bucket sigue denegado. El resolvedor controla vigencia. |
+| 20261220045343_creative_assets.sql | Crear creative_photos y bucket privado independiente con políticas de lectura por dueño. Registrar rutas, tipo, tamaño y hash. | Un segundo usuario no lista ni descarga objetos. No reintroducir el bucket eliminado en 0009. |
+| 20261220045349_creative_generations.sql | Depende de 0023. Crear creative_generations y coupon_creatives con RLS, índices y restricciones. | Un trabajo tiene como máximo una pieza por formato. Rechazar cruces de propietarios. |
+| 20261220045355_creative_usage.sql | Depende de 0024. Crear creative_usage y operaciones atómicas de reserva, confirmación y liberación. | Con una unidad disponible y dos solicitudes distintas solo una reserva prospera. |
+| 20261220045358_creative_links.sql | Depende de 0024. Crear enlaces con hash de token, vencimiento y revocación. | El acceso anónimo directo a tablas y bucket sigue denegado. El resolvedor controla vigencia. |
 | 0027_creative_attribution.sql | P1, depende de 0026. Eventos y vínculo de atribución a instancias y canjes. | Ningún evento crea canjes ni duplica conversiones. |
 
 **Modelo mínimo**

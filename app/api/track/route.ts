@@ -14,7 +14,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 type TrackBody = {
   coupon_id?: string
-  event?: "share" | "view"
+  event?: "share" | "view" | "visit"
+  visit?: string
+  channel?: string
 }
 
 export async function POST(req: NextRequest) {
@@ -29,6 +31,17 @@ export async function POST(req: NextRequest) {
 
   if (!coupon_id || !UUID_RE.test(coupon_id)) {
     return NextResponse.json({ error: "coupon_id inválido" }, { status: 400 })
+  }
+
+  if (event === "visit") {
+    const { visit, channel } = body
+    if (!visit || !UUID_RE.test(visit) || !channel || !["instagram","jumpseller","qr","whatsapp","direct"].includes(channel)) {
+      return NextResponse.json({ ok: false }, { status: 400 })
+    }
+    const result = await createAdminClient()?.from("connect_visits").upsert(
+      { id: visit, coupon_id, channel }, { onConflict: "id", ignoreDuplicates: true }
+    )
+    return NextResponse.json({ ok: result?.error === null })
   }
 
   if (event !== "share" && event !== "view") {

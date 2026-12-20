@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/cron/connect", "schedule": "15 9 * * *" },
     {
       "path": "/api/cron/reporte-semanal",
       "schedule": "0 12 * * 1"

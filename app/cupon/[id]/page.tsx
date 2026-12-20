@@ -1,3 +1,4 @@
+import { ConnectVisit } from "@/components/connect-visit"
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import Link from "next/link"
@@ -22,7 +23,7 @@ export const dynamic = "force-dynamic"
 
 interface PageProps {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ desde?: string | string[] }>
+  searchParams: Promise<{ canal?: string, desde?: string | string[] }>
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -76,6 +77,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function CouponPage({ params, searchParams }: PageProps) {
   const { id } = await params
+  const visit = crypto.randomUUID()
+  const canal = (await searchParams).canal
+  const channel = typeof canal === 'string' && ['instagram','jumpseller','qr','whatsapp'].includes(canal) ? canal : 'direct'
   const back = couponBackLink((await searchParams).desde)
   const supabase = await createClient()
 
@@ -135,7 +139,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
     code: coupon.coupon_code,
     discount: String(coupon.discount_percentage),
     ...(coupon.logo_url ? { logo: coupon.logo_url } : {}),
-    url: `${SITE_URL}/cupon/${coupon.id}`,
+    url: `${SITE_URL}/cupon/${coupon.id}?canal=qr`,
   })
   const verticalParams = new URLSearchParams(imageParams)
   verticalParams.set("layout", "vertical")
@@ -261,13 +265,14 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                   <p>
                     Actívalo con tu nombre y lleva este código al local para canjear tu beneficio.
                   </p>
-                  <Link href={`/cupon/${coupon.id}/activar`} className="eco-btn eco-btn--primary">
+                  <Link href={`/cupon/${coupon.id}/activar?visit=${visit}`} className="eco-btn eco-btn--primary">
                     <Ticket size={18} aria-hidden="true" />
                     Activar mi cupón
                   </Link>
                 </div>
               )}
 
+              <ConnectVisit coupon={coupon.id} visit={visit} channel={channel}/>
               <CouponShareButtons
                 couponId={coupon.id}
                 url={`${SITE_URL}/cupon/${coupon.id}`}

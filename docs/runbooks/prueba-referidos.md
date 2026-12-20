@@ -9,7 +9,7 @@
 
 - Apagado por defecto. TRIAL_REFERRAL_ENABLED=true habilita rutas y CTA únicamente si también se define TRIAL_CAMPAIGN_LIMIT (entero de 1 a 9999). Define TRIAL_PILOT_EMAIL para probar con una sola cuenta. Para abrir la prueba al público, define TRIAL_PUBLIC_ENABLED=true; este flag deja de aplicar la restricción del correo piloto. El límite cuenta cupones vigentes reservados y pruebas activadas. Un cupón que expira sin canjear libera el cupo.
 - Utilizar una base aislada y un buzón autorizado de prueba. No probar escrituras contra las bases ya usadas por producción. Verificar Auth confirmando correo y retorno de la sesión con el plan elegido.
-- Verificar historial y aplicar en orden solo 20261215171858_referral_trial.sql y 20261215191600_trial_plan_precedence.sql. Esta última evita que la bienvenida de siete días enmascare el plan Business. No ejecutar en bloque otras migraciones.
+- Verificar historial y aplicar en orden solo 20261215190911_ecocupon_referral_trial.sql y 20261215191121_ecocupon_trial_plan_precedence.sql. Esta última evita que la bienvenida de siete días enmascare el plan Business. No ejecutar en bloque otras migraciones.
 - Comprobar transporte real con buzón autorizado y aprobar el tope de la campaña antes de abrirla.
 - Desactivar la variable corta nuevas emisiones y canjes; no borra períodos ya concedidos.
 

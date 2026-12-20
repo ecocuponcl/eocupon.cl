@@ -26,7 +26,7 @@ function computeExpiresAt(
 
 export async function POST(req: NextRequest) {
   // 1. Leer y validar el body
-  let body: { coupon_id?: string; consumer_name?: string; consumer_phone?: string }
+  let body: { visit?: string; coupon_id?: string; consumer_name?: string; consumer_phone?: string }
   try {
     body = await req.json()
   } catch {
@@ -137,6 +137,11 @@ export async function POST(req: NextRequest) {
       { error: "No se pudo activar el cupón. Intenta de nuevo." },
       { status: 500 }
     )
+  }
+
+  if (body.visit && UUID_RE.test(body.visit)) {
+    await admin.from("connect_visits").update({ instance_id: instance.id })
+      .eq("id", body.visit).eq("coupon_id", coupon_id).is("instance_id", null)
   }
 
   return NextResponse.json({

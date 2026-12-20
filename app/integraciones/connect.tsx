@@ -1,0 +1,380 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Instagram, Store } from "lucide-react";
+import s from "./connect.module.css";
+import { SITE_URL } from "@/lib/site-url";
+
+const channels = {
+  instagram: "Instagram",
+  jumpseller: "Jumpseller",
+  qr: "QR físico",
+  whatsapp: "WhatsApp",
+  direct: "Directo",
+};
+type Channel = keyof typeof channels;
+type Account = {
+  provider: "jumpseller" | "instagram";
+  label?: string;
+  enabled: boolean;
+  synced?: string;
+  busy?: boolean;
+  issue?: string;
+};
+type Data = {
+  accounts: Account[];
+  products: {
+    id: string;
+    title: string;
+    sku: string;
+    variant: string;
+    price: number | null;
+    stock: number | null;
+  }[];
+  count: number;
+  coupons: { id: string; title: string; coupon_code: string }[];
+  offers: { coupon_id: string; connect_products: { title: string } }[];
+  posts: {
+    coupon_id: string;
+    status: string;
+    reach: number | null;
+    created_at: string;
+  }[];
+  metrics: {
+    coupon_id: string;
+    channel: Channel;
+    visits: number;
+    claims: number;
+    redeemed: number;
+  }[];
+};
+const anonymous: Account[] = [
+  { provider: "jumpseller", enabled: false },
+  { provider: "instagram", enabled: false },
+];
+export default function Connect() {
+  const [data, setData] = useState<Data | null>();
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [coupon, choose] = useState("");
+  const [channel, setChannel] = useState<Channel>("direct");
+  const [page, setPage] = useState(0);
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    const u = new URL(location.href);
+    if (u.searchParams.has("error")) {
+      const error = u.searchParams.get("error");
+      queueMicrotask(() =>
+        setNotice(
+          error === "Autoriza una sola cuenta profesional"
+            ? error
+            : "No pudimos conectar. Revisa la cuenta, sus permisos y si ya está vinculada.",
+        ),
+      );
+      history.replaceState(null, "", "/integraciones#comercios");
+    }
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const r = await fetch("/api/connect/status?page=" + page, {
+          cache: "no-store",
+        });
+        if (!active) return;
+        if (r.status === 401) {
+          setData(null);
+          return;
+        }
+        if (!r.ok) throw Error();
+        const d: Data = await r.json();
+        if (!active) return;
+        setData(d);
+        if (
+          d.accounts.some((a) => a.busy || (a.label && !a.synced && !a.issue))
+        )
+          timer = setTimeout(load, 4000);
+      } catch {
+        if (active)
+          setNotice("No se pudo consultar el estado. Recarga la página.");
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, revision]);
+  async function run(path: string, product?: string) {
+    if (busy) return;
+    if (
+      path.endsWith("/disconnect") &&
+      !confirm(
+        "Se borrarán las credenciales, los productos importados y el historial local de publicaciones de esta conexión. Tus cupones se conservarán. Para revocar el permiso externo, elimina también la app en el proveedor.",
+      )
+    )
+      return;
+    if (
+      path.endsWith("/publish") &&
+      !confirm(
+        "¿Publicar ahora esta promoción en Instagram? El código y el enlace serán públicos.",
+      )
+    )
+      return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const r = await fetch("/api/connect/" + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coupon, product }),
+      });
+      const result = await r.json();
+      if (!r.ok) throw Error(result.error);
+      if (result.url) {
+        location.assign(result.url);
+        return;
+      }
+      setNotice(
+        path.endsWith("/disconnect")
+          ? "Conexión eliminada en EcoCupón. Puedes retirar el permiso en el proveedor."
+          : "Cambios guardados.",
+      );
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Intenta nuevamente");
+    } finally {
+      setBusy(false);
+      refresh((v) => v + 1);
+    }
+  }
+  const account = data?.accounts.find((a) => a.provider === "instagram");
+  const post = data?.posts.find((x) => x.coupon_id === coupon);
+  const url = SITE_URL + "/cupon/" + coupon + "?canal=" + channel;
+  const offer = data?.offers.find((x) => x.coupon_id === coupon);
+  return (
+    <section className={s.panel} id="comercios">
+      <div className={s.top}>
+        <b>INTEGRACIONES</b>
+        <a href="#asistentes">Asistentes IA y MCP ↓</a>
+      </div>
+      <h1>EcoCupón Connect</h1>
+      <p>
+        Elige productos de tu tienda, comparte promociones y consulta de dónde
+        llegan tus clientes.
+      </p>
+      <div className={s.grid}>
+        {(data?.accounts || anonymous).map((a) => {
+          const shop = a.provider === "jumpseller";
+          return (
+            <article key={a.provider}>
+              {shop ? <Store size={28} /> : <Instagram size={28} />}
+              <h2>{shop ? "Jumpseller" : "Instagram"}</h2>
+              <p>
+                {shop
+                  ? "Importa productos, precios y variantes. Los descuentos se gestionan en EcoCupón."
+                  : "Vincula una cuenta profesional para publicar cupones y consultar su alcance."}
+              </p>
+              {a.label ? (
+                <>
+                  <strong>
+                    {a.label} ·{" "}
+                    {a.busy
+                      ? "Sincronizando"
+                      : a.issue
+                        ? "Requiere atención"
+                        : "Conectada"}
+                  </strong>
+                  <p>
+                    {shop
+                      ? data?.count + " productos y variantes"
+                      : data?.posts.filter((p) => p.status === "published")
+                          .length + " publicaciones"}{" "}
+                    ·{" "}
+                    {a.synced
+                      ? "Última sincronización " +
+                        new Date(a.synced).toLocaleString("es-CL")
+                      : "Primera sincronización pendiente"}
+                  </p>
+                  {a.issue && <p role="alert">{a.issue}</p>}
+                  <div className={s.row}>
+                    <button
+                      disabled={busy || a.busy}
+                      onClick={() => run(a.provider + "/sync")}
+                    >
+                      Sincronizar
+                    </button>
+                    <button
+                      disabled={busy || a.busy}
+                      onClick={() => run(a.provider + "/disconnect")}
+                    >
+                      Desconectar
+                    </button>
+                  </div>
+                </>
+              ) : data === undefined ? (
+                <span>Consultando estado…</span>
+              ) : !data ? (
+                <Link href="/auth/login">Iniciar sesión para gestionar →</Link>
+              ) : a.enabled ? (
+                <button
+                  disabled={busy}
+                  onClick={() => run(a.provider + "/start")}
+                >
+                  {shop ? "Conectar tienda" : "Conectar cuenta profesional"}
+                </button>
+              ) : (
+                <strong>Pendiente de configuración</strong>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      <div role="status">{busy ? "Procesando…" : notice}</div>
+      {data && (
+        <>
+          <h2>Promociones</h2>
+          <div className={s.row}>
+            <select
+              aria-label="Cupón"
+              value={coupon}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="">Selecciona un cupón</option>
+              {data.coupons.map((c) => (
+                <option value={c.id} key={c.id}>
+                  {c.title} · {c.coupon_code}
+                </option>
+              ))}
+            </select>
+            <Link href="/dashboard/crear">Crear cupón</Link>
+          </div>
+          {coupon && (
+            <>
+              {offer && (
+                <p>Producto asociado · {offer.connect_products.title}</p>
+              )}
+              <div className={s.row}>
+                <Link href={"/cupon/" + coupon}>Ver promoción</Link>
+                {post ? (
+                  <span>
+                    {post.status === "published"
+                      ? "Publicado el " +
+                        new Date(post.created_at).toLocaleDateString("es-CL") +
+                        " · Alcance " +
+                        (post.reach ?? "pendiente")
+                      : post.status === "review"
+                        ? "Confirma el resultado en Instagram"
+                        : "Preparando imagen"}
+                  </span>
+                ) : (
+                  account?.label &&
+                  account.enabled && (
+                    <button
+                      disabled={busy}
+                      onClick={() => run("instagram/publish")}
+                    >
+                      Publicar imagen en Instagram
+                    </button>
+                  )
+                )}
+              </div>
+              <div className={s.row}>
+                <select
+                  aria-label="Canal de difusión"
+                  value={channel}
+                  onChange={(e) => setChannel(e.target.value as Channel)}
+                >
+                  {Object.entries(channels).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() =>
+                    navigator.clipboard.writeText(url).then(
+                      () => setNotice("Enlace copiado."),
+                      () => setNotice(url),
+                    )
+                  }
+                >
+                  Copiar enlace
+                </button>
+                <a
+                  download="ecocupon.png"
+                  href={"/api/qr?data=" + encodeURIComponent(url)}
+                >
+                  Descargar QR
+                </a>
+              </div>
+              <h3>Resultados por enlace</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Origen</th>
+                    <th>Visitas</th>
+                    <th>Obtenidos</th>
+                    <th>Canjes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.metrics
+                    .filter((m) => m.coupon_id === coupon)
+                    .map((m) => (
+                      <tr key={m.channel}>
+                        <td>{channels[m.channel]}</td>
+                        <td>{m.visits}</td>
+                        <td>{m.claims}</td>
+                        <td>{m.redeemed}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+              {!data.metrics.some((m) => m.coupon_id === coupon) && (
+                <p>Aún no hay visitas registradas con Connect.</p>
+              )}
+            </>
+          )}
+          {data.count > 0 && (
+            <>
+              <h2>Catálogo de la tienda</h2>
+              {data.products.map((p) => (
+                <div className={s.item} key={p.id}>
+                  <div>
+                    <strong>{p.title}</strong>
+                    <br />
+                    {p.sku || p.variant} · Precio {p.price ?? "—"} · Stock{" "}
+                    {p.stock ?? "—"}
+                  </div>
+                  <div className={s.row}>
+                    <Link
+                      href={
+                        "/dashboard/crear?" +
+                        new URLSearchParams({ producto: p.id, titulo: p.title })
+                      }
+                    >
+                      Crear cupón
+                    </Link>
+                    {coupon && (
+                      <button
+                        disabled={busy}
+                        onClick={() => run("jumpseller/link", p.id)}
+                      >
+                        Asociar al cupón elegido
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {page > 0 && (
+                <button onClick={() => setPage(page - 1)}>Anterior</button>
+              )}{" "}
+              {(page + 1) * 50 < data.count && (
+                <button onClick={() => setPage(page + 1)}>Siguiente</button>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import Connect from "./connect"
 import Link from "next/link"
 import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
@@ -8,7 +9,7 @@ import { Copy } from "./copy"
 import s from "./guide.module.css"
 
 export const metadata = pageMetadata({
-  title: "Conecta EcoCupon.cl con ChatGPT, Claude y Codex",
+  title: "EcoCupón Connect · Jumpseller, Instagram y asistentes IA",
   description: "Prueba los cupones públicos y conecta tu asistente con EcoCupon.cl MCP. Tutorial en video y comandos listos para copiar.",
   path: "/integraciones",
 })
@@ -23,10 +24,11 @@ export default function Integrations(){
   return <EcoPage>
     <EcoHeader/>
     <main className={"eco-container "+s.guide}>
-      <section className={s.intro}>
+      <Connect/>
+      <section id="asistentes" className={s.intro}>
         <div>
           <p className={s.tag}>EcoCupon.cl MCP · Guía de conexión</p>
-          <h1>Encuentra descuentos desde tu asistente.</h1>
+          <h2>Encuentra descuentos desde tu asistente.</h2>
           <p>Prueba el catálogo público aquí mismo. Después, conecta tu asistente para pedirle ofertas y copiar el enlace que quieras compartir por WhatsApp.</p>
           <p><strong>La consulta es gratuita y no requiere una cuenta de EcoCupon.cl.</strong></p>
           <a className="eco-btn eco-btn--primary" href="#probar">Probar sin instalar nada ↓</a>

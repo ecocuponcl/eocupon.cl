@@ -1,0 +1,262 @@
+import { after, NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "node:crypto";
+import { createClient } from "@/lib/supabase/server";
+import {
+  authorize,
+  base,
+  exchange,
+  Failure,
+  hash,
+  identity,
+  Provider,
+  ready,
+  seal,
+} from "@/lib/connect/providers";
+import {
+  checked,
+  db,
+  disconnect,
+  message,
+  publish,
+  sync,
+} from "@/lib/connect/service";
+import { webhook } from "@/lib/connect/hooks";
+import { GET as render } from "@/app/api/coupon-image/route";
+import sharp from "sharp";
+
+export const maxDuration = 120;
+type Context = { params: Promise<{ path: string[] }> };
+const json = (data: unknown, status = 200) =>
+  NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+const providers: Provider[] = ["jumpseller", "instagram"];
+async function image(id: string) {
+  const post = checked(
+    await db()
+      .from("connect_posts")
+      .select("coupon_id")
+      .eq("id", id)
+      .eq("status", "preparing")
+      .gt("created_at", new Date(Date.now() - 900000).toISOString())
+      .maybeSingle(),
+  );
+  if (!post) return new Response(null, { status: 404 });
+  const c = checked(
+    await db()
+      .from("coupons")
+      .select("id,title,coupon_code,business_name,discount_percentage")
+      .eq("id", post.coupon_id)
+      .single(),
+  );
+  const query = new URLSearchParams({
+    title: c.title || "Cupón",
+    business: c.business_name,
+    code: c.coupon_code,
+    discount: String(c.discount_percentage),
+    url: base + "/cupon/" + c.id + "?canal=instagram",
+  });
+  const png = await render(new Request(base + "/api/coupon-image?" + query));
+  const jpeg = await sharp(Buffer.from(await png.arrayBuffer()))
+    .jpeg({ quality: 94 })
+    .toBuffer();
+  return new Response(new Uint8Array(jpeg), {
+    headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" },
+  });
+}
+async function handle(req: NextRequest, ctx: Context) {
+  const { path } = await ctx.params;
+  const [name, action] = path;
+  const p = name as Provider;
+  const get = req.method === "GET";
+  const q = req.nextUrl.searchParams;
+  const callback = get && action === "callback" && providers.includes(p);
+  try {
+    if (get && name === "image" && /^[a-f0-9-]{36}$/.test(action))
+      return await image(action);
+    if (name === "instagram" && action === "webhook" && get) {
+      if (
+        q.get("hub.mode") === "subscribe" &&
+        process.env.META_WEBHOOK_VERIFY_TOKEN &&
+        q.get("hub.verify_token") === process.env.META_WEBHOOK_VERIFY_TOKEN
+      )
+        return new Response(q.get("hub.challenge"), {
+          headers: { "Content-Type": "text/plain" },
+        });
+      return json({}, 403);
+    }
+    if (
+      !get &&
+      providers.includes(p) &&
+      (action === "webhook" ||
+        (name === "jumpseller" && action === "uninstall"))
+    )
+      return await webhook(req, path);
+    const {
+      data: { user },
+    } = await (await createClient()).auth.getUser();
+    if (!user) return json({ error: "Inicia sesión" }, 401);
+    const uid = user.id;
+    const accounts = () =>
+      db().from("connect_accounts").select().eq("owner_id", uid);
+    const coupons = () =>
+      db()
+        .from("coupons")
+        .select(
+          "id,title,coupon_code,business_name,discount_percentage,expires_campaign_at",
+        )
+        .eq("user_id", uid);
+    if (get && name === "status") {
+      const list = checked(await accounts());
+      const ids = list.map((a) => a.id);
+      const [items, posts, offers, metrics, cs] = await Promise.all([
+        db()
+          .from("connect_products")
+          .select("id,title,sku,stock,variant,price", { count: "exact" })
+          .in("account_id", ids)
+          .order("title")
+          .order("id")
+          .range(
+            Number(q.get("page") || 0) * 50,
+            Number(q.get("page") || 0) * 50 + 49,
+          ),
+        db()
+          .from("connect_posts")
+          .select("coupon_id,created_at,status,reach")
+          .in("account_id", ids),
+        db()
+          .from("connect_offers")
+          .select(
+            "coupon_id,product_id,connect_products!inner(account_id,title)",
+          )
+          .in("connect_products.account_id", ids),
+        db().rpc("connect_metrics", { owner: uid }),
+        coupons().order("created_at", { ascending: false }),
+      ]);
+      return json({
+        accounts: providers.map((provider) => {
+          const a = list.find((x) => x.provider === provider);
+          return {
+            provider,
+            enabled: ready(provider),
+            label: a?.label,
+            synced: a?.synced_at,
+            issue: a?.issue,
+            busy: a && Date.parse(a.lease_until) > Date.now(),
+          };
+        }),
+        products: checked(items),
+        count: items.count,
+        posts: checked(posts),
+        offers: checked(offers),
+        metrics: checked(metrics),
+        coupons: checked(cs),
+      });
+    }
+    if (!providers.includes(p)) return json({}, 404);
+    if (!get && req.headers.get("origin") !== new URL(base).origin)
+      return json({}, 403);
+    if (!get && action === "start") {
+      if (!ready(p)) throw new Failure("Pendiente de configuración", 503);
+      const state = randomBytes(32).toString("hex");
+      checked(
+        await db()
+          .from("connect_states")
+          .insert({ digest: hash(state), provider: p, owner_id: uid }),
+      );
+      const response = json({ url: authorize(p, state) });
+      response.cookies.set("eco_" + p, state, {
+        httpOnly: true,
+        secure: base.startsWith("https:"),
+        sameSite: "lax",
+        maxAge: 600,
+        path: "/api/connect/" + p,
+      });
+      return response;
+    }
+    if (callback) {
+      const state = q.get("state"),
+        code = q.get("code");
+      if (
+        !ready(p) ||
+        !state ||
+        !code ||
+        state !== req.cookies.get("eco_" + p)?.value
+      )
+        throw new Failure("Autorización inválida");
+      const consumed = checked(
+        await db()
+          .from("connect_states")
+          .delete()
+          .eq("owner_id", uid)
+          .eq("provider", p)
+          .eq("digest", hash(state))
+          .gt("expires_at", new Date().toISOString())
+          .select("digest")
+          .maybeSingle(),
+      );
+      if (!consumed) throw new Failure("Autorización vencida");
+      const c = await exchange(p, code);
+      const account = await identity(p, c);
+      const secret = seal(c, uid + ":" + p + ":" + account.external_id);
+      const a = checked(
+        await db()
+          .from("connect_accounts")
+          .insert({ owner_id: uid, provider: p, ...account, secret })
+          .select()
+          .single(),
+      );
+      after(async () => {
+        await sync(a).catch(() => {});
+      });
+      return NextResponse.redirect(base + "/integraciones#comercios");
+    }
+    if (get) return json({}, 404);
+    const a = checked(await accounts().eq("provider", p).maybeSingle());
+    if (!a) throw new Failure("Conexión inexistente", 404);
+    if (action === "disconnect") await disconnect(a);
+    else if (action === "sync") await sync(a);
+    else if (
+      (action === "link" && p === "jumpseller") ||
+      (action === "publish" && p === "instagram")
+    ) {
+      const body = await req.json();
+      const coupon = checked(
+        await coupons().eq("id", body.coupon).maybeSingle(),
+      );
+      if (!coupon) throw new Failure("Cupón no disponible", 404);
+      if (action === "publish") {
+        if (!ready(p))
+          throw new Failure("Publicación pendiente de autorización", 403);
+        await publish(a, coupon);
+      } else {
+        const product = checked(
+          await db()
+            .from("connect_products")
+            .select("id")
+            .eq("account_id", a.id)
+            .eq("id", body.product)
+            .maybeSingle(),
+        );
+        if (!product) throw new Failure("Producto no disponible", 404);
+        checked(
+          await db()
+            .from("connect_offers")
+            .upsert({ coupon_id: coupon.id, product_id: product.id }),
+        );
+      }
+    } else return json({}, 404);
+    return json({ ok: true });
+  } catch (e) {
+    if (callback)
+      return NextResponse.redirect(
+        base +
+          "/integraciones?error=" +
+          encodeURIComponent(message(e)) +
+          "#comercios",
+      );
+    return json({ error: message(e) }, e instanceof Failure ? e.status : 503);
+  }
+}
+export { handle as GET, handle as POST };

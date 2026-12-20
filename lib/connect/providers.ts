@@ -1,0 +1,241 @@
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createHmac,
+  randomBytes,
+  timingSafeEqual,
+} from "node:crypto";
+import { SITE_URL } from "@/lib/site-url";
+
+export type Provider = "jumpseller" | "instagram";
+export type Hook = { event: string; key: string; id?: number };
+export type Credentials = {
+  token: string;
+  refresh?: string;
+  expires?: number;
+  business?: string;
+  hooks?: Hook[];
+  storeId?: string;
+};
+export type Account = {
+  id: string;
+  owner_id: string;
+  provider: Provider;
+  external_id: string;
+  secret: string;
+};
+export const base = process.env.CONNECT_BASE_URL || SITE_URL;
+const graph = "https://graph.facebook.com/v27.0/";
+const js = "https://api.jumpseller.com/v1/";
+const env = process.env;
+export const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+export function signed(
+  raw: string,
+  key: string,
+  signature: string,
+  format: "base64" | "hex" | "base64url" = "base64",
+) {
+  const expected = Buffer.from(
+    createHmac("sha256", key).update(raw).digest(format),
+  );
+  return (
+    !!key &&
+    expected.length === Buffer.byteLength(signature) &&
+    timingSafeEqual(expected, Buffer.from(signature))
+  );
+}
+function key() {
+  const value = Buffer.from(env.CONNECT_KEY || "", "base64");
+  if (value.length !== 32) throw new Error("Configuración incompleta");
+  return value;
+}
+export function seal(value: Credentials, binding: string) {
+  const iv = randomBytes(12),
+    cipher = createCipheriv("aes-256-gcm", key(), iv);
+  cipher.setAAD(Buffer.from(binding));
+  const body = Buffer.concat([
+    cipher.update(JSON.stringify(value)),
+    cipher.final(),
+  ]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64");
+}
+export function open(a: Account): Credentials {
+  const b = Buffer.from(a.secret, "base64");
+  const cipher = createDecipheriv("aes-256-gcm", key(), b.subarray(0, 12));
+  cipher.setAAD(
+    Buffer.from(a.owner_id + ":" + a.provider + ":" + a.external_id),
+  );
+  cipher.setAuthTag(b.subarray(12, 28));
+  return JSON.parse(
+    Buffer.concat([cipher.update(b.subarray(28)), cipher.final()]).toString(),
+  );
+}
+export class Failure extends Error {
+  constructor(
+    message: string,
+    public status = 400,
+  ) {
+    super(message);
+  }
+}
+export function ready(p: Provider) {
+  return !!(
+    env.CONNECT_KEY &&
+    (p === "jumpseller"
+      ? env.JUMPSELLER_CLIENT_ID && env.JUMPSELLER_CLIENT_SECRET
+      : env.META_APP_ID &&
+        env.META_APP_SECRET &&
+        env.META_CONFIG_ID &&
+        env.META_CONNECT_ENABLED === "true")
+  );
+}
+function params(p: Provider) {
+  return {
+    client_id: (p === "jumpseller"
+      ? env.JUMPSELLER_CLIENT_ID
+      : env.META_APP_ID)!,
+    redirect_uri: base + "/api/connect/" + p + "/callback",
+  };
+}
+export function authorize(p: Provider, state: string) {
+  const q = new URLSearchParams({ ...params(p), state, response_type: "code" });
+  if (p === "jumpseller") {
+    q.set("scope", "read_store read_products read_hooks write_hooks");
+    return "https://accounts.jumpseller.com/oauth/authorize?" + q;
+  }
+  q.set("config_id", env.META_CONFIG_ID!);
+  q.set("prompt", "login");
+  return "https://www.facebook.com/dialog/oauth?" + q;
+}
+async function request(url: string, init: RequestInit) {
+  const r = await fetch(url, {
+    ...init,
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(12500),
+  });
+  if (!r.ok) {
+    const error = await r.json().catch(() => null);
+    if (
+      r.status === 401 ||
+      error?.error?.code === 190 ||
+      error?.error === "invalid_grant"
+    )
+      throw new Failure("Desconecta y vuelve a autorizar la cuenta.", 401);
+    throw new Failure(
+      r.status === 429
+        ? "Límite temporal del proveedor"
+        : "El proveedor rechazó la operación. Revisa los permisos.",
+      502,
+    );
+  }
+  return r.status === 204 ? {} : r.json();
+}
+export function api(
+  p: Provider,
+  token: string,
+  path: string,
+  body?: Record<string, unknown>,
+  method = body ? "POST" : "GET",
+) {
+  return request((p === "jumpseller" ? js : graph) + path, {
+    method,
+    headers: {
+      Authorization: "Bearer " + token,
+      "Content-Type": "application/json",
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+}
+export async function exchange(
+  p: Provider,
+  code: string,
+  refresh = false,
+): Promise<Credentials> {
+  const q = new URLSearchParams({
+    ...params(p),
+    client_secret: (p === "jumpseller"
+      ? env.JUMPSELLER_CLIENT_SECRET
+      : env.META_APP_SECRET)!,
+  });
+  if (refresh) q.set("refresh_token", code);
+  else q.set("code", code);
+  if (p === "jumpseller")
+    q.set("grant_type", refresh ? "refresh_token" : "authorization_code");
+  const data =
+    p === "jumpseller"
+      ? await request("https://accounts.jumpseller.com/oauth/token", {
+          method: "POST",
+          body: q,
+        })
+      : await request(graph + "oauth/access_token?" + q, {});
+  if (!data.access_token) throw new Failure("Autorización incompleta");
+  return {
+    token: data.access_token,
+    ...(!refresh && data.store_id && { storeId: String(data.store_id) }),
+    refresh: data.refresh_token || (refresh ? code : undefined),
+    expires: data.expires_in
+      ? Date.now() + 1000 * Number(data.expires_in)
+      : undefined,
+  };
+}
+export async function identity(p: Provider, c: Credentials) {
+  if (p === "jumpseller") {
+    const { store } = await api(p, c.token, "store/info.json");
+    if (!store?.code) throw new Failure("Tienda sin identificar");
+    c.storeId = store.id ? String(store.id) : c.storeId;
+    c.hooks = [
+      "product_created",
+      "product_updated",
+      "product_deleted",
+      "product_stock_updated",
+    ].map((event) => ({ event, key: randomBytes(16).toString("hex") }));
+    return { external_id: String(store.code), label: store.name || store.code };
+  }
+  const me = await api(p, c.token, "me?fields=client_business_id");
+  c.business = me.client_business_id;
+  const { data, paging } = await api(
+    p,
+    c.token,
+    "me/assigned_instagram_accounts?fields=id,username",
+  );
+  if (
+    !c.business ||
+    data?.length !== 1 ||
+    paging?.next ||
+    !/^\d+$/.test(data[0]?.id)
+  )
+    throw new Failure("Autoriza una sola cuenta profesional");
+  return { external_id: String(data[0].id), label: "@" + data[0].username };
+}
+type Variant = {
+  id: number;
+  sku?: string;
+  price?: number;
+  stock?: number;
+  stock_unlimited?: boolean;
+};
+type Product = Variant & { name: string; variants?: Variant[] };
+export function products(
+  rows: { product: Product }[],
+  account_id: string,
+  batch: string,
+) {
+  return rows.flatMap(({ product: p }) => {
+    if (!p?.id || !p.name) throw new Failure("Producto sin identificar");
+    return (p.variants?.length ? p.variants : [p]).map((v) => {
+      if (!v.id) throw new Failure("Variante sin identificar");
+      return {
+        account_id,
+        external_id: String(p.id),
+        variant: v === p ? "" : String(v.id),
+        title: p.name,
+        sku: v.sku ?? null,
+        price: v.price ?? p.price ?? null,
+        stock: v.stock_unlimited ? null : (v.stock ?? null),
+        batch,
+      };
+    });
+  });
+}

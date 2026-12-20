@@ -19,7 +19,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { Leaf, Plus, LayoutGrid, LogOut, QrCode, Menu, CreditCard } from "lucide-react"
+import { Leaf, Plug, Plus, LayoutGrid, LogOut, QrCode, Menu, CreditCard } from "lucide-react"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
 
 interface DashboardNavProps {
@@ -42,6 +42,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
   const navLinks = [
     { href: "/dashboard/mis-cupones", label: "Mis cupones", icon: LayoutGrid },
     { href: "/dashboard/crear", label: "Crear cupón", icon: Plus },
+    { href: "/integraciones", label: "Integraciones", icon: Plug },
     { href: "/dashboard/cuenta", label: "Mi cuenta", icon: CreditCard },
   ]
 

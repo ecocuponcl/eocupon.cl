@@ -73,6 +73,7 @@ export default function ActivarCuponPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           coupon_id: couponId,
+          visit: new URLSearchParams(location.search).get("visit"),
           consumer_name: name.trim(),
           consumer_phone: phone.trim() || undefined,
         }),
