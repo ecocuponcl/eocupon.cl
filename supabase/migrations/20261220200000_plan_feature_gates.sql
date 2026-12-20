@@ -85,19 +85,26 @@ begin
 
   -- -----------------------------------------------------------------------
   -- B) Loyalty: solo Pro y Business (INSERT y UPDATE)
+  --
+  --    En UPDATE solo se bloquea la ACTIVACIÓN (paso de null a valor): las
+  --    filas heredadas con loyalty de antes del gate siguen siendo editables.
   -- -----------------------------------------------------------------------
   if (new.loyalty_goal is not null or new.loyalty_prize is not null)
-     and v_eff_plan = 'free' then
+     and v_eff_plan = 'free'
+     and (tg_op = 'INSERT' or old.loyalty_goal is null) then
     raise exception 'La tarjeta de premios requiere plan Pro o superior.'
       using errcode = 'check_violation';
   end if;
 
   -- -----------------------------------------------------------------------
   -- C) Logo: solo Pro y Business (INSERT y UPDATE)
-  --    Segunda línea de defensa. /api/upload-logo ya lo bloquea para uploads
-  --    nuevos; esto bloquea inserción directa vía PostgREST o MCP.
+  --
+  --    Segunda línea de defensa tras /api/upload-logo. Misma regla que
+  --    loyalty: en UPDATE solo bloquea asignar un logo nuevo; preservar el
+  --    valor heredado no impide editar el cupón.
   -- -----------------------------------------------------------------------
-  if new.logo_url is not null and v_eff_plan = 'free' then
+  if new.logo_url is not null and v_eff_plan = 'free'
+     and (tg_op = 'INSERT' or old.logo_url is null) then
     raise exception 'El logo personalizado requiere plan Pro o superior.'
       using errcode = 'check_violation';
   end if;
