@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -19,7 +20,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { Leaf, Plug, Plus, LayoutGrid, LogOut, QrCode, Menu, CreditCard } from "lucide-react"
+import { Plug, Plus, LayoutGrid, LogOut, QrCode, Menu, CreditCard } from "lucide-react"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
 
 interface DashboardNavProps {
@@ -51,10 +52,8 @@ export function DashboardNav({ user }: DashboardNavProps) {
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
         <div className="flex items-center gap-4">
           {/* Logo */}
-          <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-              <Leaf className="h-6 w-6 text-primary-foreground" />
-            </div>
+          <Link href="/dashboard" className="flex items-center gap-2" aria-label="Ecocupon, inicio del panel">
+            <Image src="/ecocupon-app-icon.png" alt="" width={40} height={40} className="rounded-xl" priority />
             <span className="hidden text-xl font-bold text-foreground sm:inline">Ecocupon</span>
           </Link>
 
@@ -86,9 +85,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
             <SheetContent side="left" className="w-64">
               <SheetHeader>
                 <SheetTitle className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-                    <Leaf className="h-4 w-4 text-primary-foreground" />
-                  </div>
+                  <Image src="/ecocupon-app-icon.png" alt="" width={32} height={32} className="rounded-lg" />
                   Ecocupon
                 </SheetTitle>
               </SheetHeader>

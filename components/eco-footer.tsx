@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Leaf } from "lucide-react"
+import Image from "next/image"
 
 /** Colophon del landing: el wordmark, los enlaces reales, el crédito de las fotos. */
 export function EcoFooter({ hideLogin = false }: { hideLogin?: boolean } = {}) {
@@ -9,7 +9,7 @@ export function EcoFooter({ hideLogin = false }: { hideLogin?: boolean } = {}) {
         <div className="eco-footer__row">
           <Link href="/" className="eco-wordmark" aria-label="Ecocupon, ir al inicio">
             <span className="eco-wordmark__mark">
-              <Leaf className="h-5 w-5" aria-hidden="true" />
+              <Image src="/ecocupon-app-icon.png" alt="" width={36} height={36} />
             </span>
             <span className="eco-wordmark__text">Ecocupon</span>
           </Link>

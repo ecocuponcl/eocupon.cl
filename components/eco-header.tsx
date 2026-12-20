@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Leaf } from "lucide-react"
+import Image from "next/image"
 
 /** Nav del landing: borde a borde, el wordmark y las dos acciones reales. */
 export function EcoHeader({ accountMode = "default" }: { accountMode?: "default" | "member" | "hidden" } = {}) {
@@ -8,7 +8,7 @@ export function EcoHeader({ accountMode = "default" }: { accountMode?: "default"
       <div className="eco-container eco-nav__inner">
         <Link href="/" className="eco-wordmark" aria-label="Ecocupon, ir al inicio">
           <span className="eco-wordmark__mark">
-            <Leaf className="h-5 w-5" aria-hidden="true" />
+            <Image src="/ecocupon-app-icon.png" alt="" width={36} height={36} priority />
           </span>
           <span className="eco-wordmark__text">Ecocupon</span>
         </Link>
