@@ -193,10 +193,17 @@ export default function Connect() {
           const shop = a.provider === "jumpseller";
           const omn = a.provider === "omnisend";
           return (
-            <article key={a.provider}>
-              {shop ? <Store size={28} /> : omn ? <Mail size={28} /> : <Instagram size={28} />}
-              <h2>{shop ? "Jumpseller" : omn ? "Omnisend" : "Instagram"}</h2>
-              <p>
+            <article key={a.provider} className={s.card}>
+              <div className={s.providerHead}>
+                <span
+                  className={`${s.providerLogo} ${shop ? s.jumpsellerLogo : omn ? s.omnisendLogo : s.instagramLogo}`}
+                  aria-hidden="true"
+                >
+                  {shop ? <Store size={21} strokeWidth={2.2} /> : omn ? <Mail size={21} strokeWidth={2.2} /> : <Instagram size={21} strokeWidth={2.2} />}
+                </span>
+                <h2>{shop ? "Jumpseller" : omn ? "Omnisend" : "Instagram"}</h2>
+              </div>
+              <p className={s.description}>
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
                   : omn
@@ -204,8 +211,8 @@ export default function Connect() {
                   : "Vincula una cuenta profesional para publicar cupones y consultar su alcance."}
               </p>
               {a.label ? (
-                <>
-                  <strong>
+                <div className={s.connection}>
+                  <strong className={s.connected}>
                     {a.label} ·{" "}
                     {a.busy
                       ? "Sincronizando"
@@ -215,7 +222,7 @@ export default function Connect() {
                           ? "API key guardada · verificación pendiente"
                           : "Conectada"}
                   </strong>
-                  <p>
+                  <p className={s.syncInfo}>
                     {shop
                       ? data?.count + " productos y variantes"
                       : omn
@@ -231,7 +238,7 @@ export default function Connect() {
                         : "Primera sincronización pendiente"}
                   </p>
                   {a.issue && <p role="alert">{a.issue}</p>}
-                  <div className={s.row}>
+                  <div className={`${s.row} ${s.cardActions}`}>
                     <button
                       disabled={busy || a.busy}
                       onClick={() => run(a.provider + "/sync")}
@@ -245,7 +252,7 @@ export default function Connect() {
                       Desconectar
                     </button>
                   </div>
-                </>
+                </div>
               ) : data === undefined ? (
                 <span>Consultando estado…</span>
               ) : !data ? (
@@ -253,13 +260,14 @@ export default function Connect() {
               ) : a.enabled && !omn ? (
                 <button
                   disabled={busy}
+                  className={s.primaryAction}
                   onClick={() => run(a.provider + "/start")}
                 >
                   {shop ? "Conectar tienda" : "Conectar Instagram"}
                 </button>
               ) : a.enabled && omn ? null : (
                 <>
-                  <strong>Pendiente de configuración</strong>
+                  <strong className={s.pending}>Pendiente de configuración</strong>
                   {!omn && !shop && (
                     <p>
                       El inicio de sesión oficial de Meta se habilitará cuando termine la configuración de la aplicación Ecocupon.
