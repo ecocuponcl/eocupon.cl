@@ -6,6 +6,8 @@ import { EcoFooter } from "@/components/eco-footer"
 import { pageMetadata } from "@/lib/seo"
 import { PublicCoupons } from "./public-coupons"
 import { Copy } from "./copy"
+import { createClient } from "@/lib/supabase/server"
+import { DashboardNav } from "@/components/dashboard-nav"
 import s from "./guide.module.css"
 
 export const metadata = pageMetadata({
@@ -20,9 +22,12 @@ const terminals = [
   ["Claude Code", "claude mcp add --transport http ecocupon ", "claude mcp list", "https://code.claude.com/docs/en/mcp"],
 ]
 
-export default function Integrations(){
+export default async function Integrations(){
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+
   return <EcoPage>
-    <EcoHeader/>
+    {user ? <DashboardNav user={user}/> : <EcoHeader/>}
     <main className={"eco-container "+s.guide}>
       <Connect/>
       <section id="asistentes" className={s.intro}>
@@ -97,6 +102,6 @@ export default function Integrations(){
         </section>
       </div>
     </main>
-    <EcoFooter/>
+    {!user && <EcoFooter/>}
   </EcoPage>
 }
