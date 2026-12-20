@@ -248,6 +248,12 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
+# Recuperación de contraseña. Solo aplica al entorno local del CLI; en el
+# proyecto alojado la plantilla se pega en el Dashboard (Email Templates).
+[auth.email.template.recovery]
+subject = "Restablece tu contraseña · Ecocupon"
+content_path = "./supabase/templates/recuperar-contrasena.html"
+
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
 # enabled = true

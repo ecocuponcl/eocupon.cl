@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  Plantilla del correo de recuperación de contraseña (Supabase Auth).
+  Se pega en Supabase Dashboard → Authentication → Email Templates → Reset Password.
+  La variable {{ .ConfirmationURL }} la reemplaza Supabase por el enlace firmado.
+  Mismo lenguaje visual que lib/email/lead-confirmation.ts (verde #1E7A4C,
+  crema #FAF6EA, texto #131812).
+-->
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Restablece tu contraseña · Ecocupon</title>
+</head>
+<body style="margin:0;padding:0;background:#FAF6EA;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Te enviamos un enlace para crear una nueva contraseña. Vence en 60 minutos.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF6EA;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E2DAC6;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;">
+          <tr>
+            <td style="background:#1E7A4C;padding:20px 28px;">
+              <span style="color:#F1E6B2;font-size:18px;font-weight:bold;letter-spacing:-0.02em;">Ecocupon</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 28px 8px;">
+              <p style="margin:0 0 12px;font-size:20px;font-weight:bold;color:#131812;">Restablece tu contraseña</p>
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3C443A;">
+                Recibimos una solicitud para restablecer la contraseña de tu cuenta de Ecocupon
+                asociada a este correo. Si fuiste tú, crea una nueva contraseña con el botón de abajo.
+              </p>
+              <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
+                <tr>
+                  <td style="background:#1E7A4C;border-radius:999px;">
+                    <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:bold;color:#F7F4E6;text-decoration:none;">Crear nueva contraseña</a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 20px;font-size:13px;line-height:1.6;color:#6E6B5A;">
+                Si el botón no funciona, copia y pega este enlace en tu navegador:<br>
+                <a href="{{ .ConfirmationURL }}" style="color:#124D33;word-break:break-all;">{{ .ConfirmationURL }}</a>
+              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F2EAD6;border-radius:12px;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <p style="margin:0 0 8px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#6E6B5A;font-weight:bold;">Ten en cuenta</p>
+                    <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#131812;">
+                      El enlace vence en <strong>60 minutos</strong> y solo puede usarse una vez.
+                    </p>
+                    <p style="margin:0;font-size:14px;line-height:1.6;color:#131812;">
+                      Si no solicitaste este cambio, ignora este correo: tu contraseña actual sigue funcionando.
+                      Nadie de Ecocupon te pedirá tu contraseña por correo ni por teléfono.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 28px;border-top:1px solid #E2DAC6;">
+              <p style="margin:0 0 6px;font-size:12px;color:#6E6B5A;line-height:1.6;">
+                Recibes este correo porque se solicitó restablecer la contraseña de una cuenta de
+                Ecocupon asociada a esta dirección. Si no fuiste tú, puedes ignorarlo.
+              </p>
+              <p style="margin:0;font-size:12px;color:#6E6B5A;line-height:1.6;">
+                Datos tratados conforme a la Ley 19.628 y la Ley 21.719 ·
+                <a href="https://www.ecocupon.cl" style="color:#124D33;text-decoration:none;">ecocupon.cl</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:14px 0 0;font-size:11px;color:#6E6B5A;font-family:Arial,Helvetica,sans-serif;">
+          Ecocupon · Cupones de descuento para tu negocio
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

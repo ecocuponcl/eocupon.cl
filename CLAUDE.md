@@ -18,14 +18,16 @@ El deploy corre en Vercel: cada merge a `main` despliega automáticamente.
 ## Comandos
 
 ```bash
-pnpm dev      # servidor de desarrollo
-pnpm build    # build de producción
-pnpm start     # servir build
-pnpm lint     # eslint .
+pnpm dev          # servidor de desarrollo
+pnpm build        # build de producción
+pnpm start        # servir build
+pnpm lint         # eslint .
+pnpm test:e2e     # Playwright (ver e2e/README.md)
 ```
 
-No hay suite de tests ni typecheck aparte; el único chequeo automático es `pnpm lint`
-y el build.
+Hay suite E2E de Playwright en `e2e/` (22 specs, config en `playwright.config.ts`:
+registro, login, canje, contadores, separación de comercios y pago por suscripción).
+No hay typecheck aparte; el chequeo automático sigue siendo `pnpm lint` y el build.
 
 ## Estructura
 
