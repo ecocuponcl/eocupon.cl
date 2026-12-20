@@ -24,6 +24,32 @@ import { webhook } from "@/lib/connect/hooks";
 import { verifyApiKey } from "@/lib/connect/omnisend";
 import { GET as render } from "@/app/api/coupon-image/route";
 import sharp from "sharp";
+import { readEffectivePlan } from "@/lib/plan-gate";
+
+// ---------------------------------------------------------------------------
+// Gates de plan por proveedor
+//   instagram → Pro o Business
+//   jumpseller → Business
+//   omnisend   → sin restricción de plan
+// ---------------------------------------------------------------------------
+async function assertProviderPlan(supabase: any, uid: string, p: Provider): Promise<void> {
+  if (p === "omnisend") return; // sin restricción
+
+  const plan = await readEffectivePlan(supabase, uid);
+
+  if (p === "instagram" && plan === "free") {
+    throw new Failure(
+      "Conectar Instagram requiere plan Pro o Business. Actualiza tu plan en Mi cuenta.",
+      403,
+    );
+  }
+  if (p === "jumpseller" && plan !== "business") {
+    throw new Failure(
+      "Conectar Jumpseller es exclusivo del plan Business. Actualiza tu plan en Mi cuenta.",
+      403,
+    );
+  }
+}
 
 export const maxDuration = 120;
 type Context = { params: Promise<{ path: string[] }> };
@@ -100,6 +126,8 @@ async function handle(req: NextRequest, ctx: Context) {
     } = await (await createClient()).auth.getUser();
     if (!user) return json({ error: "Inicia sesión" }, 401);
     const uid = user.id;
+    // Guardamos el cliente para reutilizarlo en assertProviderPlan
+    const supabase = await createClient();
     const accounts = () =>
       db().from("connect_accounts").select().eq("owner_id", uid);
     const coupons = () =>
@@ -157,6 +185,7 @@ async function handle(req: NextRequest, ctx: Context) {
         coupons().order("created_at", { ascending: false }),
       ]);
       return json({
+        plan: await readEffectivePlan(supabase, uid),
         accounts: providers.map((provider) => {
           const a = list.find((x) => x.provider === provider);
           return {
@@ -183,6 +212,8 @@ async function handle(req: NextRequest, ctx: Context) {
     if (!get && action === "start") {
       if (p === "omnisend")
         throw new Failure("Omnisend se conecta con una API key", 400);
+      // Gate de plan: instagram→Pro+, jumpseller→Business
+      await assertProviderPlan(supabase, uid, p);
       if (!ready(p)) throw new Failure("Pendiente de configuración", 503);
       const state = randomBytes(32).toString("hex");
       checked(
@@ -248,6 +279,9 @@ async function handle(req: NextRequest, ctx: Context) {
         state !== req.cookies.get("eco_" + p)?.value
       )
         throw new Failure("Autorización inválida");
+      // Gate de plan también en el callback: si el plan cambió entre el inicio
+      // del flujo OAuth y el callback, rechazamos aquí.
+      await assertProviderPlan(supabase, uid, p);
       const consumed = checked(
         await db()
           .from("connect_states")
@@ -294,11 +328,17 @@ async function handle(req: NextRequest, ctx: Context) {
     const a = checked(await accounts().eq("provider", p).maybeSingle());
     if (!a) throw new Failure("Conexión inexistente", 404);
     if (action === "disconnect") await disconnect(a);
-    else if (action === "sync") await sync(a);
+    else if (action === "sync") {
+      // sync de Jumpseller solo Business; sync de Instagram solo Pro+
+      await assertProviderPlan(supabase, uid, p);
+      await sync(a);
+    }
     else if (
       (action === "link" && p === "jumpseller") ||
       (action === "publish" && p === "instagram")
     ) {
+      // Gate de plan en las operaciones de escritura hacia el proveedor
+      await assertProviderPlan(supabase, uid, p);
       const body = await req.json();
       const coupon = checked(
         await coupons().eq("id", body.coupon).maybeSingle(),

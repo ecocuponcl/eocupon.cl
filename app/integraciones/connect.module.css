@@ -279,3 +279,63 @@
   }
 }
 
+
+/* ── Badges de plan requerido ───────────────────────────────────── */
+.badgeAllowed,
+.badgeLocked {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+.badgeAllowed {
+  background: #d4f0de;
+  color: #17633f;
+}
+.badgeLocked {
+  background: #f0e7d4;
+  color: #7a5c1e;
+}
+
+/* ── Bloqueo por plan ───────────────────────────────────────────── */
+.planGate {
+  margin-top: auto;
+  padding: 0.9rem;
+  background: #f9f5ec;
+  border: 1px solid #e8d8b8;
+  border-radius: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.planGateMsg {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #6b5020;
+  line-height: 1.45;
+}
+.planGateLink {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: #17633f;
+  text-decoration: none;
+}
+.planGateLink:hover {
+  text-decoration: underline;
+}
+
+/* ── Aviso inline para publicar en Instagram sin plan ──────────── */
+.inlineGate {
+  font-size: 0.88rem;
+  color: #6b5020;
+}
+.inlineGate a {
+  color: #17633f;
+  font-weight: 650;
+}
