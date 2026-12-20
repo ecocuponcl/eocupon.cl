@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Instagram, Store } from "lucide-react";
+import { Instagram, Store, Mail } from "lucide-react";
 import s from "./connect.module.css";
 import { SITE_URL } from "@/lib/site-url";
 
@@ -14,7 +14,7 @@ const channels = {
 };
 type Channel = keyof typeof channels;
 type Account = {
-  provider: "jumpseller" | "instagram";
+  provider: "jumpseller" | "instagram" | "omnisend";
   label?: string;
   enabled: boolean;
   synced?: string;
@@ -51,6 +51,7 @@ type Data = {
 const anonymous: Account[] = [
   { provider: "jumpseller", enabled: false },
   { provider: "instagram", enabled: false },
+  { provider: "omnisend", enabled: true },
 ];
 export default function Connect() {
   const [data, setData] = useState<Data | null>();
@@ -59,6 +60,7 @@ export default function Connect() {
   const [coupon, choose] = useState("");
   const [channel, setChannel] = useState<Channel>("direct");
   const [productSearch, setProductSearch] = useState("");
+  const [omnisendKey, setOmnisendKey] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
   useEffect(() => {
@@ -105,12 +107,14 @@ export default function Connect() {
       clearTimeout(timer);
     };
   }, [page, revision]);
-  async function run(path: string, product?: string) {
+  async function run(path: string, product?: string, apiKey?: string) {
     if (busy) return;
     if (
       path.endsWith("/disconnect") &&
       !confirm(
-        "Se borrarán las credenciales, los productos importados y el historial local de publicaciones de esta conexión. Tus cupones se conservarán. Para revocar el permiso externo, elimina también la app en el proveedor.",
+        path.startsWith("omnisend/")
+          ? "Se borrará de Ecocupon la API key cifrada de Omnisend. Los contactos que ya se enviaron a Omnisend se conservarán en esa cuenta."
+          : "Se borrarán las credenciales, los productos importados y el historial local de publicaciones de esta conexión. Tus cupones se conservarán. Para revocar el permiso externo, elimina también la app en el proveedor.",
       )
     )
       return;
@@ -127,7 +131,7 @@ export default function Connect() {
       const r = await fetch("/api/connect/" + path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ coupon, product }),
+        body: JSON.stringify({ coupon, product, apiKey }),
       });
       const result = await r.json();
       if (!r.ok) throw Error(result.error);
@@ -140,6 +144,7 @@ export default function Connect() {
           ? "Conexión eliminada en Ecocupon. Puedes retirar el permiso en el proveedor."
           : "Cambios guardados.",
       );
+      if (path === "omnisend/connect") setOmnisendKey("");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Intenta nuevamente");
     } finally {
@@ -176,13 +181,16 @@ export default function Connect() {
       <div className={s.grid}>
         {(data?.accounts || anonymous).map((a) => {
           const shop = a.provider === "jumpseller";
+          const omn = a.provider === "omnisend";
           return (
             <article key={a.provider}>
-              {shop ? <Store size={28} /> : <Instagram size={28} />}
-              <h2>{shop ? "Jumpseller" : "Instagram"}</h2>
+              {shop ? <Store size={28} /> : omn ? <Mail size={28} /> : <Instagram size={28} />}
+              <h2>{shop ? "Jumpseller" : omn ? "Omnisend" : "Instagram"}</h2>
               <p>
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
+                  : omn
+                    ? "Envía eventos de activación y canje a la cuenta Omnisend del comercio, respetando el consentimiento de email."
                   : "Vincula una cuenta profesional para publicar cupones y consultar su alcance."}
               </p>
               {a.label ? (
@@ -193,27 +201,35 @@ export default function Connect() {
                       ? "Sincronizando"
                       : a.issue
                         ? "Requiere atención"
-                        : "Conectada"}
+                        : omn
+                          ? "API key guardada · verificación pendiente"
+                          : "Conectada"}
                   </strong>
                   <p>
                     {shop
                       ? data?.count + " productos y variantes"
+                      : omn
+                        ? "Consentimiento y eventos de cupones"
                       : data?.posts.filter((p) => p.status === "published")
                           .length + " publicaciones"}{" "}
                     ·{" "}
-                    {a.synced
+                      {omn
+                        ? "La API key se usa solo desde el servidor"
+                        : a.synced
                       ? "Última sincronización " +
                         new Date(a.synced).toLocaleString("es-CL")
                       : "Primera sincronización pendiente"}
                   </p>
                   {a.issue && <p role="alert">{a.issue}</p>}
                   <div className={s.row}>
-                    <button
-                      disabled={busy || a.busy}
-                      onClick={() => run(a.provider + "/sync")}
-                    >
-                      Sincronizar
-                    </button>
+                    {!omn && (
+                      <button
+                        disabled={busy || a.busy}
+                        onClick={() => run(a.provider + "/sync")}
+                      >
+                        Sincronizar
+                      </button>
+                    )}
                     <button
                       disabled={busy || a.busy}
                       onClick={() => run(a.provider + "/disconnect")}
@@ -231,10 +247,30 @@ export default function Connect() {
                   disabled={busy}
                   onClick={() => run(a.provider + "/start")}
                 >
-                  {shop ? "Conectar tienda" : "Conectar cuenta profesional"}
+                      {shop ? "Conectar tienda" : omn ? "Conectar Omnisend" : "Conectar cuenta profesional"}
                 </button>
               ) : (
                 <strong>Pendiente de configuración</strong>
+              )}
+              {omn && data && !a.label && a.enabled && (
+                <div className={s.search}>
+                  <label htmlFor="omnisend-key">API key de Omnisend</label>
+                  <input
+                    id="omnisend-key"
+                    type="password"
+                    autoComplete="new-password"
+                    value={omnisendKey}
+                    onChange={(event) => setOmnisendKey(event.target.value)}
+                    placeholder="Pega la API key generada para Ecocupon"
+                  />
+                  <small>Se cifra y almacena en el servidor. Usa permisos para contactos y eventos.</small>
+                  <button
+                    disabled={busy || omnisendKey.trim().length < 16}
+                    onClick={() => run("omnisend/connect", undefined, omnisendKey.trim())}
+                  >
+                    Guardar conexión
+                  </button>
+                </div>
               )}
               {shop && !a.label && (
                 <p>

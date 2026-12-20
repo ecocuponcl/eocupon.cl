@@ -8,7 +8,7 @@ import {
 } from "node:crypto";
 import { SITE_URL } from "@/lib/site-url";
 
-export type Provider = "jumpseller" | "instagram";
+export type Provider = "jumpseller" | "instagram" | "omnisend";
 export type Hook = { event: string; key: string; id?: number };
 export type Credentials = {
   token: string;
@@ -82,7 +82,9 @@ export class Failure extends Error {
 export function ready(p: Provider) {
   return !!(
     env.CONNECT_KEY &&
-    (p === "jumpseller"
+    (p === "omnisend"
+      ? true
+      : p === "jumpseller"
       ? env.JUMPSELLER_CLIENT_ID && env.JUMPSELLER_CLIENT_SECRET
       : env.META_APP_ID &&
         env.META_APP_SECRET &&
@@ -99,6 +101,7 @@ function params(p: Provider) {
   };
 }
 export function authorize(p: Provider, state: string) {
+  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
   const q = new URLSearchParams({ ...params(p), state, response_type: "code" });
   if (p === "jumpseller") {
     q.set("scope", "read_store read_products read_hooks write_hooks");
@@ -139,6 +142,8 @@ export function api(
   body?: Record<string, unknown>,
   method = body ? "POST" : "GET",
 ) {
+  if (p === "omnisend")
+    throw new Failure("Usa la API oficial de Omnisend");
   return request((p === "jumpseller" ? js : graph) + path, {
     method,
     headers: {
@@ -153,6 +158,7 @@ export async function exchange(
   code: string,
   refresh = false,
 ): Promise<Credentials> {
+  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
   const q = new URLSearchParams({
     ...params(p),
     client_secret: (p === "jumpseller"
@@ -181,6 +187,7 @@ export async function exchange(
   };
 }
 export async function identity(p: Provider, c: Credentials) {
+  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
   if (p === "jumpseller") {
     const { store } = await api(p, c.token, "store/info.json");
     if (!store?.code) throw new Failure("Tienda sin identificar");

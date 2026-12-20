@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server"
+import { after, NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { createClient as createServerClient } from "@/lib/supabase/server"
+import { activated } from "@/lib/connect/omnisend"
 
 // Activa una instancia de cupón para un consumidor.
 // No requiere sesión de consumidor: el UUID del cupón actúa como capacidad.
@@ -12,6 +13,33 @@ import { createClient as createServerClient } from "@/lib/supabase/server"
 // Para rate-limiting real en producción usar Upstash o el middleware de Vercel.
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export async function GET(req: NextRequest) {
+  const couponId = req.nextUrl.searchParams.get("coupon_id") || ""
+  if (!UUID_RE.test(couponId))
+    return NextResponse.json({ marketing_email_enabled: false }, { status: 400 })
+  const admin = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      })
+    : null
+  if (!admin) return NextResponse.json({ marketing_email_enabled: false })
+  const { data: coupon } = await admin
+    .from("coupons")
+    .select("user_id")
+    .eq("id", couponId)
+    .maybeSingle()
+  if (!coupon) return NextResponse.json({ marketing_email_enabled: false })
+  const { data: account } = await admin
+    .from("connect_accounts")
+    .select("id")
+    .eq("owner_id", coupon.user_id)
+    .eq("provider", "omnisend")
+    .maybeSingle()
+  return NextResponse.json({ marketing_email_enabled: !!account }, {
+    headers: { "Cache-Control": "private, no-store" },
+  })
+}
 
 function computeExpiresAt(
   redemptionPeriod: string | null,
@@ -26,7 +54,7 @@ function computeExpiresAt(
 
 export async function POST(req: NextRequest) {
   // 1. Leer y validar el body
-  let body: { visit?: string; coupon_id?: string; consumer_name?: string; consumer_phone?: string }
+  let body: { visit?: string; coupon_id?: string; consumer_name?: string; consumer_phone?: string; consumer_email?: string; marketing_opt_in?: boolean }
   try {
     body = await req.json()
   } catch {
@@ -48,6 +76,14 @@ export async function POST(req: NextRequest) {
   }
 
   const phone = (consumer_phone ?? "").trim().slice(0, 30) || null
+  const email = (body.consumer_email ?? "").trim().toLowerCase()
+  const marketingOptIn = body.marketing_opt_in === true
+  if (marketingOptIn && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json(
+      { error: "Ingresa un email válido para autorizar el envío de promociones" },
+      { status: 400 },
+    )
+  }
 
   // 2. Verificar que el cupón existe y está activo
   //    Usamos el cliente server normal (RLS permite leer cupones públicos o propios).
@@ -65,7 +101,7 @@ export async function POST(req: NextRequest) {
 
   const { data: coupon, error: couponError } = await reader
     .from("coupons")
-    .select("id, title, business_name, coupon_code, expires_campaign_at, redemption_period, is_active_campaign:is_public")
+    .select("id, user_id, title, business_name, coupon_code, expires_campaign_at, redemption_period, is_active_campaign:is_public")
     .eq("id", coupon_id)
     .maybeSingle()
 
@@ -94,6 +130,7 @@ export async function POST(req: NextRequest) {
   }
 
   const expiresAt = computeExpiresAt(coupon.redemption_period, null)
+  const consentAt = marketingOptIn ? new Date().toISOString() : null
 
   // Si hay teléfono, buscar instancia existente activa para este cupón y teléfono
   if (phone) {
@@ -126,6 +163,8 @@ export async function POST(req: NextRequest) {
       coupon_id,
       consumer_name: name,
       consumer_phone: phone,
+      consumer_email: consentAt ? email : null,
+      email_marketing_opted_in_at: consentAt,
       expires_at: expiresAt,
     })
     .select("id, coupon_id, consumer_name, activated_at, expires_at")
@@ -137,6 +176,39 @@ export async function POST(req: NextRequest) {
       { error: "No se pudo activar el cupón. Intenta de nuevo." },
       { status: 500 }
     )
+  }
+
+  if (consentAt) {
+    const { data: account } = await admin
+      .from("connect_accounts")
+      .select("id,owner_id,provider,external_id,secret")
+      .eq("owner_id", coupon.user_id)
+      .eq("provider", "omnisend")
+      .maybeSingle()
+    if (account) {
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+      const userAgent = req.headers.get("user-agent") || undefined
+      after(async () => {
+        try {
+          await activated(account, {
+            instanceId: instance.id,
+            email,
+            name,
+            consentAt,
+            ip,
+            userAgent,
+            coupon: {
+              id: coupon.id,
+              title: coupon.title,
+              business_name: coupon.business_name,
+              coupon_code: coupon.coupon_code,
+            },
+          })
+        } catch {
+          console.error("[coupon-instance] No se pudo sincronizar evento con Omnisend")
+        }
+      })
+    }
   }
 
   if (body.visit && UUID_RE.test(body.visit)) {

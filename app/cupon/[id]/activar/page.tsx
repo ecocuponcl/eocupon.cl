@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useParams } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -52,9 +52,23 @@ export default function ActivarCuponPage() {
 
   const [name, setName] = useState("")
   const [phone, setPhone] = useState("")
+  const [email, setEmail] = useState("")
+  const [marketingOptIn, setMarketingOptIn] = useState(false)
+  const [marketingEmailEnabled, setMarketingEmailEnabled] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<ActivationResult | null>(null)
+
+  useEffect(() => {
+    let active = true
+    fetch("/api/coupon-instance?coupon_id=" + encodeURIComponent(couponId), { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => {
+        if (active) setMarketingEmailEnabled(data.marketing_email_enabled === true)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [couponId])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -76,6 +90,8 @@ export default function ActivarCuponPage() {
           visit: new URLSearchParams(location.search).get("visit"),
           consumer_name: name.trim(),
           consumer_phone: phone.trim() || undefined,
+          consumer_email: marketingOptIn ? email.trim() : undefined,
+          marketing_opt_in: marketingOptIn,
         }),
       })
 
@@ -248,6 +264,30 @@ export default function ActivarCuponPage() {
                       required
                     />
                   </Field>
+
+                  {marketingEmailEnabled && (
+                    <Field>
+                      <FieldLabel htmlFor="email">Email (opcional)</FieldLabel>
+                      <Input
+                        id="email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="tu@email.cl"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                      <label className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={marketingOptIn}
+                          onChange={(e) => setMarketingOptIn(e.target.checked)}
+                        />
+                        <span>Autorizo a compartir mi email con este comercio para recibir promociones por correo. Puedo retirar mi consentimiento desde sus comunicaciones.</span>
+                      </label>
+                    </Field>
+                  )}
                   <Field>
                     <FieldLabel htmlFor="phone">
                       Teléfono{" "}
@@ -278,7 +318,7 @@ export default function ActivarCuponPage() {
               </form>
 
               <p className="mt-4 text-center text-xs text-muted-foreground">
-                Tus datos se usan solo para identificarte al momento del canje.
+                Tus datos se usan para identificarte al canjear. El email solo se comparte con el comercio si marcas el consentimiento.
               </p>
             </CardContent>
           </Card>

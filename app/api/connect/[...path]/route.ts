@@ -31,7 +31,8 @@ const json = (data: unknown, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-const providers: Provider[] = ["jumpseller", "instagram"];
+const providers: Provider[] = ["jumpseller", "instagram", "omnisend"];
+const oauthProviders: Provider[] = ["jumpseller", "instagram"];
 async function image(id: string) {
   const post = checked(
     await db()
@@ -71,7 +72,7 @@ async function handle(req: NextRequest, ctx: Context) {
   const p = name as Provider;
   const get = req.method === "GET";
   const q = req.nextUrl.searchParams;
-  const callback = get && action === "callback" && providers.includes(p);
+  const callback = get && action === "callback" && oauthProviders.includes(p);
   try {
     if (get && name === "image" && /^[a-f0-9-]{36}$/.test(action))
       return await image(action);
@@ -88,7 +89,7 @@ async function handle(req: NextRequest, ctx: Context) {
     }
     if (
       !get &&
-      providers.includes(p) &&
+      oauthProviders.includes(p) &&
       (action === "webhook" ||
         (name === "jumpseller" && action === "uninstall"))
     )
@@ -158,6 +159,8 @@ async function handle(req: NextRequest, ctx: Context) {
     if (!get && req.headers.get("origin") !== new URL(base).origin)
       return json({}, 403);
     if (!get && action === "start") {
+      if (p === "omnisend")
+        throw new Failure("Omnisend se conecta con una API key", 400);
       if (!ready(p)) throw new Failure("Pendiente de configuración", 503);
       const state = randomBytes(32).toString("hex");
       checked(
@@ -174,6 +177,41 @@ async function handle(req: NextRequest, ctx: Context) {
         path: "/api/connect/" + p,
       });
       return response;
+    }
+    if (!get && p === "omnisend" && action === "connect") {
+      if (!ready(p)) throw new Failure("Servicio no configurado", 503);
+      const body = await req.json().catch(() => ({}));
+      const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+      if (apiKey.length < 16 || apiKey.length > 256)
+        throw new Failure("Ingresa una API key válida de Omnisend");
+      const externalId = "owner:" + hash(uid).slice(0, 40);
+      const secret = seal(
+        { token: apiKey },
+        uid + ":omnisend:" + externalId,
+      );
+      const existing = checked(
+        await accounts().eq("provider", "omnisend").maybeSingle(),
+      );
+      if (existing) {
+        checked(
+          await db()
+            .from("connect_accounts")
+            .update({ secret, issue: null, label: "Omnisend" })
+            .eq("id", existing.id)
+            .eq("owner_id", uid),
+        );
+      } else {
+        checked(
+          await db().from("connect_accounts").insert({
+            owner_id: uid,
+            provider: "omnisend",
+            external_id: externalId,
+            label: "Omnisend",
+            secret,
+          }),
+        );
+      }
+      return json({ ok: true });
     }
     if (callback) {
       const state = q.get("state"),
