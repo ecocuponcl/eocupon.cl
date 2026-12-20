@@ -224,6 +224,20 @@ export default function Connect() {
               ) : (
                 <strong>Pendiente de configuración</strong>
               )}
+              {shop && !a.label && (
+                <p>
+                  ¿Aún no tienes tienda?{" "}
+                  <a
+                    href="https://jumpseller.com?ref=eded027841"
+                    target="_blank"
+                    rel="sponsored noopener noreferrer"
+                  >
+                    Crear tienda en Jumpseller ↗
+                  </a>
+                  <br />
+                  <small>EcoCupón puede recibir una comisión por este enlace.</small>
+                </p>
+              )}
             </article>
           );
         })}
