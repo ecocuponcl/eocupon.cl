@@ -126,7 +126,7 @@ export function LandingSdr() {
                 src="/fotos/puntos-reciclaje.jpg"
                 alt="Contenedores de reciclaje de distintos colores alineados en la vía pública"
                 fill
-                priority
+                preload
                 sizes="(max-width: 900px) 100vw, 46vw"
               />
               <span className="hero-media__tag">Imagen de referencia</span>

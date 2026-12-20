@@ -82,7 +82,7 @@ export default function RecoverPage() {
       <Card className="w-full max-w-md border-border">
         <CardHeader className="text-center">
           <Link href="/" className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl">
-            <Image src="/icon.svg" alt="Ecocupon" width={48} height={48} priority />
+            <Image src="/icon.svg" alt="Ecocupon" width={48} height={48} />
           </Link>
           <CardTitle className="text-2xl">Recuperar contraseña</CardTitle>
           <CardDescription>

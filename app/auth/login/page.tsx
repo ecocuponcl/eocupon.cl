@@ -49,7 +49,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md border-border">
         <CardHeader className="text-center">
           <Link href="/" className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl">
-            <Image src="/icon.svg" alt="Ecocupon" width={40} height={40} priority />
+            <Image src="/icon.svg" alt="Ecocupon" width={40} height={40} />
           </Link>
           {/* Encabezado real para lectores de pantalla y para el documento:
               el título visual es un div, así que la página no tenía ningún h1. */}

@@ -519,7 +519,7 @@ export default function CreateCouponPage() {
               )}
               <FieldGroup>
                 <Field>
-                  <FieldLabel>Logo del negocio</FieldLabel>
+                  <FieldLabel htmlFor="coupon-business-logo">Logo del negocio</FieldLabel>
                   <div className="flex items-center gap-3">
                     {logoUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -530,6 +530,8 @@ export default function CreateCouponPage() {
                       />
                     ) : null}
                     <Input
+                      id="coupon-business-logo"
+                      name="business_logo"
                       type="file"
                       accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
                       onChange={handleLogoChange}
@@ -549,8 +551,10 @@ export default function CreateCouponPage() {
                   )}
                 </Field>
                 <Field>
-                  <FieldLabel>Título del cupón</FieldLabel>
+                  <FieldLabel htmlFor="coupon-title">Título del cupón</FieldLabel>
                   <Input
+                    id="coupon-title"
+                    name="title"
                     placeholder="Ej: Descuento de Verano"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
@@ -558,8 +562,10 @@ export default function CreateCouponPage() {
                 </Field>
                 <div className="grid grid-cols-2 gap-4">
                   <Field>
-                    <FieldLabel>Descuento (%)</FieldLabel>
+                    <FieldLabel htmlFor="coupon-discount">Descuento (%)</FieldLabel>
                     <Input
+                      id="coupon-discount"
+                      name="discount_percentage"
                       type="number"
                       min="1"
                       max="100"
@@ -568,9 +574,11 @@ export default function CreateCouponPage() {
                     />
                   </Field>
                   <Field>
-                    <FieldLabel>Código</FieldLabel>
+                    <FieldLabel htmlFor="coupon-code">Código</FieldLabel>
                     <div className="flex gap-2">
                       <Input
+                        id="coupon-code"
+                        name="coupon_code"
                         placeholder="VERANO50"
                         value={couponCode}
                         onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
@@ -583,19 +591,23 @@ export default function CreateCouponPage() {
                   </Field>
                 </div>
                 <Field>
-                  <FieldLabel>Nombre del negocio</FieldLabel>
+                  <FieldLabel htmlFor="coupon-business-name">Nombre del negocio</FieldLabel>
                   <Input
+                    id="coupon-business-name"
+                    name="business_name"
                     placeholder="Mi Tienda"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
                   />
                 </Field>
                 <Field>
-                  <FieldLabel>
+                  <FieldLabel htmlFor="coupon-description">
                     Descripción{" "}
                     <span className="font-normal text-muted-foreground">(opcional)</span>
                   </FieldLabel>
                   <Textarea
+                    id="coupon-description"
+                    name="description"
                     rows={2}
                     maxLength={500}
                     placeholder="Describe el producto o beneficio del cupón"
@@ -604,11 +616,13 @@ export default function CreateCouponPage() {
                   />
                 </Field>
                 <Field>
-                  <FieldLabel>
+                  <FieldLabel htmlFor="coupon-conditions">
                     Condiciones{" "}
                     <span className="font-normal text-muted-foreground">(opcional)</span>
                   </FieldLabel>
                   <Textarea
+                    id="coupon-conditions"
+                    name="conditions"
                     rows={2}
                     maxLength={500}
                     placeholder="Ej: Válido en tienda física y online, sujeto a stock disponible."
@@ -618,13 +632,13 @@ export default function CreateCouponPage() {
                 </Field>
                 <div className="grid grid-cols-2 gap-4">
                   <Field>
-                    <FieldLabel>Política de canje</FieldLabel>
+                    <FieldLabel htmlFor="coupon-redemption-period">Política de canje</FieldLabel>
                     <Select
                       value={loyaltyEnabled ? "unlimited" : redemptionPeriod}
                       onValueChange={setRedemptionPeriod}
                       disabled={loyaltyEnabled}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="coupon-redemption-period" name="redemption_period">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -637,11 +651,13 @@ export default function CreateCouponPage() {
                     </Select>
                   </Field>
                   <Field>
-                    <FieldLabel>
+                    <FieldLabel htmlFor="coupon-expires-at">
                       Vence el{" "}
                       <span className="font-normal text-muted-foreground">(opcional)</span>
                     </FieldLabel>
                     <Input
+                      id="coupon-expires-at"
+                      name="expires_campaign_at"
                       type="date"
                       value={expiresAt}
                       min={new Date().toISOString().split("T")[0]}
@@ -651,11 +667,13 @@ export default function CreateCouponPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <Field>
-                    <FieldLabel>
+                    <FieldLabel htmlFor="coupon-max-redemptions">
                       Límite de canjes{" "}
                       <span className="font-normal text-muted-foreground">(opcional)</span>
                     </FieldLabel>
                     <Input
+                      id="coupon-max-redemptions"
+                      name="max_total_redemptions"
                       type="number"
                       min="1"
                       placeholder="Sin límite"
@@ -693,8 +711,10 @@ export default function CreateCouponPage() {
                   {loyaltyEnabled && (
                     <div className="mt-4 grid grid-cols-2 gap-4">
                       <Field>
-                        <FieldLabel>Sellos para el premio</FieldLabel>
+                        <FieldLabel htmlFor="coupon-loyalty-goal">Sellos para el premio</FieldLabel>
                         <Input
+                          id="coupon-loyalty-goal"
+                          name="loyalty_goal"
                           type="number"
                           min="2"
                           max="30"
@@ -703,8 +723,10 @@ export default function CreateCouponPage() {
                         />
                       </Field>
                       <Field>
-                        <FieldLabel>Premio</FieldLabel>
+                        <FieldLabel htmlFor="coupon-loyalty-prize">Premio</FieldLabel>
                         <Input
+                          id="coupon-loyalty-prize"
+                          name="loyalty_prize"
                           placeholder="Ej: 1 café gratis"
                           value={loyaltyPrize}
                           onChange={(e) => setLoyaltyPrize(e.target.value)}

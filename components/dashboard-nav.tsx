@@ -53,7 +53,7 @@ export function DashboardNav({ user }: DashboardNavProps) {
         <div className="flex items-center gap-4">
           {/* Logo */}
           <Link href="/dashboard" className="flex items-center gap-2" aria-label="Ecocupon, inicio del panel">
-            <Image src="/icon.svg" alt="" width={40} height={40} className="rounded-xl" priority />
+            <Image src="/icon.svg" alt="" width={40} height={40} className="rounded-xl" />
             <span className="hidden text-xl font-bold text-foreground sm:inline">Ecocupon</span>
           </Link>
 
