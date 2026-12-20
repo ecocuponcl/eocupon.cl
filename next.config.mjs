@@ -29,9 +29,9 @@ const nextConfig = {
           },
           {
             key: "Strict-Transport-Security",
-            // Sin `includeSubDomains`: si algún subdominio no sirve HTTPS,
-            // quedaría inaccesible para los navegadores que ya vieron la cabecera.
-            value: "max-age=63072000",
+            // `includeSubDomains` añadido: fuerza HTTPS en cualquier subdominio
+            // futuro que pueda aparecer bajo ecocupon.cl.
+            value: "max-age=63072000; includeSubDomains",
           },
           // CSP conservadora: bloquea scripts de terceros no autorizados.
           //
