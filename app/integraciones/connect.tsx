@@ -93,7 +93,11 @@ export default function Connect() {
         if (!active) return;
         setData(d);
         if (
-          d.accounts.some((a) => a.busy || (a.label && !a.synced && !a.issue))
+          d.accounts.some(
+            (a) =>
+              a.provider !== "omnisend" &&
+              (a.busy || (a.label && !a.synced && !a.issue)),
+          )
         )
           timer = setTimeout(load, 4000);
       } catch {
