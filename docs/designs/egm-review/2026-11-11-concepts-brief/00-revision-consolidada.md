@@ -196,7 +196,7 @@ conclusión del brief está mal fundada; difieren en qué hacer con ella. `[OR]`
 **3.3 — SmarterBOT.**
 `simplificación` (Z10): no hay relación que decidir; producto aparte, sin
 inclusión. `catálogo` (F9): hay al menos cinco direcciones, incluidas dos
-**invertidas** (SmarterBOT como revendedor; EcoCupon como módulo dentro de
+**invertidas** (SmarterBOT como revendedor; Ecocupon como módulo dentro de
 SmarterBOT) que resolverían el lado de la demanda vacío. `viabilidad`: es la única
 decisión con un reloj ajeno, así que se inicia temprano o se descarta.
 `design` (#12): el brief nombra el mecanismo técnico («contrato de URL o de
@@ -257,11 +257,11 @@ La promesa de IA está publicada en al menos nueve lugares más, incluidos los
 metadatos del layout que indexa Google (`app/layout.tsx:14,17`) y el propio
 documento contractual (`app/condiciones/page.tsx:44`). Además:
 - La fila de la marca de agua está **invertida**. `app/api/coupon-image/route.tsx:184`
-  emite «Creado con EcoCupon.cl» incondicionalmente, así que lo falso no es la
+  emite «Creado con Ecocupon.cl» incondicionalmente, así que lo falso no es la
   marca de agua del plan gratis sino el **«Sin marca de agua» del Pro**
   (`app/page.tsx:257`), que no se cumple nunca.
 - Falta la promesa más falsable del sitio: «Únete a cientos de negocios que ya
-  usan EcoCupon» (`app/page.tsx:288`), contra 5 perfiles.
+  usan Ecocupon» (`app/page.tsx:288`), contra 5 perfiles.
 - Falta «Los cambios se aplican inmediatamente» (`app/precios/page.tsx:160`) y
   «Logo y branding custom» (`:59`).
 - El buscador de la cuponera es inerte: `Input` y `Button` sin `onChange` ni
@@ -367,9 +367,9 @@ dos activos que el brief identifica por separado: el lado de la demanda vacío y
 imposibilidad de medir valor. `[HC]`
 
 **6.5 — SmarterBOT en la dirección invertida.** `catálogo` (F9). El brief compara
-tres vías en las que **EcoCupon es el que concede**. Faltan las inversas:
-SmarterBOT como revendedor de EcoCupon (EcoCupon no toca WhatsApp, no carga costo
-variable, hereda demanda), y EcoCupon como módulo dentro de la oferta de
+tres vías en las que **Ecocupon es el que concede**. Faltan las inversas:
+SmarterBOT como revendedor de Ecocupon (Ecocupon no toca WhatsApp, no carga costo
+variable, hereda demanda), y Ecocupon como módulo dentro de la oferta de
 SmarterBOT. La pregunta que ordena no es la forma sino **quién trae al comercio y
 quién carga el costo variable**. `[HC]`
 

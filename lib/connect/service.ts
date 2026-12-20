@@ -60,7 +60,7 @@ async function catalog(a: Account, c: Credentials) {
     if (h.id) continue;
     const { hook } = await api(a.provider, c.token, "hooks.json", {
       hook: {
-        name: "EcoCupon " + h.event,
+        name: "Ecocupon " + h.event,
         url: base + "/api/connect/jumpseller/webhook",
         event: h.event,
         token: h.key,

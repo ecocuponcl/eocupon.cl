@@ -137,13 +137,13 @@ export function flowDate(value: string): Date | null {
 export const FLOW_PLANS = {
   mensual: {
     planId: "ecocupon-pro-mensual",
-    name: "EcoCupon Pro mensual",
+    name: "Ecocupon Pro mensual",
     amount: Number(process.env.FLOW_PRICE_MONTHLY ?? 9000),
     interval: 3,
   },
   anual: {
     planId: "ecocupon-pro-anual",
-    name: "EcoCupon Pro anual",
+    name: "Ecocupon Pro anual",
     amount: Number(process.env.FLOW_PRICE_ANNUAL ?? 80000),
     interval: 4,
   },
@@ -231,7 +231,7 @@ export async function ensureCustomer(
   const businessName =
     typeof user.user_metadata?.business_name === "string" && user.user_metadata.business_name.trim()
       ? user.user_metadata.business_name.trim()
-      : user.email?.split("@")[0] || "Comercio EcoCupon"
+      : user.email?.split("@")[0] || "Comercio Ecocupon"
 
   const customer = await flowCall<FlowCustomer>(
     "customer/create",

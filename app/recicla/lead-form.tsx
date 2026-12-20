@@ -133,7 +133,7 @@ export function LeadForm() {
       </div>
 
       <label className="consent">
-        <input type="checkbox" name="consent" required /> Autorizo que EcoCupon.cl use estos datos para contactarme sobre el programa, conforme a la Ley 19.628 y la Ley 21.719.
+        <input type="checkbox" name="consent" required /> Autorizo que Ecocupon.cl use estos datos para contactarme sobre el programa, conforme a la Ley 19.628 y la Ley 21.719.
       </label>
 
       <div className="form-actions">
@@ -168,11 +168,11 @@ export function LeadForm() {
 }
 
 function waSimple() {
-  return `https://wa.me/${PHONE}?text=${encodeURIComponent("Hola, acabo de enviar mi solicitud al piloto de EcoCupon.cl SDR.")}`
+  return `https://wa.me/${PHONE}?text=${encodeURIComponent("Hola, acabo de enviar mi solicitud al piloto de Ecocupon.cl SDR.")}`
 }
 
 function waLink(p: Record<string, string>) {
-  let t = `Hola, quiero postular al piloto de EcoCupon.cl SDR. Rol: ${p.rol}. Organización: ${p.organizacion}. Comuna: ${p.comuna}.`
+  let t = `Hola, quiero postular al piloto de Ecocupon.cl SDR. Rol: ${p.rol}. Organización: ${p.organizacion}. Comuna: ${p.comuna}.`
   if (p.nombre) t += ` Nombre: ${p.nombre}.`
   if (p.cargo) t += ` Cargo: ${p.cargo}.`
   if (p.email) t += ` Email: ${p.email}.`

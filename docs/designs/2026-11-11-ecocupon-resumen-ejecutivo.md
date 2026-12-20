@@ -1,8 +1,8 @@
-# EcoCupon.cl — Resumen ejecutivo
+# Ecocupon.cl — Resumen ejecutivo
 
 - **Autor:** eocupon
 - **Fecha:** 2026-11-11
-- **Alcance:** EcoCupon.cl únicamente. Cobro, suscripción y pagos quedan **en suspenso**.
+- **Alcance:** Ecocupon.cl únicamente. Cobro, suscripción y pagos quedan **en suspenso**.
 - **Base:** `2026-11-11-ecocupon-evaluacion-integral.md` + revisión de interfaz +
   medición en producción. Sin investigaciones nuevas.
 - **Estado de agentes:** 1 ejecutado (revisión de interfaz), 2 fallidos por cuota
@@ -135,7 +135,7 @@ un servicio. `[OR]`
 
 Solo tres cosas, y ninguna requiere más auditoría:
 
-1. **Si alguna vez le ofreciste EcoCupon a un comercio concreto.** Sigue sin
+1. **Si alguna vez le ofreciste Ecocupon a un comercio concreto.** Sigue sin
    respuesta y es la que más cambia las conclusiones: si nunca se ofreció, las cero
    ventas no dicen nada del producto; si se ofreció y falló, las razones son el dato
    más valioso que existe. `[DP]`

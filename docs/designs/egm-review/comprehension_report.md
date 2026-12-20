@@ -14,7 +14,7 @@ después, únicamente para confirmar si un hallazgo es un defecto real y para ci
 ### What this proposes
 *(Qué propone este documento)*
 
-El documento es el mapa de arquitectura de EcoCupon.cl, un servicio web donde un
+El documento es el mapa de arquitectura de Ecocupon.cl, un servicio web donde un
 comercio crea cupones de descuento, los comparte por enlace o QR y ve cuántas
 veces se ven y se comparten. No propone una función nueva: fija por escrito cómo
 está construido hoy —rutas, capa de datos, autenticación y dos rutas de API— y qué

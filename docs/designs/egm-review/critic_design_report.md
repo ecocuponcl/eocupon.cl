@@ -149,7 +149,7 @@ inmutable. El documento la trata como coste («la ruta más cara por visita») y
 nunca como superficie de abuso; la NFR de Seguridad enumera tres prioridades y no
 la incluye.
 
-**Por qué importa.** Cualquiera puede generar, en el dominio de EcoCupon, una
+**Por qué importa.** Cualquiera puede generar, en el dominio de Ecocupon, una
 imagen de cupón con el comercio y el texto que quiera y un QR apuntando a donde
 quiera: material de phishing alojado por el producto, y a la vez un consumo de
 CPU y egreso sin techo. El ítem 7 del plan añade E2E para otras cosas; nada del
@@ -179,7 +179,7 @@ subconteo sistemático con sobreconteo arbitrario. La Open Question
 correspondiente trata el subconteo como «decisión de producto» y nunca menciona el
 sobreconteo.
 
-**Por qué importa.** EcoCupon vende «ve cuántas veces se ven y se comparten». Si
+**Por qué importa.** Ecocupon vende «ve cuántas veces se ven y se comparten». Si
 la métrica no es confiable ni hacia abajo ni hacia arriba, el panel no tiene valor
 y no hay forma de que el comercio lo note: los números son plausibles siempre.
 

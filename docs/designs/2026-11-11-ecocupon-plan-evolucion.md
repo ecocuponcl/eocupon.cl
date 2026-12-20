@@ -1,4 +1,4 @@
-# EcoCupon.cl — Plan de evolución
+# Ecocupon.cl — Plan de evolución
 
 - **Autor:** eocupon
 - **Fecha:** 2026-11-11
@@ -10,7 +10,7 @@
 
 ---
 
-## 1. Qué es EcoCupon hoy
+## 1. Qué es Ecocupon hoy
 
 **Un generador de cupones con imagen, enlace y QR, para comercios chilenos.** Eso
 es lo que el código hace y lo que se puede usar hoy. `[HV]`
@@ -262,7 +262,7 @@ demanda previa.**
 
 ## 8. Cierre
 
-**1. Qué es EcoCupon hoy.** Un generador de cupones con imagen, enlace y QR para
+**1. Qué es Ecocupon hoy.** Un generador de cupones con imagen, enlace y QR para
 comercios chilenos. No es una plataforma de dos lados: tiene cinco cuentas y un
 cupón público de prueba.
 
@@ -286,7 +286,7 @@ comparte. El resto espera.
 
 **6. Qué decisiones corresponden al propietario.**
 
-1. **¿Alguna vez le ofreciste EcoCupon a un comercio concreto?** Sigue sin
+1. **¿Alguna vez le ofreciste Ecocupon a un comercio concreto?** Sigue sin
    respuesta y es la que más cambia el plan: si nunca se intentó, el problema es de
    distribución y las mejoras de producto no lo resuelven.
 2. **¿Se retira la cuponera o se llena?** Hoy tiene un cupón de prueba.

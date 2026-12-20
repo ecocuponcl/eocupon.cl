@@ -43,11 +43,11 @@ invertida.** `[HV]`
   documento contractual (`app/condiciones/page.tsx:44`) y el encabezado de la
   página de precios (`app/precios/page.tsx:98`).
 - La fila de la marca de agua está invertida. `app/api/coupon-image/route.tsx:184`
-  emite «Creado con EcoCupon.cl» **incondicionalmente**, sin mirar el plan. Lo
+  emite «Creado con Ecocupon.cl» **incondicionalmente**, sin mirar el plan. Lo
   falso no es la marca de agua del plan gratis: es el **«Sin marca de agua» del
   Pro** (`app/page.tsx:257`), que no se cumple nunca.
 - Faltan las dos promesas más falsables: «Únete a cientos de negocios que ya usan
-  EcoCupon» (`app/page.tsx:288`), contra 5 perfiles en la base; y «Los cambios se
+  Ecocupon» (`app/page.tsx:288`), contra 5 perfiles en la base; y «Los cambios se
   aplican inmediatamente» (`app/precios/page.tsx:160`), imposible porque nada lee
   `plan_type`.
 - Falta «Logo y branding custom» (`app/precios/page.tsx:59`), que el código no

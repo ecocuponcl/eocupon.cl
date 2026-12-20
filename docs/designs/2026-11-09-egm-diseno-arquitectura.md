@@ -1,4 +1,4 @@
-# EcoCupon.cl — Diseño y arquitectura
+# Ecocupon.cl — Diseño y arquitectura
 
 *   **Author:** 4Time Repuestos (`git config user.name` del repositorio)
 *   **Status:** Draft
@@ -8,7 +8,7 @@
 
 ## Overview
 
-EcoCupon.cl es un servicio web donde un comercio crea cupones de descuento, los
+Ecocupon.cl es un servicio web donde un comercio crea cupones de descuento, los
 comparte por enlace o QR y ve cuántas veces se ven y se comparten. Tiene tres
 superficies: una landing comercial, una cuponera pública con los cupones marcados
 como públicos, y un panel privado para que el comercio gestione sus cupones.

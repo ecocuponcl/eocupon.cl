@@ -90,7 +90,7 @@ try {
     try { page=await fetch(origin+"/prueba"); break } catch { await sleep(200) }
   }
   assert.equal(page?.status,200,output)
-  assert.match(await page.text(),/Prueba EcoCupon.cl por 30 días/)
+  assert.match(await page.text(),/Prueba Ecocupon.cl por 30 días/)
   const prices=await fetch(origin+"/precios")
   const pricingHtml = await prices.text()
   assert.ok(pricingHtml.includes('href="/prueba?plan=business"'), "Falta CTA Business")

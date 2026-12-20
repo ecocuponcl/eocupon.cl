@@ -51,12 +51,12 @@ Imagen de cupón: `GET /api/coupon-image?...` → `200 image/png`, **45 575 B**,
 
 | Página | `<title>` | len | meta description | len | canonical | `lang` | OG (`og:*`) | Twitter | meta robots |
 |---|---|---|---|---|---|---|---|---|---|
-| `/` | EcoCupon - Genera cupones de descuento con IA | 45 | "Crea cupones de descuento personalizados… cuponera." | 117 | ❌ | `es` | ❌ (0) | ❌ (0) | ❌ |
+| `/` | Ecocupon - Genera cupones de descuento con IA | 45 | "Crea cupones de descuento personalizados… cuponera." | 117 | ❌ | `es` | ❌ (0) | ❌ (0) | ❌ |
 | `/precios` | **idéntico a `/`** | 45 | **idéntico a `/`** | 117 | ❌ | `es` | ❌ | ❌ | ❌ |
 | `/cuponera` | **idéntico a `/`** | 45 | **idéntico a `/`** | 117 | ❌ | `es` | ❌ | ❌ | ❌ |
 | `/auth/login` | **idéntico a `/`** | 45 | **idéntico a `/`** | 117 | ❌ | `es` | ❌ | ❌ | ❌ |
-| `/privacidad` | Política de Privacidad - EcoCupon | 33 | "Cómo EcoCupon.cl recopila… Ley N° 19.628…" | 127 | ❌ | `es` | ❌ | ❌ | ❌ |
-| `/condiciones` | Condiciones del Servicio - EcoCupon | 35 | "Términos y condiciones de uso… legislación chilena." | 80 | ❌ | `es` | ❌ | ❌ | ❌ |
+| `/privacidad` | Política de Privacidad - Ecocupon | 33 | "Cómo Ecocupon.cl recopila… Ley N° 19.628…" | 127 | ❌ | `es` | ❌ | ❌ | ❌ |
+| `/condiciones` | Condiciones del Servicio - Ecocupon | 35 | "Términos y condiciones de uso… legislación chilena." | 80 | ❌ | `es` | ❌ | ❌ | ❌ |
 | `/cupon/[id]` (probado con un uuid real) | **idéntico a `/`** | 45 | **idéntico a `/`** | 117 | ❌ | `es` | ❌ | ❌ | ❌ |
 
 Cobertura global medida: **0 páginas con canonical, 0 con Open Graph, 0 con Twitter Card, 0 con JSON-LD**. En el repo ningún `page.tsx` de `/`, `/precios`, `/cuponera`, `/auth/login` ni `/cupon/[id]` exporta `metadata`/`generateMetadata`; solo `privacidad` y `condiciones` lo hacen.

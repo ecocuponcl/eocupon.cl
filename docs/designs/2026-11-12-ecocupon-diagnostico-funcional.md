@@ -1,4 +1,4 @@
-# EcoCupon.cl — Diagnóstico funcional
+# Ecocupon.cl — Diagnóstico funcional
 
 - **Fecha:** 2026-11-12
 - **Autor:** Kiro (análisis técnico) + verificación HTTP contra producción
@@ -8,9 +8,9 @@
 
 ---
 
-## 1. Cómo funciona EcoCupon actualmente
+## 1. Cómo funciona Ecocupon actualmente
 
-EcoCupon es una plataforma donde un **comercio** crea cupones digitales con imagen, código y QR,
+Ecocupon es una plataforma donde un **comercio** crea cupones digitales con imagen, código y QR,
 los comparte por WhatsApp y los valida en su local cuando un consumidor los presenta. El ciclo
 completo existe en el código y funciona de extremo a extremo:
 
@@ -253,7 +253,7 @@ niveles (compartir, editar, borrar) en el mismo bloque sin prioridad visual.
 ### Cabecera y pie
 
 ✅ Resuelto con `SiteHeader` / `SiteFooter` unificados. Las 5 cabeceras separadas que tenía
-antes están reemplazadas. El nombre "EcoCupon" ahora aparece dos veces por página (header +
+antes están reemplazadas. El nombre "Ecocupon" ahora aparece dos veces por página (header +
 footer) — el spec E2E fue actualizado para usar `getByRole('banner')`.
 
 ### Navegación móvil

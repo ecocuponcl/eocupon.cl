@@ -73,7 +73,7 @@ el hallazgo más repetido de los siete revisores.
 Un «costo dominante» es un resultado de medición. El documento no midió.
 
 **F-09 — El título H1 promete el objeto que el documento descarta.** `[HV]`
-«Modelo comercial de EcoCupon.cl: suscripciones, pagos y Smarter.RUT» anuncia una
+«Modelo comercial de Ecocupon.cl: suscripciones, pagos y Smarter.RUT» anuncia una
 propuesta de modelo comercial. El documento entrega un conjunto de preguntas
 abiertas y concluye que ninguna opción es elegible. El lector que llega por el
 título se va sin lo que vino a buscar.

@@ -1,4 +1,4 @@
-# EcoCupón Creative · PRD 2.0.0
+# Ecocupon Creative · PRD 2.0.0
 
 **Estado** · Especificación para desarrollo y revisión. Sin despliegue.
 **Base local** · ecocuponcl/eocupon.cl · main · 4dddf90 · última migración observada 0022.

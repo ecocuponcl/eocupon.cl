@@ -1,4 +1,4 @@
-# Detección de deriva (drift) — EcoCupon.cl
+# Detección de deriva (drift) — Ecocupon.cl
 
 - **Fecha:** 2026-11-11
 - **Método:** EGM, skill `egm-drift-report`. Un revisor Goldfish `egm-codebase-details`

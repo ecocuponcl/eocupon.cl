@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test"
 
-// Suite funcional de EcoCupon. El proyecto Supabase que usa .env.local es
+// Suite funcional de Ecocupon. El proyecto Supabase que usa .env.local es
 // PRODUCCIÓN: los tests que crearían usuarios, cupones o incrementarían
 // contadores están marcados como pendientes en e2e/ y solo se ejecutan con
 // credenciales de una cuenta de prueba autorizada (ver e2e/README.md).

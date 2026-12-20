@@ -1,4 +1,4 @@
-# Modelo comercial de EcoCupon.cl: suscripciones, pagos y Smarter.RUT
+# Modelo comercial de Ecocupon.cl: suscripciones, pagos y Smarter.RUT
 
 * **Autor:** 4Time Repuestos
 * **Fecha:** 2026-11-11
@@ -11,7 +11,7 @@
 
 ## Overview
 
-EcoCupon.cl es un SaaS chileno donde un comercio genera un cupón de descuento,
+Ecocupon.cl es un SaaS chileno donde un comercio genera un cupón de descuento,
 lo comparte por link o QR, y ve cuántas vistas y compartidos tuvo. Hoy el
 producto cobra por un solo camino: un enlace a un checkout hospedado de Reveniu
 en el plan Pro, a $9.990 al mes.
@@ -45,7 +45,7 @@ El catálogo publica siete promesas y ninguna de las siete existe en el código
 | «API de integración» | No existe. |
 | «Dashboard multiusuario» | No existe: una cuenta es una persona. |
 | «Soporte prioritario» / «dedicado 24/7» | Sin canal, sin SLA, sin registro. |
-| «Marca de agua EcoCupon» como diferenciador del plan gratis | La marca de agua no se decide por plan en ninguna parte. |
+| «Marca de agua Ecocupon» como diferenciador del plan gratis | La marca de agua no se decide por plan en ninguna parte. |
 
 Esto no es un problema de copy. La FAQ de `/precios:168` promete garantía de
 devolución de 30 días y `/condiciones:81` dice que «las tarifas no son
@@ -71,7 +71,7 @@ producto mide dos cosas y ninguna sirve para cobrar:
   únicos, rastreables». No lo son.
 
 Consecuencia directa: **el comercio no puede saber si el cupón produjo una
-venta, y EcoCupon no puede saberlo tampoco.** Un cupón que nadie canjea y un
+venta, y Ecocupon no puede saberlo tampoco.** Un cupón que nadie canjea y un
 cupón que genera cien ventas son indistinguibles. Eso significa que no existe
 ninguna unidad de valor sobre la cual cobrar de forma defendible: ni «cupones
 creados» (el costo marginal en reposo es una fila), ni «vistas» (inflables), ni
@@ -245,7 +245,7 @@ pago esto se decide gratis; con clientes pagando, se decide con reembolsos.
 autorizado):
 
 * **In-Scope Goals:**
-  * Definir el modelo comercial de EcoCupon: qué se cobra, por qué unidad, y a
+  * Definir el modelo comercial de Ecocupon: qué se cobra, por qué unidad, y a
     qué precio, con las cifras publicadas reconciliadas en una sola fuente.
   * Decidir el destino de `profiles.plan_type` y dónde vive el estado que
     concede derechos, con la condición de que no sea escribible por el titular
@@ -326,7 +326,7 @@ este orden. Las cuatro primeras son bloqueantes entre sí.
    que reconciliar el panel de Reveniu contra las cuentas antes de encender
    cualquier límite. Además hay que quitar del sitio las siete features
    inexistentes: mientras estén publicadas, la exposición de §1 sigue viva.
-4. **Qué relación tiene SmarterBOT con EcoCupon.** Beneficio, producto aparte o
+4. **Qué relación tiene SmarterBOT con Ecocupon.** Beneficio, producto aparte o
    canal. Con contrato explícito si hay relación.
 5. **Publicar los 3 commits de `main`** y reparar el historial de migraciones.
    Son precondiciones operativas, no parte del modelo comercial, pero sin ellas

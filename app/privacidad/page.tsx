@@ -5,10 +5,10 @@ import { EcoFooter } from "@/components/eco-footer"
 import { pageMetadata } from "@/lib/seo"
 
 export const metadata = pageMetadata({
-  // Sin la marca en el título: la plantilla del layout ya añade "· EcoCupon.cl".
+  // Sin la marca en el título: la plantilla del layout ya añade "· Ecocupon.cl".
   title: "Política de Privacidad",
   description:
-    "Cómo EcoCupon.cl recopila, usa y protege tus datos personales según la Ley N° 19.628 de Protección de la Vida Privada de Chile.",
+    "Cómo Ecocupon.cl recopila, usa y protege tus datos personales según la Ley N° 19.628 de Protección de la Vida Privada de Chile.",
   path: "/privacidad",
 })
 
@@ -29,7 +29,7 @@ export default function PrivacidadPage() {
             <section>
               <h2>1. Marco legal</h2>
               <p>
-                EcoCupon.cl trata los datos personales de sus usuarios conforme a la{" "}
+                Ecocupon.cl trata los datos personales de sus usuarios conforme a la{" "}
                 <strong>Ley N° 19.628 sobre Protección de la Vida Privada</strong> (en adelante,
                 &quot;la Ley&quot;), su reglamento y las normas complementarias chilenas. El
                 tratamiento de datos se realiza con la finalidad de prestar el servicio y respetando
@@ -49,7 +49,7 @@ export default function PrivacidadPage() {
             <section>
               <h2>2. Responsable del tratamiento</h2>
               <p>
-                El responsable del tratamiento de los datos es <strong>EcoCupon.cl</strong>. Para
+                El responsable del tratamiento de los datos es <strong>Ecocupon.cl</strong>. Para
                 ejercer tus derechos o consultas sobre privacidad puedes contactarnos en{" "}
                 <a href="mailto:ecocupon.cl@gmail.com">ecocupon.cl@gmail.com</a>.
               </p>
@@ -81,7 +81,7 @@ export default function PrivacidadPage() {
               <h2>4. Finalidad del tratamiento</h2>
               <p>Tratamos tus datos personales para:</p>
               <ul>
-                <li>Crear y administrar tu cuenta en EcoCupon.cl.</li>
+                <li>Crear y administrar tu cuenta en Ecocupon.cl.</li>
                 <li>Generar, almacenar y publicar tus cupones de descuento.</li>
                 <li>Permitir el inicio de sesión mediante Google u otro proveedor conectado.</li>
                 <li>Mostrarte estadísticas de uso y mejorar el servicio.</li>

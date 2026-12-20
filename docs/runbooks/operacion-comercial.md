@@ -1,4 +1,4 @@
-# Operación comercial de EcoCupón
+# Operación comercial de Ecocupon
 
 Lo mínimo para vender, cobrar y atender, sin panel de administración propio.
 
@@ -56,7 +56,7 @@ justifica cuando haya volumen o varias personas atendiendo.
 - **Qué envía hoy**: solo la confirmación al interesado del formulario de
   Recicla (`app/api/leads`). No hay otros correos propios.
 - **Variables**: `RESEND_API_KEY` (obligatoria) y `LEADS_EMAIL_FROM` (opcional;
-  por defecto `EcoCupon Recicla <no-reply@ecocupon.cl>`).
+  por defecto `Ecocupon Recicla <no-reply@ecocupon.cl>`).
 - **Dominio**: hay que verificar `ecocupon.cl` en Resend y publicar sus registros
   SPF/DKIM en el DNS. Sin eso, Resend rechaza el envío o cae en spam.
 - **Si falta la clave**: `sendEmail` devuelve `false`, el lead igual se guarda y

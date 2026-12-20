@@ -1,5 +1,5 @@
 /** Catálogo de recomendados con enlaces de afiliado de Mercado Libre.
- * Generado desde el perfil de afiliado de EcoCupon.cl. Los precios son de referencia
+ * Generado desde el perfil de afiliado de Ecocupon.cl. Los precios son de referencia
  * al 5 de diciembre de 2026 y pueden cambiar en Mercado Libre. */
 
 export type Recomendado = {

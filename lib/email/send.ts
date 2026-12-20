@@ -30,7 +30,7 @@ export async function sendEmail(args: Correo): Promise<boolean> {
 
 /** Remitente con nombre visible. Se puede sobreescribir con GMAIL_FROM_NAME. */
 function remitente(user: string): string {
-  const nombre = process.env.GMAIL_FROM_NAME || "EcoCupon.cl"
+  const nombre = process.env.GMAIL_FROM_NAME || "Ecocupon.cl"
   return `${nombre} <${user}>`
 }
 
@@ -182,7 +182,7 @@ async function enviarPorGmail({ to, subject, html, text }: Correo): Promise<bool
 // ---------------------------------------------------------------------------
 async function enviarPorResend({ to, subject, html, text }: Correo): Promise<boolean> {
   const key = process.env.RESEND_API_KEY
-  const from = process.env.LEADS_EMAIL_FROM || "EcoCupon.cl Recicla <no-reply@ecocupon.cl>"
+  const from = process.env.LEADS_EMAIL_FROM || "Ecocupon.cl Recicla <no-reply@ecocupon.cl>"
 
   if (!key) {
     console.warn("[email] RESEND_API_KEY no configurada: no se envía correo")

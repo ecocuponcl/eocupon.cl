@@ -7,11 +7,11 @@ export function EcoFooter({ hideLogin = false }: { hideLogin?: boolean } = {}) {
     <footer className="eco-footer">
       <div className="eco-container eco-footer__grid">
         <div className="eco-footer__row">
-          <Link href="/" className="eco-wordmark" aria-label="EcoCupon.cl, ir al inicio">
+          <Link href="/" className="eco-wordmark" aria-label="Ecocupon.cl, ir al inicio">
             <span className="eco-wordmark__mark">
               <Leaf className="h-5 w-5" aria-hidden="true" />
             </span>
-            <span className="eco-wordmark__text">EcoCupon.cl</span>
+            <span className="eco-wordmark__text">Ecocupon.cl</span>
           </Link>
 
           <nav className="eco-footer__links" aria-label="Pie de página">
@@ -26,12 +26,12 @@ export function EcoFooter({ hideLogin = false }: { hideLogin?: boolean } = {}) {
             <Link href="/condiciones">Términos</Link>
             <Link href="/privacidad">Privacidad</Link>
             {!hideLogin && <Link href="/auth/login">Iniciar sesión</Link>}
-            <a href="https://wa.me/56979540471?text=Hola,%20tengo%20una%20duda%20sobre%20EcoCupon">
+            <a href="https://wa.me/56979540471?text=Hola,%20tengo%20una%20duda%20sobre%20Ecocupon">
               Soporte por WhatsApp
             </a>
           </nav>
 
-          <p className="eco-small">&copy; {new Date().getFullYear()} EcoCupon.cl</p>
+          <p className="eco-small">&copy; {new Date().getFullYear()} Ecocupon.cl</p>
         </div>
 
         <p className="eco-credits" data-credits>

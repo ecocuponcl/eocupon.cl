@@ -47,7 +47,7 @@ costo **por operación**. Un prepago por unidades consumidas acota exactamente e
 costo. La objeción se apoya en el argumento que la unidad de prepago resuelve.
 
 **F4 — La fila de la marca de agua está invertida.** `[HV]`
-`app/api/coupon-image/route.tsx:184` emite «Creado con EcoCupon.cl»
+`app/api/coupon-image/route.tsx:184` emite «Creado con Ecocupon.cl»
 incondicionalmente. Lo falso no es la marca de agua del plan gratis: es el «Sin
 marca de agua» del Pro (`app/page.tsx:257`), que no se cumple nunca.
 
@@ -68,10 +68,10 @@ derecho que vivir, hay un medidor que sumar. Resuelve la decisión 2 sin migrar
 ninguna política.
 
 **F9 — SmarterBOT necesita las direcciones inversas.** `[HC]`
-El brief compara tres vías en las que **EcoCupon es quien concede**. Faltan:
-- **SmarterBOT como revendedor de EcoCupon.** EcoCupon no toca WhatsApp, no carga
+El brief compara tres vías en las que **Ecocupon es quien concede**. Faltan:
+- **SmarterBOT como revendedor de Ecocupon.** Ecocupon no toca WhatsApp, no carga
   costo variable por mensaje, y hereda demanda instalada.
-- **EcoCupon como módulo dentro de la oferta de SmarterBOT.** EcoCupon deja de
+- **Ecocupon como módulo dentro de la oferta de SmarterBOT.** Ecocupon deja de
   necesitar marca propia.
 La pregunta que ordena no es la forma del acuerdo sino **quién trae al comercio y
 quién carga el costo variable**.

@@ -22,7 +22,7 @@ const SITE = "https://www.ecocupon.cl"
 
 function shareText(c: PlanCode) {
   return (
-    `Hola! Te dejo un código para probar EcoCupon.cl ${c.days} días, sin tarjeta: ${c.code}. ` +
+    `Hola! Te dejo un código para probar Ecocupon.cl ${c.days} días, sin tarjeta: ${c.code}. ` +
     `Actívalo en ${SITE}/dashboard/cuenta (Mi cuenta → Canjear código).`
   )
 }

@@ -1,4 +1,4 @@
-# EcoCupon.cl — Análisis estructural, seguridad y escalabilidad
+# Ecocupon.cl — Análisis estructural, seguridad y escalabilidad
 
 *   **Author:** 4Time Repuestos (`git config user.name` del repositorio)
 *   **Status:** Draft

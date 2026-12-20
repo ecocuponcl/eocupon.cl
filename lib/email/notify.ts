@@ -17,7 +17,7 @@ export async function notifyMerchant(n: MerchantNotice): Promise<boolean> {
 
   const html = `<!doctype html><html><body style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f6f7f9;margin:0;padding:24px">
   <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;padding:28px">
-    <p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;color:#6b7280">EcoCupon.cl</p>
+    <p style="margin:0 0 4px;font-size:12px;letter-spacing:.08em;color:#6b7280">Ecocupon.cl</p>
     <h1 style="margin:0 0 16px;font-size:20px;color:#111827">${escapeHtml(n.heading)}</h1>
     ${n.body.map((p) => `<p style="margin:0 0 12px;font-size:15px;line-height:1.5;color:#374151">${escapeHtml(p)}</p>`).join("")}
     ${urls
@@ -26,7 +26,7 @@ export async function notifyMerchant(n: MerchantNotice): Promise<boolean> {
           `<p style="margin:20px 0 0"><a href="${escapeHtml(c.url)}" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600">${escapeHtml(c.label)}</a></p>`,
       )
       .join("")}
-    <p style="margin:24px 0 0;font-size:12px;color:#9ca3af">Te escribe EcoCupon.cl porque tienes un cupón activo. Responde este correo si quieres dejar de recibir avisos.</p>
+    <p style="margin:24px 0 0;font-size:12px;color:#9ca3af">Te escribe Ecocupon.cl porque tienes un cupón activo. Responde este correo si quieres dejar de recibir avisos.</p>
   </div>
 </body></html>`
 

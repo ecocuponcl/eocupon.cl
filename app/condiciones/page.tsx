@@ -7,7 +7,7 @@ import { pageMetadata } from "@/lib/seo"
 export const metadata = pageMetadata({
   title: "Condiciones del Servicio",
   description:
-    "Términos y condiciones de uso de EcoCupon.cl, conforme a la legislación chilena.",
+    "Términos y condiciones de uso de Ecocupon.cl, conforme a la legislación chilena.",
   path: "/condiciones",
 })
 
@@ -28,7 +28,7 @@ export default function CondicionesPage() {
             <section>
               <h2>1. Aceptación</h2>
               <p>
-                Al registrarte y usar EcoCupon.cl (en adelante, la &quot;plataforma web&quot;) aceptas estas
+                Al registrarte y usar Ecocupon.cl (en adelante, la &quot;plataforma web&quot;) aceptas estas
                 Condiciones del Servicio. Si no estás de acuerdo con alguna de ellas, por favor no
                 utilices el servicio.
               </p>
@@ -37,7 +37,7 @@ export default function CondicionesPage() {
             <section>
               <h2>2. Descripción del servicio</h2>
               <p>
-                EcoCupon.cl permite generar cupones de descuento con su código y su imagen QR,
+                Ecocupon.cl permite generar cupones de descuento con su código y su imagen QR,
                 subir un logo para identificar tu negocio, compartirlos por WhatsApp y
                 publicarlos en la cuponera pública. El servicio se proporciona &quot;tal cual&quot; y
                 podemos modificarlo, suspenderlo o interrumpirlo.
@@ -92,7 +92,7 @@ export default function CondicionesPage() {
               <h2>7. Limitación de responsabilidad</h2>
               <p>
                 La App se ofrece sin garantías de disponibilidad ininterrumpida. En la medida
-                permitida por la ley chilena, EcoCupon.cl no será responsable por daños indirectos,
+                permitida por la ley chilena, Ecocupon.cl no será responsable por daños indirectos,
                 lucro cesante o pérdidas derivadas del uso del servicio.
               </p>
             </section>

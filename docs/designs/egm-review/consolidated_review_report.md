@@ -1,4 +1,4 @@
-# Review EGM consolidada — documento de diseño de EcoCupon.cl
+# Review EGM consolidada — documento de diseño de Ecocupon.cl
 
 Método: Elephant-Goldfish Model, preset **"Consolidated report with all review
 rubrics"** (recorrido completo sin checkpoints intermedios).

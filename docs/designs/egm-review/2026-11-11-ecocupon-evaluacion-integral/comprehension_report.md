@@ -8,7 +8,7 @@
 
 ## Qué propone este documento
 
-EcoCupon.cl es un SaaS chileno donde los comercios crean cupones de descuento y los
+Ecocupon.cl es un SaaS chileno donde los comercios crean cupones de descuento y los
 comparten por enlace o QR. El documento es un diagnóstico integral de ese producto
 como negocio, del 2026-11-11, y no autoriza implementación. Su argumento: el
 problema real no es el modelo de cobro sino que nadie ha comprado nunca y que el

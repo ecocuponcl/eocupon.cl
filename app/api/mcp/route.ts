@@ -4,7 +4,7 @@ import { SITE_URL } from "@/lib/site-url"
 const versions = ["2025-06-18","2025-03-26","2025-11-25"]
 const tool = {
   name:"list_public_coupons",
-  description:"Consulta hasta 12 promociones públicas de EcoCupon.cl. Verifica condiciones al abrir cada enlace.",
+  description:"Consulta hasta 12 promociones públicas de Ecocupon.cl. Verifica condiciones al abrir cada enlace.",
   inputSchema:{type:"object",properties:{},additionalProperties:false},
   annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:true}
 }

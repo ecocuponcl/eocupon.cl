@@ -10,7 +10,7 @@ import { isTrialPlan } from "@/lib/trial/plans"
 import { TrialPanel } from "./trial-panel"
 
 export const metadata = {
-  title: "Prueba EcoCupon.cl Pro o Business por 30 días",
+  title: "Prueba Ecocupon.cl Pro o Business por 30 días",
   robots: { index: false, follow: false },
 }
 export const dynamic = "force-dynamic"
@@ -28,7 +28,7 @@ export default async function TrialPage({ searchParams }: { searchParams: Promis
     if (!user) return <EcoPage>
       <EcoHeader accountMode="hidden" />
       <main className="eco-container max-w-3xl py-12">
-        <h1 className="mb-3 text-3xl font-bold">Prueba privada de EcoCupon.cl</h1>
+        <h1 className="mb-3 text-3xl font-bold">Prueba privada de Ecocupon.cl</h1>
         <Link href={trialAuthLink("/auth/login", next)} className="eco-btn eco-btn--primary">Iniciar sesión</Link>
       </main>
       <EcoFooter hideLogin />
@@ -37,8 +37,8 @@ export default async function TrialPage({ searchParams }: { searchParams: Promis
   return <EcoPage>
     <EcoHeader accountMode={user ? "member" : "hidden"} />
     <main className="eco-container eco-pricing-offer max-w-3xl py-12 sm:py-16">
-      <p className="mb-2 font-semibold">Piloto EcoCupon.cl</p>
-      <h1 className="mb-3 text-4xl font-bold">Prueba EcoCupon.cl por 30 días</h1>
+      <p className="mb-2 font-semibold">Piloto Ecocupon.cl</p>
+      <h1 className="mb-3 text-4xl font-bold">Prueba Ecocupon.cl por 30 días</h1>
       <p>Elige Pro o Business y verifica el correo de tu cuenta. Te enviamos un cupón para activar el plan que elijas. Compartir es opcional.</p>
       <p className="mt-2 text-sm">Sin tarjeta ni renovación automática. Una prueba por cuenta, con cupos limitados, para quienes no tienen un plan de pago activo.</p>
       {!user ? <div className="mt-6 flex flex-wrap gap-4">

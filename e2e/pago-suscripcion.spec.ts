@@ -56,7 +56,7 @@ async function crearOrden(commerceOrder: string, amount: number) {
     "payment/create",
     {
       commerceOrder,
-      subject: "E2E EcoCupon",
+      subject: "E2E Ecocupon",
       currency: "CLP",
       amount,
       email: PAGO.email,

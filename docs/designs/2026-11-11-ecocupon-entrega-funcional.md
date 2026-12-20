@@ -1,4 +1,4 @@
-# EcoCupon.cl — Entrega funcional
+# Ecocupon.cl — Entrega funcional
 
 - **Autor:** eocupon
 - **Fecha:** 2026-11-11
@@ -62,7 +62,7 @@ escritorio, donde esa API no existe, el botón sigue funcionando por el enlace.
 | Buscar «zzzz» | **0 tarjetas**, estado vacío |
 | Buscar «maquina» | **1 tarjeta** |
 | Accesibilidad del buscador | `aria-label` y `name="q"` presentes; `aria-live` anuncia «1 cupones encontrados para maquina» |
-| Página del cupón: título | «20% de descuento en www.tienda.co · EcoCupon» |
+| Página del cupón: título | «20% de descuento en www.tienda.co · Ecocupon» |
 | Página del cupón: botones | WhatsApp 44px, Copiar link 44px, Compartir 44px, Descargar imagen 44px |
 | Página del cupón: consola | **0 errores** (antes 1 de hidratación) |
 | Registro: encabezado | `<h1>` = «Crea tu cuenta» |

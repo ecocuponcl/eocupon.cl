@@ -1,4 +1,4 @@
-# Auditoría integral y plan de modernización — EcoCupon.cl
+# Auditoría integral y plan de modernización — Ecocupon.cl
 
 Fecha: 2026-11-09. Repositorio: `github.com/ecocuponcl/eocupon.cl`, rama `main`.
 Complementa, sin repetir, `2026-11-09-auditoria-inicial.md`,

@@ -1,4 +1,4 @@
-# Piloto: 30 días de EcoCupon.cl por correo verificado
+# Piloto: 30 días de Ecocupon.cl por correo verificado
 
 1. Elige Pro o Business en /precios o /prueba.
 2. Inicia sesión con tu cuenta y confirma el correo si falta. No es obligatorio publicar ni invitar a otra persona.

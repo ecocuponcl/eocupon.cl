@@ -136,7 +136,7 @@ export default function Connect() {
       }
       setNotice(
         path.endsWith("/disconnect")
-          ? "Conexión eliminada en EcoCupón. Puedes retirar el permiso en el proveedor."
+          ? "Conexión eliminada en Ecocupon. Puedes retirar el permiso en el proveedor."
           : "Cambios guardados.",
       );
     } catch (e) {
@@ -156,7 +156,7 @@ export default function Connect() {
         <b>INTEGRACIONES</b>
         <a href="#asistentes">Asistentes IA y MCP ↓</a>
       </div>
-      <h1>EcoCupón Connect</h1>
+      <h1>Ecocupon</h1>
       <p>
         Elige productos de tu tienda, comparte promociones y consulta de dónde
         llegan tus clientes.
@@ -170,7 +170,7 @@ export default function Connect() {
               <h2>{shop ? "Jumpseller" : "Instagram"}</h2>
               <p>
                 {shop
-                  ? "Importa productos, precios y variantes. Los descuentos se gestionan en EcoCupón."
+                  ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
                   : "Vincula una cuenta profesional para publicar cupones y consultar su alcance."}
               </p>
               {a.label ? (
@@ -235,7 +235,7 @@ export default function Connect() {
                     Crear tienda en Jumpseller ↗
                   </a>
                   <br />
-                  <small>EcoCupón puede recibir una comisión por este enlace.</small>
+                  <small>Ecocupon puede recibir una comisión por este enlace.</small>
                 </p>
               )}
             </article>
@@ -344,7 +344,7 @@ export default function Connect() {
                 </tbody>
               </table>
               {!data.metrics.some((m) => m.coupon_id === coupon) && (
-                <p>Aún no hay visitas registradas con Connect.</p>
+                <p>Aún no hay visitas registradas desde Integraciones.</p>
               )}
             </>
           )}

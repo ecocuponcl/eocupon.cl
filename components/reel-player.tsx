@@ -522,7 +522,7 @@ export function ReelPlayer() {
         ref={stageRef}
         className={styles.stage}
         role="group"
-        aria-label="Reel animado de EcoCupon.cl, 15 segundos, cinco planos"
+        aria-label="Reel animado de Ecocupon.cl, 15 segundos, cinco planos"
       >
         <div ref={compRef} className={styles.comp} aria-hidden="true">
           <div className={styles.ground} />
@@ -533,7 +533,7 @@ export function ReelPlayer() {
           <section {...at("scene1")} className={cn(styles.scene, styles.s1)}>
             <div {...at("kick")} className={styles.kick}>
               <span {...at("kickMark")} className={styles.kickMark}>-10%</span>
-              <span className={styles.kickTxt}>EcoCupon.cl</span>
+              <span className={styles.kickTxt}>Ecocupon.cl</span>
             </div>
             <h2 className={styles.l1}>
               <span className={styles.mask}><span {...at("l1")} className={styles.maskIn}>Tu oferta lista</span></span>
@@ -670,7 +670,7 @@ export function ReelPlayer() {
           <section {...at("scene5")} className={cn(styles.scene, styles.s5)}>
             <div {...at("s5mark")} className={styles.s5Mark} />
             <h3 className={styles.s5Name}>
-              <span className={styles.mask}><span {...at("s5name")} className={styles.maskIn}>EcoCupon.cl</span></span>
+              <span className={styles.mask}><span {...at("s5name")} className={styles.maskIn}>Ecocupon.cl</span></span>
             </h3>
             <p {...at("s5tag")} className={styles.s5Tag}>Crea tu primer cupón gratis</p>
             <p {...at("s5url")} className={styles.s5Url}>ecocupon.cl</p>

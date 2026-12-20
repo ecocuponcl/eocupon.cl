@@ -23,7 +23,7 @@ export default function AuthErrorPage() {
         </div>
         <div className="mt-8 flex items-center justify-center gap-2 text-muted-foreground">
           <Leaf className="h-4 w-4" />
-          <span className="text-sm">EcoCupon.cl</span>
+          <span className="text-sm">Ecocupon.cl</span>
         </div>
       </div>
     </div>

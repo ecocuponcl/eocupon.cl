@@ -1,10 +1,10 @@
-# EcoCupon.cl — Qué se envía al compartir, y revisión de la base de datos
+# Ecocupon.cl — Qué se envía al compartir, y revisión de la base de datos
 
 - **Autor:** eocupon
 - **Fecha:** 2026-11-11
 - **Método:** lectura directa de la base y de sus avisos oficiales, vía API de
   Supabase (MCP). Todo solo lectura; no se ejecutó ninguna escritura.
-- **Alcance:** EcoCupon.cl.
+- **Alcance:** Ecocupon.cl.
 
 ---
 

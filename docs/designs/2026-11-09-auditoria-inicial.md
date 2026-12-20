@@ -18,7 +18,7 @@ de Supabase por MCP y pruebas reales de autenticación en navegador.
 | Origen | plantilla de v0 enlazada a un proyecto v0 (README) |
 
 **Inconsistencias de nombre**: el repositorio se llama `eocupon.cl` y la marca en
-pantalla es **EcoCupon** con dominio `ecocupon.cl`. La identidad se establece por el
+pantalla es **Ecocupon** con dominio `ecocupon.cl`. La identidad se establece por el
 código (`app/page.tsx:21`, `app/layout.tsx:8-10`, `lib/site-url.ts:12`,
 `README.md:33`), no por el nombre de la carpeta.
 

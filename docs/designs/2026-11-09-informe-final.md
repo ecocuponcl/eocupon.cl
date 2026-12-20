@@ -8,7 +8,7 @@ migración. `main` despliega automáticamente vía v0/Vercel.
 
 ## 1. Identidad y propósito
 
-`github.com/ecocuponcl/eocupon.cl` (rama `main`). Producto de marca **EcoCupon**
+`github.com/ecocuponcl/eocupon.cl` (rama `main`). Producto de marca **Ecocupon**
 (`ecocupon.cl`): SaaS donde un comercio crea cupones de descuento, los comparte
 por link/QR y ve vistas y compartidos, con cuponera pública y dashboard privado.
 Identidad derivada del código, no asumida. No se reutilizó información de otros

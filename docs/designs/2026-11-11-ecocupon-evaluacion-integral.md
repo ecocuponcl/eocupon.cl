@@ -1,7 +1,7 @@
-# EcoCupon.cl — Evaluación integral
+# Ecocupon.cl — Evaluación integral
 
 - **Fecha:** 2026-11-11
-- **Alcance:** EcoCupon.cl como producto, negocio y unidad comercial.
+- **Alcance:** Ecocupon.cl como producto, negocio y unidad comercial.
 - **Naturaleza:** análisis y diagnóstico. **No autoriza implementación.** No se modificó
   código, contenido, base de datos, pagos, dependencias ni infraestructura.
 - **Método:** reutilización de trabajo previo verificado + medición del sitio en
@@ -58,7 +58,7 @@ recomendada queda como hipótesis hasta que exista un comprador.
 > marca antes de tratarlos como pendientes: **§9 llegó a ordenar trabajo ya
 > desplegado.**
 
-**El problema de EcoCupon no es el modelo de cobro. Es que nadie ha comprado nunca
+**El problema de Ecocupon no es el modelo de cobro. Es que nadie ha comprado nunca
 nada, y que el sitio promete cosas que el producto no hace.** `[HP]` + `[OR]` —
 «cero ventas» es testimonio del propietario, no una medición.
 
@@ -355,7 +355,7 @@ la primera impresión del producto es una página que se mueve de lado. `[HV]`
 ### 7.3 Metadatos idénticos en todas las páginas
 
 El `<title>` de `/`, `/precios`, `/cuponera`, `/auth/registro` y `/cupon/[id]` es
-el mismo: **«EcoCupon - Genera cupones de descuento con IA»**. `[HV]`
+el mismo: **«Ecocupon - Genera cupones de descuento con IA»**. `[HV]`
 
 Esto confirma que **producción está por detrás del repositorio**: el commit de SEO
 con metadata por página existe en `main` y no está desplegado. También explica por
@@ -376,7 +376,7 @@ que no busca.** `[OR]`
 
 Muestra bien el descuento, el código y los botones de compartir. Pero: el título de
 la pestaña es genérico, el `alt` de la imagen es «maquina», lleva el sello «Cupón
-creado con EcoCupon» y falla la hidratación. `[HV]`
+creado con Ecocupon» y falla la hidratación. `[HV]`
 
 ---
 

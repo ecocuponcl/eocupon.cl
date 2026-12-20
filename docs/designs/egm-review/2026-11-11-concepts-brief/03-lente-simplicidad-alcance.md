@@ -75,7 +75,7 @@ no depende de ninguna decisión, y por eso debería ir primera.
 `[OR]` sobre `[HV]`
 El competidor real es **no hacer nada**, que es gratis y ya está funcionando. El
 brief no menciona ni una vez qué hace hoy el comercio en lugar de contratar
-EcoCupon.
+Ecocupon.
 
 **Z13 — La lectura del panel de Reveniu precede a todo.** `[DP]`
 Es el paso 0 y no aparece en la secuencia.

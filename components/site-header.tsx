@@ -15,7 +15,7 @@ export function SiteHeader({ action }: SiteHeaderProps) {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
             <Leaf className="h-6 w-6 text-primary-foreground" />
           </div>
-          <span className="hidden text-xl font-bold text-foreground sm:inline">EcoCupon.cl</span>
+          <span className="hidden text-xl font-bold text-foreground sm:inline">Ecocupon.cl</span>
         </Link>
 
         <div className="flex items-center gap-2">

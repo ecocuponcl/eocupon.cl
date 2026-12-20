@@ -1,6 +1,6 @@
 # Pruebas funcionales (Playwright)
 
-Suite de flujos de EcoCupon. `playwright.config.ts` levanta el servidor con
+Suite de flujos de Ecocupon. `playwright.config.ts` levanta el servidor con
 `pnpm dev` y reutiliza uno ya en marcha en `http://localhost:3000`.
 
 ## Ejecutar
