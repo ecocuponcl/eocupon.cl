@@ -3,6 +3,7 @@
 .main h1 {font-size:clamp(2.45rem,5.1vw,5rem);margin-block:1.25rem}
 .main h2 {font-size:clamp(2rem,3.6vw,3.6rem);max-width:22ch;margin-bottom:2rem}
 .main p {max-width:51ch}
+.main .note {margin-top:.8rem;padding-left:.8rem;border-left:2px solid #9fcc2e;color:#52685b;font-size:.92rem;line-height:1.5}
 .hero {display:grid;grid-template-columns:1.1fr 1fr;align-items:center;gap:5%}
 .kicker {font-size:.8rem;letter-spacing:.11em;text-transform:uppercase;font-weight:700;color:#276045}
 .actions {display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-top:2rem;font-weight:650}

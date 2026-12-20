@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useState } from "react";
-import { Instagram, Store, Mail } from "lucide-react";
 import s from "./connect.module.css";
 import { SITE_URL } from "@/lib/site-url";
 
@@ -195,13 +195,22 @@ export default function Connect() {
           return (
             <article key={a.provider} className={s.card}>
               <div className={s.providerHead}>
-                <span
-                  className={`${s.providerLogo} ${shop ? s.jumpsellerLogo : omn ? s.omnisendLogo : s.instagramLogo}`}
-                  aria-hidden="true"
-                >
-                  {shop ? <Store size={21} strokeWidth={2.2} /> : omn ? <Mail size={21} strokeWidth={2.2} /> : <Instagram size={21} strokeWidth={2.2} />}
-                </span>
-                <h2>{shop ? "Jumpseller" : omn ? "Omnisend" : "Instagram"}</h2>
+                {shop || omn ? (
+                  <Image
+                    src={shop ? "/integrations/jumpseller.svg" : "/integrations/omnisend.svg"}
+                    alt={shop ? "Jumpseller" : "Omnisend"}
+                    width={shop ? 142 : 124}
+                    height={34}
+                    className={s.wordmark}
+                  />
+                ) : (
+                  <div className={`${s.providerLogo} ${s.instagramLogo}`} aria-hidden="true">
+                    <Image src="/integrations/instagram.svg" alt="" width={21} height={21} />
+                  </div>
+                )}
+                <h2 className={shop || omn ? s.srOnly : undefined}>
+                  {shop ? "Jumpseller" : omn ? "Omnisend" : "Instagram"}
+                </h2>
               </div>
               <p className={s.description}>
                 {shop

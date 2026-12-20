@@ -1,10 +1,11 @@
 import Link from "next/link"
+import Image from "next/image"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia, EmptyContent } from "@/components/ui/empty"
-import { AlertCircle, Plus, Ticket, Eye, QrCode, Instagram, ArrowRight, Store, Mail } from "lucide-react"
+import { AlertCircle, Plus, Ticket, Eye, QrCode, ArrowRight } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
 
 export default async function DashboardPage() {
@@ -102,45 +103,79 @@ export default async function DashboardPage() {
       <section aria-labelledby="integrations-title" className="space-y-3">
         <div>
           <h2 id="integrations-title" className="text-lg font-semibold text-foreground">Conexiones comerciales</h2>
-          <p className="text-sm text-muted-foreground">Administra tus tiendas, canales sociales y herramientas de marketing desde Ecocupon.</p>
+          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Conecta el catálogo de tu tienda, prepara promociones para Instagram y QR, y usa Omnisend para comunicar eventos de cupón con el consentimiento del cliente.</p>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card className="border-border">
+        <div className="grid items-stretch gap-4 lg:grid-cols-3">
+          <Card className="h-full border-emerald-200 bg-emerald-50/40">
             <CardContent className="flex h-full flex-col gap-4 p-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><Store className="h-5 w-5" aria-hidden="true" /></div>
-                <h3 className="font-semibold text-foreground">Jumpseller</h3>
+              <div className="flex min-h-10 items-center">
+                <Image src="/integrations/jumpseller.svg" alt="Jumpseller" width={142} height={34} className="h-8 w-auto max-w-full object-contain object-left" />
+                <h3 className="sr-only">Jumpseller</h3>
               </div>
-              <p className="flex-1 text-sm text-muted-foreground">Conecta tu tienda e importa productos, precios y variantes para preparar promociones.</p>
-              <Button asChild variant="outline" className="w-full justify-between">
-                <Link href="/integraciones#comercios">Conectar tienda<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              <p className="text-sm leading-6 text-muted-foreground">Trae a Ecocupon los productos de tu tienda para preparar promociones con la información que ya tienes.</p>
+              <ul className="flex-1 list-disc space-y-2 pl-5 text-sm text-foreground/80">
+                <li>Productos, precios, SKU y variantes</li>
+                <li>Selección del producto al crear el cupón</li>
+                <li>Jumpseller conserva stock y catálogo maestro</li>
+              </ul>
+              <Button asChild variant="outline" className="mt-auto w-full justify-between border-emerald-200 bg-white">
+                <Link href="/integraciones#comercios">Administrar tienda<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
               </Button>
             </CardContent>
           </Card>
-          <Card className="border-border">
+          <Card className="h-full border-rose-200 bg-rose-50/40">
             <CardContent className="flex h-full flex-col gap-4 p-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-600"><Instagram className="h-5 w-5" aria-hidden="true" /></div>
+              <div className="flex min-h-10 items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-white ring-1 ring-rose-100">
+                  <Image src="/integrations/instagram.svg" alt="" width={23} height={23} />
+                </span>
                 <h3 className="font-semibold text-foreground">Instagram</h3>
               </div>
-              <p className="flex-1 text-sm text-muted-foreground">Vincula una cuenta profesional para compartir las imágenes de tus promociones.</p>
-              <Button asChild variant="outline" className="w-full justify-between">
-                <Link href="/integraciones#comercios">Conectar Instagram<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              <p className="text-sm leading-6 text-muted-foreground">Usa Instagram para mostrar tus productos y dirigir a las personas a tu tienda o a una promoción Ecocupon.</p>
+              <ul className="flex-1 list-disc space-y-2 pl-5 text-sm text-foreground/80">
+                <li>Cuenta profesional vinculada</li>
+                <li>Enlace de promoción y QR para compartir</li>
+                <li>Publicación e insights sujetos a permisos de Meta</li>
+              </ul>
+              <Button asChild variant="outline" className="mt-auto w-full justify-between border-rose-200 bg-white">
+                <Link href="/integraciones#comercios">Ver conexión Instagram<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
               </Button>
             </CardContent>
           </Card>
-          <Card className="border-border">
+          <Card className="h-full border-lime-200 bg-lime-50/40">
             <CardContent className="flex h-full flex-col gap-4 p-5">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Mail className="h-5 w-5" aria-hidden="true" /></div>
-                <h3 className="font-semibold text-foreground">Omnisend</h3>
+              <div className="flex min-h-10 items-center">
+                <Image src="/integrations/omnisend.svg" alt="Omnisend" width={124} height={36} className="h-9 w-auto max-w-full object-contain object-left" />
+                <h3 className="sr-only">Omnisend</h3>
               </div>
-              <p className="flex-1 text-sm text-muted-foreground">Configura el envío de eventos de activación y canje respetando el consentimiento de email.</p>
-              <Button asChild variant="outline" className="w-full justify-between">
-                <Link href="/integraciones#comercios">Configurar Omnisend<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+              <p className="text-sm leading-6 text-muted-foreground">Relaciona las promociones de Ecocupon con el marketing por email del comercio.</p>
+              <ul className="flex-1 list-disc space-y-2 pl-5 text-sm text-foreground/80">
+                <li>Eventos de activación y canje</li>
+                <li>Envío solo con consentimiento de email</li>
+                <li>Clave cifrada y usada desde el servidor</li>
+              </ul>
+              <Button asChild variant="outline" className="mt-auto w-full justify-between border-lime-200 bg-white">
+                <Link href="/integraciones#comercios">Administrar Omnisend<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
               </Button>
             </CardContent>
           </Card>
+        </div>
+        <div className="rounded-2xl border border-border bg-muted/40 p-4 sm:p-5">
+          <p className="mb-3 text-sm font-semibold text-foreground">Un flujo, con cada sistema en su lugar</p>
+          <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["01", "Producto", "Jumpseller"],
+              ["02", "Promoción", "Ecocupon"],
+              ["03", "Difusión", "Instagram o QR"],
+              ["04", "Resultado", "Visitas y canjes"],
+            ].map(([number, title, detail]) => (
+              <div key={number} className="rounded-xl border border-border/70 bg-background px-3 py-3">
+                <span className="mr-2 text-xs font-bold text-primary">{number}</span>
+                <span className="font-medium text-foreground">{title}</span>
+                <p className="mt-1 pl-7 text-xs text-muted-foreground">{detail}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 

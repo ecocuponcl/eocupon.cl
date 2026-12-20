@@ -9,9 +9,9 @@ import { SITE_URL } from "@/lib/site-url"
 import styles from "./commerce.module.css"
 
 export const metadata = pageMetadata({
-  title: "Ecocupon · Stickers QR, descuentos y fidelización",
+  title: "Ecocupon · Jumpseller, Instagram y stickers QR",
   absoluteTitle: true, path: "/",
-  description: "Crea cupones digitales para tu comercio. Pon un sticker QR en vitrinas, productos o envíos y mide los canjes de cada promoción.",
+  description: "Conecta tu catálogo de Jumpseller, prepara promociones para Instagram y mide visitas y canjes con cupones digitales y stickers QR de Ecocupon.",
   image: {url: SITE_URL+"/fotos/mercado-stand-in.jpg",alt:"Comercios en un mercado al aire libre"},
 })
 
@@ -42,12 +42,13 @@ export default function HomePage() {
     <main className={"eco-container "+styles.main}>
       <section className={styles.hero}>
         <div>
-          <p className={styles.kicker}>Stickers QR para comercios</p>
-          <h1>Convierte cada sticker en una oportunidad de venta.</h1>
-          <p>Conecta tus productos y espacios con descuentos y recompensas. Tus clientes escanean el QR y tú puedes ver cuántos canjean el beneficio.</p>
+          <p className={styles.kicker}>Jumpseller + Instagram · Stickers QR para comercios</p>
+          <h1>Empieza a vender en Instagram con Jumpseller.</h1>
+          <p>Con Jumpseller puedes sincronizar tu catálogo con Meta y llevar a tus clientes a comprar en tu tienda online. Ecocupon suma promociones digitales y stickers QR para medir visitas, cupones obtenidos y canjes.</p>
+          <p className={styles.note}>En Chile, dirige el tráfico a tu tienda online y atiende consultas por tus canales habituales. Las funciones de Shops, etiquetas y anuncios dependen de la elegibilidad y aprobación de Meta.</p>
           <div className={styles.actions}>
-            <Link className="eco-btn eco-btn--primary" href="/auth/registro">Crear mi primer cupón</Link>
-            <Link className="eco-btn eco-btn--quiet" href="/stickers">Comprar stickers QR ↗</Link>
+            <Link className="eco-btn eco-btn--primary" href="/integraciones#comercios">Conectar Jumpseller</Link>
+            <Link className="eco-btn eco-btn--quiet" href="/auth/registro">Crear mi primer cupón</Link>
           </div>
         </div>
         <div className={styles.photo}>
