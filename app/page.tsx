@@ -9,9 +9,9 @@ import { SITE_URL } from "@/lib/site-url"
 import styles from "./commerce.module.css"
 
 export const metadata = pageMetadata({
-  title: "Ecocupon · Instagram, cupones y clientes",
+  title: "Campaña de Navidad · Ecocupon",
   absoluteTitle: true, path: "/",
-  description: "Convierte seguidores en clientes. Crea cupones digitales gratis, compártelos por Instagram o WhatsApp y mide visitas y canjes con Ecocupon. No necesitas tienda online.",
+  description: "Impulsa tus ventas navideñas. Convierte seguidores de Instagram en clientes con cupones digitales, stickers QR y medición de cupones obtenidos y canjeados. Comienza gratis, sin tienda online.",
   image: {url: SITE_URL+"/fotos/mercado-stand-in.jpg",alt:"Comercios en un mercado al aire libre"},
 })
 
@@ -42,10 +42,11 @@ export default function HomePage() {
     <main className={"eco-container "+styles.main}>
       <section className={styles.hero}>
         <div>
-          <p className={styles.kicker}>Instagram + cupones + clientes</p>
-          <h1>Convierte seguidores en clientes y clientes en compradores frecuentes.</h1>
-          <p>Crea una promoción digital, compártela en Instagram o WhatsApp y suma stickers QR en tu local. Tus clientes obtienen el beneficio y tú puedes medir visitas, cupones y canjes.</p>
-          <p className={styles.note}>Comienza sin tienda online ni catálogo. Si ya vendes con Jumpseller, puedes conectarlo después para importar tus productos.</p>
+          <p className={styles.kicker}>Campaña de Navidad</p>
+          <h1>¡Impulsa tus ventas navideñas!</h1>
+          <p>Convierte seguidores de Instagram en clientes con cupones de descuento.</p>
+          <p>Crea promociones digitales, compártelas en Instagram y WhatsApp, utiliza stickers QR y mide los cupones obtenidos y canjeados.</p>
+          <p className={styles.note}>Comienza gratis con Ecocupon. No necesitas una tienda online.</p>
           <div className={styles.actions}>
             <Link className="eco-btn eco-btn--primary" href="/auth/registro">Crear mi cuenta gratis</Link>
             <Link className="eco-btn eco-btn--quiet" href="/cuponera">Explorar cupones</Link>
