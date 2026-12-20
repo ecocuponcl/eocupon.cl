@@ -9,9 +9,9 @@ import { SITE_URL } from "@/lib/site-url"
 import styles from "./commerce.module.css"
 
 export const metadata = pageMetadata({
-  title: "Ecocupon · Jumpseller, Instagram y stickers QR",
+  title: "Ecocupon · Instagram, cupones y clientes",
   absoluteTitle: true, path: "/",
-  description: "Conecta tu catálogo de Jumpseller, prepara promociones para Instagram y mide visitas y canjes con cupones digitales y stickers QR de Ecocupon.",
+  description: "Convierte seguidores en clientes. Crea cupones digitales gratis, compártelos por Instagram o WhatsApp y mide visitas y canjes con Ecocupon. No necesitas tienda online.",
   image: {url: SITE_URL+"/fotos/mercado-stand-in.jpg",alt:"Comercios en un mercado al aire libre"},
 })
 
@@ -42,13 +42,13 @@ export default function HomePage() {
     <main className={"eco-container "+styles.main}>
       <section className={styles.hero}>
         <div>
-          <p className={styles.kicker}>Jumpseller + Instagram · Stickers QR para comercios</p>
-          <h1>Empieza a vender en Instagram con Jumpseller.</h1>
-          <p>Con Jumpseller puedes sincronizar tu catálogo con Meta y llevar a tus clientes a comprar en tu tienda online. Ecocupon suma promociones digitales y stickers QR para medir visitas, cupones obtenidos y canjes.</p>
-          <p className={styles.note}>En Chile, dirige el tráfico a tu tienda online y atiende consultas por tus canales habituales. Las funciones de Shops, etiquetas y anuncios dependen de la elegibilidad y aprobación de Meta.</p>
+          <p className={styles.kicker}>Instagram + cupones + clientes</p>
+          <h1>Convierte seguidores en clientes y clientes en compradores frecuentes.</h1>
+          <p>Crea una promoción digital, compártela en Instagram o WhatsApp y suma stickers QR en tu local. Tus clientes obtienen el beneficio y tú puedes medir visitas, cupones y canjes.</p>
+          <p className={styles.note}>Comienza sin tienda online ni catálogo. Si ya vendes con Jumpseller, puedes conectarlo después para importar tus productos.</p>
           <div className={styles.actions}>
-            <Link className="eco-btn eco-btn--primary" href="/integraciones#comercios">Conectar Jumpseller</Link>
-            <Link className="eco-btn eco-btn--quiet" href="/auth/registro">Crear mi primer cupón</Link>
+            <Link className="eco-btn eco-btn--primary" href="/auth/registro">Crear mi cuenta gratis</Link>
+            <Link className="eco-btn eco-btn--quiet" href="/cuponera">Explorar cupones</Link>
           </div>
         </div>
         <div className={styles.photo}>
@@ -57,9 +57,9 @@ export default function HomePage() {
         </div>
       </section>
       <section className={styles.steps} aria-label="Cómo funciona">
-        <div><strong>01 · Conecta</strong>Vincula el QR a tu cupón digital.</div>
-        <div><strong>02 · Incentiva</strong>Define el descuento y sus condiciones.</div>
-        <div><strong>03 · Mide</strong>Revisa las visitas y los canjes por cupón.</div>
+        <div><strong>01 · Crea</strong>Define tu beneficio, vigencia y condiciones.</div>
+        <div><strong>02 · Comparte</strong>Publícalo en Instagram, WhatsApp o con un sticker QR.</div>
+        <div><strong>03 · Fideliza</strong>Registra obtenciones y canjes; sincroniza emails autorizados con Omnisend.</div>
       </section>
       <section className={styles.uses}>
         <h2>¿Dónde pondrías tu primer sticker?</h2>
@@ -67,12 +67,12 @@ export default function HomePage() {
           <Link key={title} href={href}><strong>{title} ↗</strong>{body}</Link>)}</div>
       </section>
       <section className={styles.bottom}>
-        <h2>De la primera compra a la próxima visita.</h2>
+        <h2>Instagram atrae. Ecocupon incentiva. Omnisend ayuda a fidelizar.</h2>
+        <p>El cliente puede solicitar el cupón sin compartir su email. Si acepta recibir novedades del comercio, Ecocupon registra el consentimiento y puede enviar el contacto autorizado a Omnisend. Social Capture de Omnisend es una opción avanzada de pago.</p>
         <div className={styles.actions}>
+          <Link href="/auth/registro">Crear mi cuenta gratis →</Link>
+          <Link href="/integraciones">Ver integraciones opcionales →</Link>
           <Link href="/cuponera">Explorar cupones →</Link>
-          <Link href="/planes">Ver planes →</Link>
-          <Link href="/creative">Creative · En desarrollo →</Link>
-          <Link href="/integraciones">Integraciones · Piloto →</Link>
         </div>
       </section>
     </main>

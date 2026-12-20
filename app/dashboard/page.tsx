@@ -103,7 +103,7 @@ export default async function DashboardPage() {
       <section aria-labelledby="integrations-title" className="space-y-3">
         <div>
           <h2 id="integrations-title" className="text-lg font-semibold text-foreground">Conexiones comerciales</h2>
-          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Conecta el catálogo de tu tienda, prepara promociones para Instagram y QR, y usa Omnisend para comunicar eventos de cupón con el consentimiento del cliente.</p>
+          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">Empieza creando cupones y compartiéndolos desde Instagram, WhatsApp o QR. No necesitas una tienda online: conecta Jumpseller u Omnisend solo si ya los usas.</p>
         </div>
         <div className="grid items-stretch gap-4 lg:grid-cols-3">
           <Card className="h-full border-emerald-200 bg-emerald-50/40">
@@ -112,7 +112,7 @@ export default async function DashboardPage() {
                 <Image src="/integrations/jumpseller.svg" alt="Jumpseller" width={142} height={34} className="h-8 w-auto max-w-full object-contain object-left" />
                 <h3 className="sr-only">Jumpseller</h3>
               </div>
-              <p className="text-sm leading-6 text-muted-foreground">Trae a Ecocupon los productos de tu tienda para preparar promociones con la información que ya tienes.</p>
+              <p className="text-sm leading-6 text-muted-foreground">Opcional. Si ya vendes en Jumpseller, importa tus productos para preparar promociones con la información que tienes.</p>
               <ul className="flex-1 list-disc space-y-2 pl-5 text-sm text-foreground/80">
                 <li>Productos, precios, SKU y variantes</li>
                 <li>Selección del producto al crear el cupón</li>
@@ -131,7 +131,7 @@ export default async function DashboardPage() {
                 </span>
                 <h3 className="font-semibold text-foreground">Instagram</h3>
               </div>
-              <p className="text-sm leading-6 text-muted-foreground">Usa Instagram para mostrar tus productos y dirigir a las personas a tu tienda o a una promoción Ecocupon.</p>
+              <p className="text-sm leading-6 text-muted-foreground">Comparte promociones de Ecocupon con tus seguidores y llévalos al cupón o a tu tienda. La conexión profesional habilita funciones sujetas a permisos de Meta.</p>
               <ul className="flex-1 list-disc space-y-2 pl-5 text-sm text-foreground/80">
                 <li>Cuenta profesional vinculada</li>
                 <li>Enlace de promoción y QR para compartir</li>
@@ -148,7 +148,7 @@ export default async function DashboardPage() {
                 <Image src="/integrations/omnisend.svg" alt="Omnisend" width={124} height={36} className="h-9 w-auto max-w-full object-contain object-left" />
                 <h3 className="sr-only">Omnisend</h3>
               </div>
-              <p className="text-sm leading-6 text-muted-foreground">Relaciona las promociones de Ecocupon con el marketing por email del comercio.</p>
+              <p className="text-sm leading-6 text-muted-foreground">Opcional. Sincroniza a Omnisend los eventos y emails que el cliente autorizó compartir. Social Capture de Omnisend requiere un plan de pago compatible.</p>
               <ul className="flex-1 list-disc space-y-2 pl-5 text-sm text-foreground/80">
                 <li>Eventos de activación y canje</li>
                 <li>Envío solo con consentimiento de email</li>
@@ -164,7 +164,7 @@ export default async function DashboardPage() {
           <p className="mb-3 text-sm font-semibold text-foreground">Un flujo, con cada sistema en su lugar</p>
           <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ["01", "Producto", "Jumpseller"],
+              ["01", "Entrada", "Instagram, QR o tienda opcional"],
               ["02", "Promoción", "Ecocupon"],
               ["03", "Difusión", "Instagram o QR"],
               ["04", "Resultado", "Visitas y canjes"],
