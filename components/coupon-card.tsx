@@ -5,7 +5,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Download, Share2, MessageCircle, Copy, Check, Eye, Trash2, Globe, Pencil, QrCode } from "lucide-react"
+import { Download, Share2, MessageCircle, Copy, Check, Eye, Globe, Pencil, QrCode } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,11 +31,10 @@ interface CouponCardProps {
   coupon: Coupon
   showActions?: boolean
   previewFrom: CouponDashboardSource
-  onDelete?: () => void
   onTogglePublic?: () => void
 }
 
-export function CouponCard({ coupon, showActions, previewFrom, onDelete, onTogglePublic }: CouponCardProps) {
+export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }: CouponCardProps) {
   const [copied, setCopied] = useState(false)
 
   const handleCopyLink = () => {
@@ -111,16 +110,16 @@ export function CouponCard({ coupon, showActions, previewFrom, onDelete, onToggl
             {coupon.shares_count} compartidos
           </span>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="flex-1 gap-1" onClick={handleDownload} aria-label="Descargar cupón">
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" size="sm" className="min-w-0 gap-1" onClick={handleDownload}>
             <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">Descargar</span>
+            <span>Descargar</span>
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" className="flex-1 gap-1" aria-label="Compartir">
+              <Button size="sm" className="min-w-0 gap-1">
                 <Share2 className="h-4 w-4" />
-                <span className="hidden sm:inline">Compartir</span>
+                <span>Compartir</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -150,45 +149,29 @@ export function CouponCard({ coupon, showActions, previewFrom, onDelete, onToggl
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {showActions && (
-            <>
+        </div>
+        {showActions && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Button variant="outline" size="sm" className={onTogglePublic ? "min-w-0 gap-1" : "col-span-2 min-w-0 gap-1"} asChild>
+              <Link href={`/dashboard/${coupon.id}/editar`}>
+                <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Editar</span>
+              </Link>
+            </Button>
+            {onTogglePublic ? (
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-1"
-                asChild
-              >
-                <Link href={`/dashboard/${coupon.id}/editar`}>
-                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">Editar</span>
-                  <span className="sr-only sm:hidden">Editar cupón</span>
-                </Link>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1 text-destructive hover:text-destructive"
+                className="min-w-0 gap-1"
                 onClick={onTogglePublic}
                 aria-label={coupon.is_public ? "Ocultar de la cuponera" : "Publicar en la cuponera"}
               >
-                <Globe className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {coupon.is_public ? "Ocultar" : "Publicar"}
-                </span>
+                <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{coupon.is_public ? "Ocultar" : "Publicar"}</span>
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="gap-1 text-destructive hover:text-destructive"
-                onClick={onDelete}
-                aria-label="Eliminar cupón"
-              >
-                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Borrar</span>
-              </Button>
-            </>
-          )}
-        </div>
+            ) : null}
+          </div>
+        )}
         {showActions && (
           <Link href={`/dashboard/${coupon.id}/validar`} className="mt-3 block">
             <Button variant="outline" size="sm" className="w-full gap-2">

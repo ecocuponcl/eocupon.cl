@@ -10,8 +10,18 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { AlertCircle, ArrowLeft, Save, Loader2 } from "lucide-react"
+import { AlertCircle, ArrowLeft, Save, Loader2, Trash2 } from "lucide-react"
 import Link from "next/link"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 // Genera la URL de la imagen igual que en /dashboard/crear
 function buildImageUrl(
@@ -66,9 +76,12 @@ export default function EditarCuponPage() {
   })
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(!invalidId)
+  const [couponLoaded, setCouponLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     if (invalidId) return
@@ -108,6 +121,7 @@ export default function EditarCuponPage() {
         is_public: data.is_public ?? false,
         max_total_redemptions: data.max_total_redemptions ? String(data.max_total_redemptions) : "",
       })
+      setCouponLoaded(true)
       setLoading(false)
     }
 
@@ -169,6 +183,59 @@ export default function EditarCuponPage() {
       setError(err instanceof Error ? err.message : "Error al guardar")
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (invalidId || deleting) return
+    setError(null)
+    setDeleting(true)
+    try {
+      const supabase = createClient()
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user) {
+        router.replace("/auth/login")
+        return
+      }
+
+      const { data: deleted, error: deleteError } = await supabase
+        .from("coupons")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .select("id")
+        .maybeSingle()
+      if (deleteError) throw deleteError
+      if (!deleted) throw new Error("No se encontró el cupón o ya no te pertenece")
+
+      if (logoUrl) {
+        try {
+          const marker = "/storage/v1/object/public/logos/"
+          const path = new URL(logoUrl).pathname.split(marker)[1]
+          if (path) {
+            const storagePath = decodeURIComponent(path)
+            const stillUsed = await supabase
+              .from("coupons")
+              .select("id")
+              .eq("user_id", user.id)
+              .eq("logo_url", logoUrl)
+              .limit(1)
+            if (!stillUsed.error && !stillUsed.data?.length && storagePath.startsWith(user.id + "/")) {
+              await supabase.storage.from("logos").remove([storagePath])
+            }
+          }
+        } catch (storageError) {
+          console.error("No se pudo limpiar el logo del cupón:", storageError)
+        }
+      }
+
+      setDeleteDialogOpen(false)
+      router.replace("/dashboard/mis-cupones")
+      router.refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo eliminar el cupón")
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -366,6 +433,55 @@ export default function EditarCuponPage() {
           </FieldGroup>
         </CardContent>
       </Card>
+
+      {couponLoaded && (
+      <>
+      <section className="rounded-xl border border-destructive/30 bg-destructive/5 p-5 sm:p-6" aria-labelledby="danger-zone-title">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 id="danger-zone-title" className="font-semibold text-destructive">Eliminar cupón</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Elimina este cupón, sus instancias y su historial de canjes. Las publicaciones ya difundidas en otras plataformas no se retiran automáticamente.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full shrink-0 gap-2 border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+            onClick={() => setDeleteDialogOpen(true)}
+            disabled={deleting}
+          >
+            <Trash2 className="h-4 w-4" />
+            Eliminar cupón
+          </Button>
+        </div>
+      </section>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={(open) => !deleting && setDeleteDialogOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar este cupón?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Se eliminará permanentemente <strong>“{form.title || "este cupón"}”</strong>, sus instancias y el historial de canjes. Las publicaciones ya enviadas a Instagram u otras plataformas seguirán allí y tendrás que retirarlas por separado. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                event.preventDefault()
+                void handleDelete()
+              }}
+            >
+              {deleting ? "Eliminando…" : "Sí, eliminar cupón"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      </>
+      )}
     </div>
   )
 }

@@ -11,16 +11,6 @@ import { Button } from "@/components/ui/button"
 import { AlertCircle, Plus, Search, Filter } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 
 interface Coupon {
   id: string
@@ -42,8 +32,6 @@ export default function MisCuponesPage() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [error, setError] = useState<string | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<Coupon | null>(null)
-  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -77,44 +65,6 @@ export default function MisCuponesPage() {
     coupon.business_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     coupon.coupon_code.toLowerCase().includes(searchTerm.toLowerCase())
   )
-
-  const handleDeleteConfirm = async () => {
-    if (!pendingDelete) return
-    setError(null)
-    setDeleting(true)
-
-    const supabase = createClient()
-
-    // Borrar el logo de Storage antes de borrar el cupón
-    if (pendingDelete.logo_url) {
-      try {
-        // La URL tiene formato: .../storage/v1/object/public/logos/{userId}/{timestamp}.{ext}
-        const urlParts = pendingDelete.logo_url.split("/logos/")
-        if (urlParts.length === 2) {
-          await supabase.storage.from("logos").remove([urlParts[1]])
-        }
-      } catch (storageErr) {
-        // No bloqueamos el borrado del cupón si falla el logo
-        console.error("No se pudo borrar el logo:", storageErr)
-      }
-    }
-
-    const { error } = await supabase
-      .from("coupons")
-      .delete()
-      .eq("id", pendingDelete.id)
-
-    if (error) {
-      setError("No se pudo eliminar el cupón.")
-      setDeleting(false)
-      setPendingDelete(null)
-      return
-    }
-
-    setCoupons(coupons.filter(c => c.id !== pendingDelete.id))
-    setDeleting(false)
-    setPendingDelete(null)
-  }
 
   const handleTogglePublic = async (id: string, isPublic: boolean) => {
     setError(null)
@@ -213,7 +163,6 @@ export default function MisCuponesPage() {
                 <CouponCard
                   coupon={coupon}
                   previewFrom="mis-cupones"
-                  onDelete={() => setPendingDelete(coupon)}
                   onTogglePublic={() => handleTogglePublic(coupon.id, coupon.is_public)}
                   showActions
                 />
@@ -224,30 +173,6 @@ export default function MisCuponesPage() {
           })}
         </div>
       )}
-
-      {/* Diálogo de confirmación de borrado */}
-      <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar este cupón?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Se eliminará permanentemente el cupón{" "}
-              <span className="font-semibold">&quot;{pendingDelete?.title}&quot;</span>{" "}
-              y su imagen. Esta acción no se puede deshacer.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteConfirm}
-              disabled={deleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleting ? "Eliminando…" : "Sí, eliminar"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   )
 }
