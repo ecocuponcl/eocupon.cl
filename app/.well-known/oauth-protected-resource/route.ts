@@ -49,6 +49,10 @@ export function GET() {
 
     // La documentación de las herramientas disponibles.
     resource_documentation: `${SITE_URL}/integraciones`,
+
+    // La pantalla de consentimiento de Ecocupon (configurada en Supabase).
+    // Supabase redirige aquí durante el flujo de autorización OAuth.
+    authorization_ui: `${SITE_URL}/oauth/consent`,
   }
 
   return Response.json(metadata, {
