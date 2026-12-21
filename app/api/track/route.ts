@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { allowTrack } from "@/lib/rate-limit"
 
 // ---------------------------------------------------------------------------
 // POST /api/track
@@ -31,6 +32,13 @@ export async function POST(req: NextRequest) {
 
   if (!coupon_id || !UUID_RE.test(coupon_id)) {
     return NextResponse.json({ error: "coupon_id inválido" }, { status: 400 })
+  }
+
+  // Rate limit antes de tocar la base: valida el cupón con formato correcto,
+  // así la clave por IP+cupón solo se gasta en peticiones bien formadas.
+  const rate = await allowTrack(req, coupon_id)
+  if (!rate.allowed) {
+    return NextResponse.json({ error: "Demasiadas solicitudes" }, { status: 429 })
   }
 
   if (event === "visit") {
