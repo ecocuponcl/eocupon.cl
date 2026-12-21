@@ -5,6 +5,7 @@ import {
   dispatchOmnisendActivated,
   loadOmnisendAccount,
 } from "@/lib/connect/omnisend"
+import { allowInstance } from "@/lib/rate-limit"
 
 // Activa una instancia de cupón para un consumidor.
 // No requiere sesión de consumidor: el UUID del cupón actúa como capacidad.
@@ -18,6 +19,10 @@ import {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export async function GET(req: NextRequest) {
+  const rate = await allowInstance(req, "GET")
+  if (!rate.allowed) {
+    return NextResponse.json({ marketing_email_enabled: false }, { status: 429 })
+  }
   const couponId = req.nextUrl.searchParams.get("coupon_id") || ""
   if (!UUID_RE.test(couponId))
     return NextResponse.json({ marketing_email_enabled: false }, { status: 400 })
@@ -56,6 +61,15 @@ function computeExpiresAt(
 }
 
 export async function POST(req: NextRequest) {
+  // Rate limit antes de cualquier lectura o escritura de la base.
+  const rate = await allowInstance(req, "POST")
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Demasiadas activaciones seguidas. Espera un minuto." },
+      { status: 429 },
+    )
+  }
+
   // 1. Leer y validar el body
   let body: { visit?: string; coupon_id?: string; consumer_name?: string; consumer_phone?: string; consumer_email?: string; marketing_opt_in?: boolean }
   try {
