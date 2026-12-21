@@ -23,7 +23,7 @@ const plans = [
   {
     name: "Instagram",
     description: "Crea promociones y publícalas en redes",
-    price: "$9.900",
+    price: "$9.000",
     suffix: "/mes + IVA",
     note: "7 días de prueba al registrarte, sin tarjeta",
     features: [

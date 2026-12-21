@@ -195,10 +195,10 @@ export default async function DashboardPage() {
                 <SubscribeButton planKey="pro" label="Activar Instagram" price={FLOW_PLANS.pro.mensual!.amount} />
               )}
               {plan === "free" && profile?.rut && (
-                <SubscribeButton planKey="pro" label="Instagram · $9.900/mes" price={FLOW_PLANS.pro.mensual!.amount} />
+                <SubscribeButton planKey="pro" label={`Instagram · $${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes`} price={FLOW_PLANS.pro.mensual!.amount} />
               )}
               {(plan === "free" || plan === "pro") && profile?.rut && (
-                <SubscribeButton planKey="business" label="Jumpseller · $29.900/mes" price={FLOW_PLANS.business.mensual!.amount} />
+                <SubscribeButton planKey="business" label={`Jumpseller · $${FLOW_PLANS.business.mensual!.amount.toLocaleString("es-CL")}/mes`} price={FLOW_PLANS.business.mensual!.amount} />
               )}
               {!profile?.rut && (
                 <Link href="/dashboard/cuenta">
