@@ -15,7 +15,7 @@ const channels = {
 };
 type Channel = keyof typeof channels;
 type Account = {
-  provider: "jumpseller" | "instagram" | "omnisend";
+  provider: "jumpseller" | "instagram" | "omnisend" | "publora";
   label?: string;
   enabled: boolean;
   synced?: string;
@@ -54,24 +54,36 @@ type Data = {
     redeemed: number;
   }[];
 };
-const anonymous: Account[] = [
-  { provider: "jumpseller", enabled: false },
-  { provider: "instagram", enabled: false },
-  { provider: "omnisend", enabled: true },
-];
 
-/** Mínimo de plan para cada proveedor. Omnisend no tiene requisito. */
+/** Tarjetas visibles: Publora, Instagram, Jumpseller. Omnisend oculto en UI. */
+const VISIBLE_PROVIDERS: Array<"jumpseller" | "instagram" | "publora"> = [
+  "instagram",
+  "jumpseller",
+  "publora",
+];
 const PROVIDER_PLAN_REQUIRED: Record<string, PlanType | null> = {
   instagram: "pro",
   jumpseller: "business",
+  publora: "pro",
   omnisend: null,
 };
-const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2 };
+const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 };
+const PLAN_DISPLAY: Record<PlanType, string> = {
+  free: "Básica",
+  pro: "Instagram",
+  business: "Jumpseller",
+  agencia: "Agencia",
+};
 function planAllows(userPlan: PlanType, required: PlanType | null) {
   if (!required) return true;
   return PLAN_RANK[userPlan] >= PLAN_RANK[required];
 }
-const PLAN_LABEL: Record<PlanType, string> = { free: "Gratis", pro: "Pro", business: "Business" };
+
+const anonymous: Account[] = [
+  { provider: "instagram", enabled: false },
+  { provider: "jumpseller", enabled: false },
+  { provider: "publora", enabled: false },
+];
 
 export default function Connect() {
   const [data, setData] = useState<Data | null>();
@@ -182,8 +194,9 @@ export default function Connect() {
         <li><span>3</span><strong>Promociona</strong><small>Crea el cupón y compártelo</small></li>
       </ol>
       <div className={s.grid}>
-        {(data?.accounts || anonymous).map((a) => {
+        {(data?.accounts.filter(a => VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])) || anonymous).map((a) => {
           const shop = a.provider === "jumpseller";
+          const pub = a.provider === "publora";
           const omn = a.provider === "omnisend";
           const required = PROVIDER_PLAN_REQUIRED[a.provider];
           const allowed = planAllows(userPlan, required);
@@ -192,31 +205,28 @@ export default function Connect() {
           return (
             <article key={a.provider} className={s.card}>
               <div className={s.providerHead}>
-                {shop || omn ? (
-                  <Image
-                    src={shop ? "/integrations/jumpseller.svg" : "/integrations/omnisend.svg"}
-                    alt={shop ? "Jumpseller" : "Omnisend"}
-                    width={shop ? 142 : 124}
-                    height={34}
-                    className={s.wordmark}
-                  />
+                {shop ? (
+                  <Image src="/integrations/jumpseller.svg" alt="Jumpseller" width={142} height={34} className={s.wordmark} />
+                ) : pub ? (
+                  <span className={s.publoraWordmark}>Publora</span>
+                ) : omn ? (
+                  <Image src="/integrations/omnisend.svg" alt="Omnisend" width={124} height={34} className={s.wordmark} />
                 ) : (
                   <div className={`${s.providerLogo} ${s.instagramLogo}`} aria-hidden="true">
                     <Image src="/integrations/instagram.svg" alt="" width={21} height={21} />
                   </div>
                 )}
-                <h2 className={shop || omn ? s.srOnly : undefined}>
-                  {shop ? "Jumpseller" : omn ? "Omnisend" : "Instagram"}
+                <h2 className={(shop || pub || omn) ? s.srOnly : undefined}>
+                  {shop ? "Jumpseller" : pub ? "Publora" : omn ? "Omnisend" : "Instagram"}
                 </h2>
-                {/* Badge de plan requerido */}
                 {required && (
                   <span
                     className={allowed ? s.badgeAllowed : s.badgeLocked}
                     title={allowed
-                      ? `Disponible en tu plan ${PLAN_LABEL[userPlan]}`
-                      : `Requiere plan ${PLAN_LABEL[required]}`}
+                      ? `Incluido en tu plan ${PLAN_DISPLAY[userPlan]}`
+                      : `Incluido en el plan ${PLAN_DISPLAY[required]}`}
                   >
-                    {PLAN_LABEL[required]}
+                    {PLAN_DISPLAY[required]}
                   </span>
                 )}
               </div>
@@ -224,9 +234,11 @@ export default function Connect() {
               <p className={s.description}>
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
-                  : omn
-                    ? "Envía eventos de activación y canje a la cuenta Omnisend del comercio, respetando el consentimiento de email."
-                    : "Vincula una cuenta profesional para publicar cupones y consultar su alcance."}
+                  : pub
+                    ? "Publica tus cupones en Instagram y otras redes desde Ecocupon, sin salir del panel."
+                    : omn
+                      ? "Envía eventos de activación y canje a tu cuenta Omnisend respetando el consentimiento."
+                      : "Vincula tu cuenta profesional para publicar cupones y consultar el alcance."}
               </p>
 
               {/* Tarjeta conectada */}
@@ -245,21 +257,21 @@ export default function Connect() {
                   <p className={s.syncInfo}>
                     {shop
                       ? data?.count + " productos y variantes"
-                      : omn
-                        ? "Consentimiento y eventos de cupones"
+                      : pub || omn
+                        ? "Publicaciones y eventos de contenido"
                         : data?.posts.filter((p) => p.status === "published").length + " publicaciones"}{" "}
                     ·{" "}
                     {a.synced
-                      ? (omn ? "Verificada " : "Última sincronización ") +
+                      ? (pub || omn ? "Verificada " : "Última sincronización ") +
                         new Date(a.synced).toLocaleString("es-CL")
-                      : omn
-                        ? "La API key se usa solo desde el servidor"
+                      : pub || omn
+                        ? "Las credenciales se usan solo desde el servidor"
                         : "Primera sincronización pendiente"}
                   </p>
                   {a.issue && <p role="alert">{a.issue}</p>}
                   <div className={`${s.row} ${s.cardActions}`}>
                     <button disabled={busy || a.busy} onClick={() => run(a.provider + "/sync")}>
-                      {omn ? "Verificar" : "Sincronizar"}
+                      {pub || omn ? "Verificar" : "Sincronizar"}
                     </button>
                     <button disabled={busy || a.busy} onClick={() => run(a.provider + "/disconnect")}>
                       Desconectar
@@ -280,16 +292,17 @@ export default function Connect() {
                 <div className={s.planGate}>
                   <p className={s.planGateMsg}>
                     {shop
-                      ? "Conectar Jumpseller es exclusivo del plan Business."
-                      : "Conectar Instagram requiere plan Pro o Business."}
+                      ? "Conectar Jumpseller es parte del plan Jumpseller o Agencia."
+                      : pub
+                        ? "Publicar con Publora requiere el plan Instagram o superior."
+                        : "Conectar Instagram requiere el plan Instagram o superior."}
                   </p>
                   <Link href="/precios" className={s.planGateLink}>
                     Ver planes y precios →
                   </Link>
                 </div>
 
-              /* Proveedor disponible pero no conectado (OAuth) */
-              ) : a.enabled && !omn ? (
+              ) : a.enabled && !omn && !pub ? (
                 <button
                   disabled={busy}
                   className={s.primaryAction}
@@ -298,14 +311,33 @@ export default function Connect() {
                   {shop ? "Conectar tienda" : "Conectar Instagram"}
                 </button>
 
-              /* Omnisend disponible pero no conectado */
+              ) : pub && a.enabled ? (
+                /* Publora: conexión por API key (igual que Omnisend en backend) */
+                <div className={s.search}>
+                  <label htmlFor="publora-key">API key de Publora</label>
+                  <input
+                    id="publora-key"
+                    type="password"
+                    autoComplete="new-password"
+                    value={omnisendKey}
+                    onChange={(event) => setOmnisendKey(event.target.value)}
+                    placeholder="Pega la API key desde publora.com → API"
+                  />
+                  <small>Se cifra en el servidor. Genera tu clave en publora.com → API y pégala aquí.</small>
+                  <button
+                    disabled={busy || omnisendKey.trim().length < 16}
+                    onClick={() => run("publora/connect", undefined, omnisendKey.trim())}
+                  >
+                    Guardar conexión
+                  </button>
+                </div>
+
               ) : a.enabled && omn ? null
 
-              /* Proveedor no configurado en el servidor */
               : (
                 <>
                   <strong className={s.pending}>Pendiente de configuración</strong>
-                  {!omn && !shop && (
+                  {!omn && !shop && !pub && (
                     <p>
                       El inicio de sesión oficial de Meta se habilitará cuando termine la configuración de la aplicación Ecocupon.
                     </p>

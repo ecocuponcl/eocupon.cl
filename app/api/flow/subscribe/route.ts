@@ -4,8 +4,10 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import {
   ensureCustomer,
   ensurePlan,
+  FLOW_PLANS,
   isBillingPeriod,
   isFlowCommerceInactive,
+  isPaidPlan,
   FlowError,
   startCardRegister,
 } from "@/lib/flow"
@@ -14,6 +16,9 @@ import {
  * Primer paso de la suscripción: crea (o reutiliza) el plan y el cliente en
  * Flow y devuelve la URL donde el comercio enrola su tarjeta. Al volver, Flow
  * llama a /api/flow/registro y ahí recién se crea la suscripción.
+ *
+ * El cuerpo trae { plan, period }: plan ∈ instagram(=pro) | jumpseller(=business),
+ * period ∈ mensual | anual (anual solo para el plan Instagram).
  */
 export async function POST(request: Request) {
   const supabase = await createClient()
@@ -31,9 +36,19 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null)
-  const period = body?.period
-  if (!isBillingPeriod(period)) {
-    return NextResponse.json({ error: "Elige un plan mensual o anual." }, { status: 400 })
+  const plan = body?.plan ?? "pro"
+  const period = body?.period ?? "mensual"
+  if (!isPaidPlan(plan) || !isBillingPeriod(period)) {
+    return NextResponse.json(
+      { error: "Elige un plan válido y su periodo." },
+      { status: 400 },
+    )
+  }
+  if (!FLOW_PLANS[plan][period]) {
+    return NextResponse.json(
+      { error: "Ese plan se contrata solo con pago mensual." },
+      { status: 400 },
+    )
   }
 
   const { data: profile } = await supabase
@@ -50,7 +65,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await ensurePlan(period)
+    await ensurePlan(plan, period)
     const customerId = await ensureCustomer(user, profile.flow_customer_id)
 
     if (customerId !== profile.flow_customer_id) {
@@ -61,7 +76,15 @@ export async function POST(request: Request) {
       if (error) throw new Error(`No se pudo guardar el cliente de Flow: ${error.message}`)
     }
 
-    const url = await startCardRegister(customerId, period)
+    // El plan objetivo queda guardado: registro y callback lo usan para otorgar
+    // instagram (pro) o jumpseller (business) según lo contratado.
+    const { error: planError } = await admin
+      .from("profiles")
+      .update({ flow_plan: plan })
+      .eq("id", user.id)
+    if (planError) throw new Error(`No se pudo guardar el plan elegido: ${planError.message}`)
+
+    const url = await startCardRegister(customerId, plan, period)
     return NextResponse.json({ url })
   } catch (error) {
     if (error instanceof FlowError && isFlowCommerceInactive(error)) {

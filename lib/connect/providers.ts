@@ -8,7 +8,7 @@ import {
 } from "node:crypto";
 import { SITE_URL } from "@/lib/site-url";
 
-export type Provider = "jumpseller" | "instagram" | "omnisend";
+export type Provider = "jumpseller" | "instagram" | "omnisend" | "publora";
 export type Hook = { event: string; key: string; id?: number };
 export type Credentials = {
   token: string;
@@ -80,6 +80,7 @@ export class Failure extends Error {
   }
 }
 export function ready(p: Provider) {
+  if (p === "publora") return !!(env.CONNECT_KEY && env.PUBLORA_API_KEY)
   return !!(
     env.CONNECT_KEY &&
     (p === "omnisend"

@@ -6,6 +6,7 @@ import {
   flowCall,
   flowDate,
   isBillingPeriod,
+  isPaidPlan,
   type FlowCardStatus,
   type FlowSubscription,
 } from "@/lib/flow"
@@ -68,7 +69,11 @@ async function handle(request: Request) {
   }
 
   const period = url.searchParams.get("periodo")
-  if (!token || !isBillingPeriod(period)) {
+  const plan = url.searchParams.get("plan") ?? "pro"
+  if (!token || !isBillingPeriod(period) || !isPaidPlan(plan)) {
+    return NextResponse.redirect(new URL("/dashboard/cuenta?estado=error", url), 303)
+  }
+  if (!FLOW_PLANS[plan][period]) {
     return NextResponse.redirect(new URL("/dashboard/cuenta?estado=error", url), 303)
   }
 
@@ -85,7 +90,7 @@ async function handle(request: Request) {
 
     const { data: profile } = await admin
       .from("profiles")
-      .select("id, flow_subscription_id")
+      .select("id, flow_subscription_id, flow_plan")
       .eq("flow_customer_id", card.customerId)
       .maybeSingle()
 
@@ -103,20 +108,21 @@ async function handle(request: Request) {
 
     const subscription = await flowCall<FlowSubscription>(
       "subscription/create",
-      { planId: FLOW_PLANS[period].planId, customerId: card.customerId },
+      { planId: FLOW_PLANS[plan]![period]!.planId, customerId: card.customerId },
       "POST",
     )
 
-    // El id se guarda siempre: el callback lo necesita para resolver al comercio.
+    // El id y el plan contratado se guardan siempre: el callback los necesita
+    // para resolver al comercio y para otorgar el plan correcto en cada cobro.
     const { error: saveError } = await admin
       .from("profiles")
-      .update({ billing_period: period, flow_subscription_id: subscription.subscriptionId })
+      .update({ billing_period: period, flow_plan: plan, flow_subscription_id: subscription.subscriptionId })
       .eq("id", profile.id)
 
     if (saveError) throw new Error(saveError.message)
 
-    // Sin primera factura pagada no se otorga Pro: el periodo lo confirmará el
-    // callback cuando Flow cobre, o quedará en prueba/free si la tarjeta falla.
+    // Sin primera factura pagada no se otorga el plan: el periodo lo confirmará
+    // el callback cuando Flow cobre, o quedará en prueba/interno si la tarjeta falla.
     const end = subscription.period_end || subscription.next_invoice_date
     const paidUntil = subscription.invoices?.[0]?.status === 1 && end ? flowDate(end) : null
 
@@ -126,7 +132,7 @@ async function handle(request: Request) {
 
     const { error: planError } = await admin
       .from("profiles")
-      .update({ plan_type: "pro", plan_ends_at: paidUntil.toISOString() })
+      .update({ plan_type: plan, plan_ends_at: paidUntil.toISOString() })
       .eq("id", profile.id)
 
     if (planError) throw new Error(planError.message)

@@ -32,7 +32,7 @@ export async function readEffectivePlan(
  * Lanza si el plan efectivo no cumple el mínimo requerido.
  * Jerarquía: free < pro < business
  */
-const RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2 }
+const RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
 
 export async function requirePlan(
   supabase: AnySupabaseClient,

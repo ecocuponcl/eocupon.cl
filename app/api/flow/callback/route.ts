@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import {
-  FLOW_PLANS,
+  flowAmounts,
   flowCall,
   flowDate,
   type FlowPaymentStatus,
@@ -23,7 +23,7 @@ import {
  * aviso, el pago se inserta una sola vez y el periodo no se alarga dos veces.
  */
 
-const PROFILE_FIELDS = "id, billing_period, plan_ends_at, flow_subscription_id"
+const PROFILE_FIELDS = "id, billing_period, plan_ends_at, flow_subscription_id, flow_plan"
 
 /** Suscripción que Flow codifica en `commerceOrder` de los cobros de plan. */
 function subscriptionFromOrder(value: string | null | undefined): string | null {
@@ -36,10 +36,8 @@ function subscriptionFromOrder(value: string | null | undefined): string | null 
  * configurado. Así, cambiar un precio no invalida los cobros de los planes que
  * ya existen en Flow, y un cargo suelto de verificación de tarjeta se ignora.
  */
-function amountMatches(subscription: FlowSubscription, amount: number): boolean {
-  const configured = Object.values(FLOW_PLANS).map((plan) => plan.amount)
-  const invoiced = (subscription.invoices ?? []).map((invoice) => Number(invoice.amount))
-  return [...configured, ...invoiced].includes(amount)
+function amountMatches(amount: number): boolean {
+  return flowAmounts().includes(amount)
 }
 
 function escapeLike(value: string): string {
@@ -83,6 +81,7 @@ export async function POST(request: Request) {
       billing_period: string | null
       plan_ends_at: string | null
       flow_subscription_id: string | null
+      flow_plan: string | null
     } | null = null
 
     const notifiedSubscription =
@@ -128,7 +127,7 @@ export async function POST(request: Request) {
 
     const paid = Number(payment.amount)
 
-    if (!Number.isFinite(paid) || !amountMatches(subscription, paid)) {
+    if (!Number.isFinite(paid) || !amountMatches(paid)) {
       console.warn("[flow] monto que no calza con el plan", {
         userId: profile.id,
         received: payment.amount,
@@ -180,9 +179,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, ignored: "period" })
     }
 
+    // El plan otorgado es el contratado en el checkout (flow_plan); por
+    // compatibilidad, una suscripción antigua sin flow_plan sigue otorgando
+    // el plan Instagram (pro).
+    const grantedPlan =
+      profile.flow_plan === "pro" || profile.flow_plan === "business" || profile.flow_plan === "agencia"
+        ? profile.flow_plan
+        : "pro"
+
     const { error: updateError } = await admin
       .from("profiles")
-      .update({ plan_type: "pro", plan_ends_at: parsed.toISOString() })
+      .update({ plan_type: grantedPlan, plan_ends_at: parsed.toISOString() })
       .eq("id", profile.id)
 
     if (updateError) throw new Error(updateError.message)
