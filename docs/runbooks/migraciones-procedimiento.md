@@ -286,3 +286,25 @@ drop function if exists public.effective_plan_for(uuid);
 ```
 
 Sin pérdida de datos en ningún paso.
+
+---
+
+# Registro 2026-12-21 — `20261220230000_rate_limits.sql` (aplicada)
+
+Aplicada con el flujo normal rehabilitado: `supabase db push --linked --yes`.
+El dry-run previo listó únicamente esta migración.
+
+Verificación post-aplicación:
+
+- Tabla `public.rate_limit_hits` presente (RLS activo, service_role only).
+- RPC `public.check_rate_limit(text, bigint, integer)`: EXECUTE denegado a
+  `anon`, concedido a `service_role`.
+- Semántica en vivo: primera llamada con tope 1 devuelve `true`, la segunda
+  `false` (fila de prueba `smoke:audit` eliminada después).
+- Endpoint en producción: ráfaga de 23 POST a `/api/track` con el mismo
+  `coupon_id` produjo 20 respuestas 200 y luego 429 (tope por defecto 20/min
+  por IP+cupón). Una petición aislada con otro cupón y un GET de
+  `/api/coupon-instance` siguieron respondiendo 200 con su payload habitual.
+
+Las filas que la ráfaga dejó en `rate_limit_hits` expiran y se podan solas al
+cabo de una hora (poda oportunista de la RPC); no requieren limpieza manual.
