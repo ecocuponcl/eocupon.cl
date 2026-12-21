@@ -33,19 +33,25 @@ import { readEffectivePlan } from "@/lib/plan-gate";
 //   omnisend   → sin restricción de plan
 // ---------------------------------------------------------------------------
 async function assertProviderPlan(supabase: any, uid: string, p: Provider): Promise<void> {
-  if (p === "omnisend") return; // sin restricción
+  if (p === "omnisend") return; // sin restricción de plan
 
   const plan = await readEffectivePlan(supabase, uid);
 
   if (p === "instagram" && plan === "free") {
     throw new Failure(
-      "Conectar Instagram requiere plan Pro o Business. Actualiza tu plan en Mi cuenta.",
+      "Conectar Instagram requiere el plan Instagram o superior. Actualiza tu plan en Mi cuenta.",
       403,
     );
   }
-  if (p === "jumpseller" && plan !== "business") {
+  if (p === "jumpseller" && plan !== "business" && plan !== "agencia") {
     throw new Failure(
-      "Conectar Jumpseller es exclusivo del plan Business. Actualiza tu plan en Mi cuenta.",
+      "Conectar Jumpseller requiere el plan Jumpseller o Agencia. Actualiza tu plan en Mi cuenta.",
+      403,
+    );
+  }
+  if (p === "publora" && plan === "free") {
+    throw new Failure(
+      "La publicación social con Publora requiere el plan Instagram o superior.",
       403,
     );
   }
@@ -58,7 +64,7 @@ const json = (data: unknown, status = 200) =>
     status,
     headers: { "Cache-Control": "private, no-store" },
   });
-const providers: Provider[] = ["jumpseller", "instagram", "omnisend"];
+const providers: Provider[] = ["jumpseller", "instagram", "omnisend", "publora"];
 const oauthProviders: Provider[] = ["jumpseller", "instagram"];
 async function image(id: string) {
   const post = checked(

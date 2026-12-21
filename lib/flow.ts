@@ -134,25 +134,64 @@ export function flowDate(value: string): Date | null {
 }
 
 /** Precios y planes. El monto se puede mover por entorno sin tocar código. */
-export const FLOW_PLANS = {
-  mensual: {
-    planId: "ecocupon-pro-mensual",
-    name: "Ecocupon Pro mensual",
-    amount: Number(process.env.FLOW_PRICE_MONTHLY ?? 9000),
-    interval: 3,
-  },
-  anual: {
-    planId: "ecocupon-pro-anual",
-    name: "Ecocupon Pro anual",
-    amount: Number(process.env.FLOW_PRICE_ANNUAL ?? 80000),
-    interval: 4,
-  },
-} as const
+export type PaidPlan = "pro" | "business"
+export type BillingPeriod = "mensual" | "anual"
 
-export type BillingPeriod = keyof typeof FLOW_PLANS
+export function isPaidPlan(value: unknown): value is PaidPlan {
+  return value === "pro" || value === "business"
+}
 
 export function isBillingPeriod(value: unknown): value is BillingPeriod {
   return value === "mensual" || value === "anual"
+}
+
+/**
+ * Planes de pago de Ecocupon en Flow. Los slugs internos se conservan para no
+ * reescribir suscripciones vigentes ni el esquema:
+ *   pro      → plan Instagram ($9.900/mes)
+ *   business → plan Jumpseller ($29.900/mes)
+ * El plan Agencia se contrata por WhatsApp y se otorga con código de plan.
+ * El periodo anual solo existe para el plan Instagram (precio vigente).
+ */
+export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
+  planId: string
+  name: string
+  amount: number
+  interval: 3 | 4
+}>>> = {
+  pro: {
+    mensual: {
+      planId: "ecocupon-instagram-mensual",
+      name: "Ecocupon Instagram mensual",
+      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_MONTHLY ?? 9900),
+      interval: 3,
+    },
+    anual: {
+      planId: "ecocupon-instagram-anual",
+      name: "Ecocupon Instagram anual",
+      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_ANNUAL ?? 99000),
+      interval: 4,
+    },
+  },
+  business: {
+    mensual: {
+      planId: "ecocupon-jumpseller-mensual",
+      name: "Ecocupon Jumpseller mensual",
+      amount: Number(process.env.FLOW_PRICE_JUMPSELLER_MONTHLY ?? 29900),
+      interval: 3,
+    },
+  },
+}
+
+/** Todos los importes configurados: la validación del callback los acepta. */
+export function flowAmounts(): number[] {
+  const amounts: number[] = []
+  for (const periods of Object.values(FLOW_PLANS)) {
+    for (const entry of Object.values(periods)) {
+      if (entry) amounts.push(entry.amount)
+    }
+  }
+  return amounts
 }
 
 export interface FlowCustomer {
@@ -192,12 +231,18 @@ export interface FlowPaymentStatus {
 }
 
 /** Crea el plan si todavía no existe en la cuenta de Flow. */
-export async function ensurePlan(period: BillingPeriod): Promise<(typeof FLOW_PLANS)[BillingPeriod]> {
-  const plan = FLOW_PLANS[period]
+export async function ensurePlan(
+  plan: PaidPlan,
+  period: BillingPeriod,
+): Promise<NonNullable<(typeof FLOW_PLANS)[PaidPlan][BillingPeriod]>> {
+  const entry = FLOW_PLANS[plan]?.[period]
+  if (!entry) {
+    throw new Error(`El plan ${plan} no ofrece el periodo ${period}.`)
+  }
 
   try {
-    await flowCall("plans/get", { planId: plan.planId })
-    return plan
+    await flowCall("plans/get", { planId: entry.planId })
+    return entry
   } catch (error) {
     // Un problema de cuenta, conectividad o servidor no es un plan faltante.
     // No intentar otro POST cuando Flow rechaza la cuenta o el GET falla.
@@ -207,18 +252,18 @@ export async function ensurePlan(period: BillingPeriod): Promise<(typeof FLOW_PL
   await flowCall(
     "plans/create",
     {
-      planId: plan.planId,
-      name: plan.name,
-      amount: plan.amount,
+      planId: entry.planId,
+      name: entry.name,
+      amount: entry.amount,
       currency: "CLP",
-      interval: plan.interval,
+      interval: entry.interval,
       interval_count: 1,
       urlCallback: `${SITE_URL}/api/flow/callback`,
     },
     "POST",
   )
 
-  return plan
+  return entry
 }
 
 /** Id del cliente en Flow; se crea una sola vez por usuario. */
@@ -245,13 +290,14 @@ export async function ensureCustomer(
 /** URL de Flow donde el cliente enrola su tarjeta. */
 export async function startCardRegister(
   customerId: string,
+  plan: PaidPlan,
   period: BillingPeriod,
 ): Promise<string> {
   const register = await flowCall<FlowCardRegister>(
     "customer/register",
     {
       customerId,
-      url_return: `${SITE_URL}/api/flow/registro?periodo=${period}`,
+      url_return: `${SITE_URL}/api/flow/registro?periodo=${period}&plan=${plan}`,
     },
     "POST",
   )

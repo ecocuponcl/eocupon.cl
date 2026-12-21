@@ -15,40 +15,23 @@ import {
 export const metadata = pageMetadata({
   title: "Planes y precios",
   description:
-    "Planes de Ecocupon para comercios: empieza gratis y sube a Pro o Business cuando lo necesites.",
+    "Planes de Ecocupon para comercios: Instagram, Jumpseller y Agencia, con cupones y publicación social incluida.",
   path: "/precios",
 })
 
 const plans = [
   {
-    name: "Gratis",
-    description: "Para empezar a probar",
-    price: "$0",
-    suffix: "/mes",
-    note: "7 días de Pro al registrarte, sin tarjeta",
-    features: [
-      "3 cupones por mes",
-      "Imagen con QR y código",
-      "Compartir por WhatsApp",
-      "Cuponera pública",
-    ],
-    cta: "Comenzar gratis",
-    href: "/auth/registro",
-    external: false,
-    featured: false,
-  },
-  {
-    name: "Pro",
-    description: "Para negocios en crecimiento",
-    price: "$9.000",
+    name: "Instagram",
+    description: "Crea promociones y publícalas en redes",
+    price: "$9.900",
     suffix: "/mes + IVA",
-    note: "o $80.000 al año + IVA (2 meses gratis)",
+    note: "7 días de prueba al registrarte, sin tarjeta",
     features: [
-      "50 cupones por mes",
-      "Logo de tu negocio en el cupón",
-      "Tarjeta de premios para fidelizar",
-      "Cuponera pública",
-      "Soporte por WhatsApp",
+      "Creación de contenido promocional",
+      "Piezas gráficas y cupones con QR",
+      "Enlaces compartibles por WhatsApp",
+      "Publicación social con Publora",
+      "Estado de cada publicación",
     ],
     cta: "Suscribirme",
     href: "/dashboard/cuenta",
@@ -56,21 +39,39 @@ const plans = [
     featured: true,
   },
   {
-    name: "Business",
-    description: "Para empresas y agencias",
-    price: "$29.990",
+    name: "Jumpseller",
+    description: "Tu ecommerce conectado a la promoción",
+    price: "$29.900",
     suffix: "/mes + IVA",
     note: "",
     features: [
-      "Cupones ilimitados",
-      "Cupones con tu logo",
-      "Tarjeta de premios para fidelizar",
-      "Atención por WhatsApp",
-      "Acompañamiento personalizado",
-      "Soporte dedicado",
+      "Todo lo del plan Instagram",
+      "Conexión con Jumpseller",
+      "Catálogo sincronizado",
+      "Cupones asociados a productos",
+      "Publicación con Publora incluida",
+      "Seguimiento de publicaciones",
     ],
-    cta: "Contactar ventas",
-    href: "https://wa.me/56979540471?text=Hola,%20me%20interesa%20el%20plan%20Business%20de%20Ecocupon",
+    cta: "Suscribirme",
+    href: "/dashboard/cuenta",
+    external: false,
+    featured: false,
+  },
+  {
+    name: "Agencia",
+    description: "Gestión promocional para varios comercios",
+    price: "$59.900",
+    suffix: "/mes + IVA",
+    note: "",
+    features: [
+      "Todo lo del plan Jumpseller",
+      "Panel para administrar comercios",
+      "Publicaciones por comercio",
+      "Separación de datos y permisos",
+      "Acompañamiento personalizado",
+    ],
+    cta: "Consultar disponibilidad",
+    href: "https://wa.me/56979540471?text=Hola,%20me%20interesa%20el%20plan%20Agencia%20de%20Ecocupon",
     external: true,
     featured: false,
   },
@@ -91,7 +92,7 @@ const faq = [
   },
   {
     q: "¿Necesito tarjeta para la prueba?",
-    a: "No. Al registrarte tienes 7 días de Pro sin tarjeta, y al terminar sigues en el plan Gratis.",
+    a: "No. Al registrarte tienes días de prueba del plan Instagram sin tarjeta.",
   },
 ]
 
@@ -99,7 +100,7 @@ export default function PreciosPage() {
   const trialEnabled = Boolean(trialCampaignLimit()) && !trialPilotRestricted()
   const visibleFaq = trialEnabled ? faq.map((item) =>
     item.q === "¿Necesito tarjeta para la prueba?"
-      ? { ...item, a: "No. Valida tu correo y recibe un cupón para probar Pro o Business por 30 días. No hay cobro ni renovación automática." }
+      ? { ...item, a: "No. Valida tu correo y recibe un cupón para probar Instagram o Jumpseller. No hay cobro ni renovación automática." }
       : item
   ) : faq
   return (
@@ -142,9 +143,7 @@ export default function PreciosPage() {
                       {plan.price}
                       <small> {plan.suffix}</small>
                     </p>
-                    {trialEnabled && plan.name === "Gratis"
-                      ? <p className="eco-plan__note">Sin costo, sin tarjeta.</p>
-                      : plan.note ? <p className="eco-plan__note">{plan.note}</p> : null}
+                    {plan.note ? <p className="eco-plan__note">{plan.note}</p> : null}
                   </div>
                   <ul className="eco-plan__list">
                     {plan.features.map((feature) => (
@@ -152,13 +151,16 @@ export default function PreciosPage() {
                     ))}
                   </ul>
                   <div className="eco-plan__action gap-2">
-                    {trialEnabled && plan.name !== "Gratis" && (
+                    {trialEnabled && (plan.name === "Instagram" || plan.name === "Jumpseller") && (
                       <>
-                        <Link href={trialPath(null, plan.name === "Pro" ? "pro" : "business")} className="eco-btn eco-trial-cta">
-                          Probar {plan.name} 30 días gratis
+                        <Link
+                          href={trialPath(null, plan.name === "Instagram" ? "pro" : "business")}
+                          className="eco-btn eco-trial-cta"
+                        >
+                          Probar {plan.name} sin tarjeta
                         </Link>
                         <p className="eco-plan__note">
-                          Valida tu correo y recibe el cupón para activar la prueba. Sin tarjeta.
+                          Valida tu correo y recibe el cupón para activar la prueba.
                         </p>
                       </>
                     )}
@@ -170,11 +172,6 @@ export default function PreciosPage() {
                     >
                       {plan.cta}
                     </Link>
-                    {trialEnabled && plan.name === "Gratis" && (
-                      <Link href={trialPath()} className="eco-body text-sm underline underline-offset-2">
-                        Probar Pro o Business por correo
-                      </Link>
-                    )}
                   </div>
                 </div>
               ))}

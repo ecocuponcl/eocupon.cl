@@ -3,29 +3,40 @@
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 
-type Period = "mensual" | "anual"
+type PlanKey = "pro" | "business"
 
+export interface SubscribeOption {
+  key: PlanKey
+  label: string
+  price: number
+}
+
+/**
+ * Botones de suscripción por plan (pago mensual). El periodo anual no se
+ * ofrece en la interfaz hasta definir su precio comercial para el nuevo
+ * modelo; la API de Flow sigue soportándolo para el plan Instagram.
+ */
 export function FlowSubscribe({
-  prices,
+  plans,
   disabled,
 }: {
-  prices: Record<Period, number>
+  plans: SubscribeOption[]
   disabled?: boolean
 }) {
-  const [loading, setLoading] = useState<Period | null>(null)
+  const [loading, setLoading] = useState<PlanKey | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const format = (value: number) => `$${value.toLocaleString("es-CL")}`
 
-  async function start(period: Period) {
-    setLoading(period)
+  async function start(plan: PlanKey) {
+    setLoading(plan)
     setError(null)
 
     try {
       const response = await fetch("/api/flow/subscribe", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ period }),
+        body: JSON.stringify({ plan, period: "mensual" }),
       })
       const json = (await response.json().catch(() => ({}))) as { url?: string; error?: string }
 
@@ -43,21 +54,19 @@ export function FlowSubscribe({
   return (
     <div className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled || loading !== null}
-          onClick={() => start("mensual")}
-        >
-          {loading === "mensual" ? "Abriendo Flow…" : `Mensual · ${format(prices.mensual)}`}
-        </Button>
-        <Button
-          type="button"
-          disabled={disabled || loading !== null}
-          onClick={() => start("anual")}
-        >
-          {loading === "anual" ? "Abriendo Flow…" : `Anual · ${format(prices.anual)}`}
-        </Button>
+        {plans.map((plan) => (
+          <Button
+            key={plan.key}
+            type="button"
+            variant={plan.key === "pro" ? "outline" : "default"}
+            disabled={disabled || loading !== null}
+            onClick={() => start(plan.key)}
+          >
+            {loading === plan.key
+              ? "Abriendo Flow…"
+              : `${plan.label} · ${format(plan.price)}/mes`}
+          </Button>
+        ))}
       </div>
 
       {disabled ? (

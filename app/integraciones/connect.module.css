@@ -339,3 +339,12 @@
   color: #17633f;
   font-weight: 650;
 }
+
+/* ── Publora wordmark (texto hasta que haya SVG oficial) ─────────── */
+.publoraWordmark {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #1a1a2e;
+  line-height: 1;
+}

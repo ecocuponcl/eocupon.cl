@@ -1,11 +1,20 @@
 /**
  * Límites por plan. Fuente única para la interfaz y para el servidor.
  *
- * El límite mensual se aplica además en la base (`0015_plan_limits.sql`),
- * porque el cliente inserta cupones directo contra PostgREST: un chequeo sólo
- * en React se salta con una petición a mano.
+ * Modelo comercial 2026-12-21:
+ *   Plan Instagram  → slug 'pro'      · $9.900/mes
+ *   Plan Jumpseller → slug 'business' · $29.900/mes
+ *   Plan Agencia    → slug 'agencia'  · $59.900/mes (habilitación pendiente)
+ *
+ * 'free' deja de ser una oferta pública. Permanece como estado interno de una
+ * cuenta sin suscripción vigente (o con la prueba vencida) y conserva sus topes
+ * históricos; la interfaz pública ya no lo muestra.
+ *
+ * El límite mensual de cupones se aplica además en la base
+ * (`enforce_plan_limits`), porque el cliente inserta cupones directo contra
+ * PostgREST: un chequeo sólo en React se salta con una petición a mano.
  */
-export type PlanType = "free" | "pro" | "business"
+export type PlanType = "free" | "pro" | "business" | "agencia"
 
 export interface PlanLimits {
   label: string
@@ -15,22 +24,76 @@ export interface PlanLimits {
   logo: boolean
   /** Tarjeta de premios para fidelizar clientes. */
   loyalty: boolean
+  /** Integración de Instagram (conexión y publicación directa). */
+  instagram: boolean
+  /** Integración de Jumpseller (catálogo y cupones por producto). */
+  jumpseller: boolean
+  /** Publicación social mediante la infraestructura de Publora. */
+  publishing: boolean
+  /** Administración de comercios gestionados (Publora Agency). Pendiente. */
+  agencyWorkspace: boolean
 }
 
-/** Días de Pro que recibe una cuenta nueva. */
+/** Días del plan Instagram que recibe una cuenta nueva. */
 export const TRIAL_DAYS = 7
 
 export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
-  free: { label: "Gratis", couponsPerMonth: 3, logo: false, loyalty: false },
-  pro: { label: "Pro", couponsPerMonth: 50, logo: true, loyalty: true },
-  business: { label: "Business", couponsPerMonth: null, logo: true, loyalty: true },
+  free: {
+    label: "Básica",
+    couponsPerMonth: 3,
+    logo: false,
+    loyalty: false,
+    instagram: false,
+    jumpseller: false,
+    publishing: false,
+    agencyWorkspace: false,
+  },
+  pro: {
+    label: "Instagram",
+    couponsPerMonth: 50,
+    logo: true,
+    loyalty: true,
+    instagram: true,
+    jumpseller: false,
+    publishing: true,
+    agencyWorkspace: false,
+  },
+  business: {
+    label: "Jumpseller",
+    couponsPerMonth: null,
+    logo: true,
+    loyalty: true,
+    instagram: true,
+    jumpseller: true,
+    publishing: true,
+    agencyWorkspace: false,
+  },
+  agencia: {
+    label: "Agencia",
+    couponsPerMonth: null,
+    logo: true,
+    loyalty: true,
+    instagram: true,
+    jumpseller: true,
+    publishing: true,
+    agencyWorkspace: false,
+  },
+}
+
+/** Slugs vendibles. `free` no se suscribe: es el estado interno sin plan. */
+export type PaidPlan = "pro" | "business" | "agencia"
+
+export function isPaidPlan(value: unknown): value is PaidPlan {
+  return value === "pro" || value === "business" || value === "agencia"
 }
 
 export function normalizePlan(value: string | null | undefined): PlanType {
-  return value === "pro" || value === "business" ? value : "free"
+  return value === "pro" || value === "business" || value === "agencia"
+    ? value
+    : "free"
 }
 
-/** Un prueba vigente da las funciones de Pro sin cambiar el plan guardado. */
+/** Una prueba vigente da las funciones del plan Instagram sin cambiar el plan guardado. */
 export function effectivePlan(
   value: string | null | undefined,
   trialEndsAt: string | null | undefined,
@@ -38,17 +101,21 @@ export function effectivePlan(
 ): PlanType {
   const plan = normalizePlan(value)
 
-  // Pro y Business son de pago: si el periodo venció, la cuenta opera como free
-  // aunque el plan guardado siga escrito (la misma regla vive en el trigger).
+  // Trial de onboarding: se evalúa primero porque es independiente del plan de
+  // pago. Un comercio que tenía plan de pago, lo dejó vencer, y aún tiene días
+  // de trial, debe poder usarlos (el trial no es una extensión del plan pagado).
+  if (trialEndsAt) {
+    const end = new Date(trialEndsAt).getTime()
+    if (Number.isFinite(end) && end > Date.now()) return "pro"
+  }
+
+  // Los planes de pago vencen a 'free' interno aunque el plan guardado siga
+  // escrito (la misma regla vive en el trigger y en effective_plan_for).
   if (plan !== "free" && planEndsAt) {
     const end = new Date(planEndsAt).getTime()
     if (Number.isFinite(end) && end <= Date.now()) return "free"
   }
 
-  if (trialEndsAt) {
-    const end = new Date(trialEndsAt).getTime()
-    if (Number.isFinite(end) && end > Date.now()) return "pro"
-  }
   return plan
 }
 

@@ -60,7 +60,7 @@ export default async function CuentaPage({
 
       {estado === "activo" ? (
         <div className="rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm">
-          Suscripción activa. Ya puedes usar las funciones de Pro.
+          Suscripción activa. Ya puedes usar las funciones de tu plan.
         </div>
       ) : null}
       {estado === "tarjeta" ? (
@@ -87,31 +87,47 @@ export default async function CuentaPage({
             {planActive && paidUntil
               ? promoActive ? `Prueba de ${PLAN_LIMITS[plan].label} hasta el ${DATE.format(paidUntil)}, sin renovación automática.`
                 : `${PLAN_LIMITS[plan].label}, hasta el ${DATE.format(paidUntil)}${profile?.billing_period ? ` (plan ${profile.billing_period})` : ""}.`
-              : plan === "business" ? "Business."
+              : plan === "business" || plan === "agencia" ? `${PLAN_LIMITS[plan].label}.`
               : plan === "pro" && trialLeft > 0
-                ? `Prueba de Pro: ${trialLeft} ${trialLeft === 1 ? "día" : "días"} restantes.`
-                : "Gratis. Hasta 3 cupones por mes y sin logo en el cupón."}
+                ? `Prueba del plan Instagram: ${trialLeft} ${trialLeft === 1 ? "día" : "días"} restantes.`
+                : "Sin plan contratado. Crea tu primera promoción y sube cuando quieras."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            {plan === "business" ? "Cupones ilimitados y el logo de tu negocio en el cupón."
-              : plan === "pro" ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes y el logo de tu negocio en el cupón.`
-              : "Con Pro: 50 cupones al mes y el logo de tu negocio en el cupón."}
+            {plan === "business" || plan === "agencia"
+              ? "Cupones ilimitados, catálogo de tienda, logo en el cupón y publicación social con Publora."
+              : plan === "pro"
+                ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes, logo en el cupón y publicación social con Publora.`
+                : "Con el plan Instagram: 50 cupones al mes, logo en el cupón y publicación social con Publora."}
           </p>
 
-          {planActive || plan === "business" ? null : (
-            <div>
-              <h2 className="mb-2 text-sm font-medium">Suscribirme a Pro</h2>
+          {planActive || plan === "business" || plan === "agencia" ? null : (
+            <div className="space-y-3">
+              <h2 className="mb-2 text-sm font-medium">Suscribirme</h2>
               <FlowSubscribe
-                prices={{ mensual: FLOW_PLANS.mensual.amount, anual: FLOW_PLANS.anual.amount }}
+                plans={[
+                  { key: "pro", label: "Instagram", price: FLOW_PLANS.pro.mensual!.amount },
+                  { key: "business", label: "Jumpseller", price: FLOW_PLANS.business.mensual!.amount },
+                ]}
                 disabled={!profile?.rut}
               />
+              <p className="text-sm text-muted-foreground">
+                ¿Administrarás promociones de varios comercios?{" "}
+                <a
+                  className="font-semibold text-primary underline underline-offset-2"
+                  href="https://wa.me/56979540471?text=Hola,%20me%20interesa%20el%20plan%20Agencia%20de%20Ecocupon"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Consultar el plan Agencia
+                </a>
+              </p>
             </div>
           )}
-          {campaignLimit && !planActive && plan !== "business" && (
+          {campaignLimit && !planActive && plan !== "business" && plan !== "agencia" && (
             <Link href="/prueba" className="inline-flex text-sm font-semibold text-primary underline">
-              Probar Pro o Business sin tarjeta
+              Probar Instagram o Jumpseller sin tarjeta
             </Link>
           )}
         </CardContent>
@@ -121,8 +137,8 @@ export default async function CuentaPage({
         <CardHeader>
           <CardTitle>Código de prueba</CardTitle>
           <CardDescription>
-            Si te enviamos un código por WhatsApp o correo, canjéalo aquí para activar Pro o
-            Business por unos días, sin tarjeta.
+            Si te enviamos un código por WhatsApp o correo, canjéalo aquí para activar un plan
+            por unos días, sin tarjeta.
           </CardDescription>
         </CardHeader>
         <CardContent>
