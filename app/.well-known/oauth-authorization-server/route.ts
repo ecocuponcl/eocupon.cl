@@ -21,11 +21,9 @@ const SUPABASE_URL = (
 export const dynamic = "force-dynamic"
 
 export function GET() {
-  // Redirigir al discovery oficial de Supabase.
-  // Cuando Supabase OAuth Server esté activo, esto también estará disponible:
-  // ${SUPABASE_URL}/auth/v1/.well-known/oauth-authorization-server
+  // Redirigir al AS metadata de Supabase (RFC 8414 — ahora disponible).
   return Response.redirect(
-    `${SUPABASE_URL}/auth/v1/.well-known/openid-configuration`,
+    `${SUPABASE_URL}/auth/v1/.well-known/oauth-authorization-server`,
     307,
   )
 }
