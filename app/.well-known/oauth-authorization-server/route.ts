@@ -13,9 +13,12 @@
  * los mismos datos.
  */
 
-export const dynamic = "force-static"
+const SUPABASE_URL = (
+  process.env.NEXT_PUBLIC_SUPABASE_URL ??
+  "https://vwjdfyljacoxwabtfoco.supabase.co"
+)
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+export const dynamic = "force-dynamic"
 
 export function GET() {
   // Redirigir al discovery oficial de Supabase.
