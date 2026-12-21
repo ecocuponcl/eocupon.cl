@@ -258,25 +258,20 @@ archivos no idempotentes y abortaría a mitad de camino.
 
 ## Pendiente real: reparar el historial (no es DDL)
 
-Antes del próximo `db push` hay que registrar como aplicadas las migraciones
-cuyos efectos ya existen en remoto. Verificar cada una contra la base y luego:
+**Resuelto el 2026-12-20.** `supabase migration list --linked` mostró el remoto
+alineado hasta `20261220151420` (las divergencias previas ya no estaban), con
+`20261220200000` como única versión sin registrar. Antes de reparar se
+verificaron sus objetos en producción (1 trigger `coupons_plan_limits`,
+`effective_plan_for` presente, 4 policies en `connect_accounts`). Se ejecutó:
 
 ```bash
-supabase migration repair --status applied \
-  0017_program_leads 0018_program_leads_eo_status 0019_program_leads_eo_status_email \
-  0020_loyalty_and_plan_codes 0021_loyalty_reset_clock 0022_program_leads_ciudadano \
-  20261215190911_ecocupon_referral_trial 20261215191121_ecocupon_trial_plan_precedence \
-  20261220045343_creative_assets 20261220045349_creative_generations \
-  20261220045355_creative_usage 20261220045358_creative_links \
-  20261220045400_connect 20261220134028_omnisend_integration \
-  20261220151415_revoke_check_instance_redeemable \
-  20261220151420_connect_products_details \
-  20261220200000_plan_feature_gates --linked
+supabase migration repair --status applied 20261220200000 --linked --yes
 ```
 
-(El nombre exacto de versión es el del archivo sin `.sql`; confirmar con
-`supabase migration list --linked` antes de reparar.) Hasta que eso se haga,
-**cualquier migración nueva se aplica con `db query --remote -f`, igual que esta.**
+Verificación posterior: `migration list --linked` muestra la versión en ambas
+columnas y `supabase db push --linked --dry-run` responde
+`Remote database is up to date.` El flujo normal de migraciones (`db push`)
+queda rehabilitado; el atajo por `db query --remote -f` ya no es necesario.
 
 ## Reversión
 

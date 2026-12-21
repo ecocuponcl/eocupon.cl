@@ -85,6 +85,16 @@ navegador), `FLOW_ENV` (`sandbox` o `production`) y, opcionalmente,
 `FLOW_PRICE_MONTHLY` / `FLOW_PRICE_ANNUAL` para mover los montos sin tocar código.
 Además `DEV_PLAN_EMAIL` y `DEV_PLAN_CODE` (`/dev/plan`, solo para la cuenta dueña).
 
+Rate limiting de `/api/track` y `/api/coupon-instance` (topes por minuto,
+opcionales, con defaults): `RATE_LIMIT_TRACK_COUPON_PER_MIN` (20),
+`RATE_LIMIT_TRACK_IP_PER_MIN` (240), `RATE_LIMIT_INSTANCE_POST_IP_PER_MIN` (10),
+`RATE_LIMIT_INSTANCE_GET_IP_PER_MIN` (240). Diseño y operación en
+`docs/runbooks/rate-limiting.md`; la decisión de mantener `'unsafe-inline'` en la
+CSP está documentada en `docs/runbooks/csp-nonces-evaluacion.md`.
+
+Las correcciones de seguridad de dependencias transitivas viven como `overrides`
+en `pnpm-workspace.yaml` (pnpm 11 ya no lee overrides desde `package.json`).
+
 ## Reglas del proyecto
 
 - **URLs persistidas**: nunca `window.location.origin` para valores que se guardan
