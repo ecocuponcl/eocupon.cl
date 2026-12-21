@@ -1,0 +1,106 @@
+# Activación de OAuth 2.1 MCP — procedimiento
+
+**Estado:** código desplegado en producción · activación manual pendiente  
+**Commit:** `4995b66` (merge PR #4 `feat/mcp-oauth-discovery`)
+
+---
+
+## Qué está desplegado
+
+| Endpoint | Estado |
+|---|---|
+| `GET /.well-known/oauth-protected-resource` | ✅ Activo — devuelve metadata con Supabase como AS |
+| `GET /.well-known/oauth-authorization-server` | ✅ Activo — redirige al OIDC discovery de Supabase |
+| `GET /oauth/authorize` | ✅ Activo — pantalla de consentimiento OAuth |
+| `POST /api/oauth/authorize` | ✅ Activo — procesa la aprobación |
+| `POST /api/mcp/coupons` | 🔒 Responde 404 hasta activar `ECOCUPON_MCP_ENABLED` |
+
+---
+
+## Pasos de activación (en este orden)
+
+### Paso A — Habilitar OAuth Server en Supabase (5 min)
+
+1. Ir a [supabase.com/dashboard/project/vwjdfyljacoxwabtfoco/auth/oauth-server](https://supabase.com/dashboard/project/vwjdfyljacoxwabtfoco/auth/oauth-server)
+2. Activar **OAuth 2.1 Server**
+3. En **Authorization UI URL**, pegar: `https://www.ecocupon.cl/oauth/authorize`
+4. Habilitar **Dynamic Client Registration** (permite que Claude/Kiro/Codex se registren solos)
+5. Guardar
+
+### Paso B — Activar el MCP privado en Vercel (2 min)
+
+1. Ir a [vercel.com/ecocupon/ecocupon.cl/settings/environment-variables](https://vercel.com/ecocupon/ecocupon.cl/settings/environment-variables)
+2. Agregar:
+   ```
+   Name:    ECOCUPON_MCP_ENABLED
+   Value:   true
+   Environment: Production
+   ```
+3. Guardar — Vercel redespliega automáticamente
+
+### Paso C — Verificar
+
+```bash
+BASE_URL=https://www.ecocupon.cl node scripts/test-mcp-oauth.mjs
+```
+
+Resultado esperado: **todos los tests pasan excepto los de token válido real**
+(esos requieren un JWT real de un usuario de Ecocupon).
+
+---
+
+## Prueba manual con un cliente MCP real
+
+### Con Kiro (configuración en `.mcp.json` del proyecto)
+
+```json
+{
+  "mcpServers": {
+    "ecocupon": {
+      "type": "http",
+      "url": "https://www.ecocupon.cl/api/mcp/coupons"
+    }
+  }
+}
+```
+
+Al conectarse, Kiro detectará el 401 con `WWW-Authenticate`, irá al
+`oauth-protected-resource`, descubrirá Supabase como AS, abrirá el
+navegador en `https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/authorize`,
+el usuario entrará a Ecocupon, aprobará en `/oauth/authorize` y el token
+quedará guardado en Kiro.
+
+### Con Claude Code
+
+```bash
+claude mcp add --transport http ecocupon https://www.ecocupon.cl/api/mcp/coupons
+# Claude abre el navegador automáticamente para el login
+```
+
+### Con Codex
+
+```bash
+codex mcp add ecocupon --url https://www.ecocupon.cl/api/mcp/coupons
+codex mcp login ecocupon
+```
+
+---
+
+## Issuer verificado
+
+```
+https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1
+```
+
+Confirmado con `GET /auth/v1/.well-known/openid-configuration` el 2026-12-21.
+
+---
+
+## Revocar acceso de un agente
+
+Una vez que el usuario haya autorizado un agente, puede revocar el acceso desde:
+
+**Dashboard Supabase** → Authentication → Users → [usuario] → Sessions → Revocar
+
+En el futuro se implementará una interfaz de revocación en `/dashboard/cuenta`
+(P2 del roadmap de OAuth).
