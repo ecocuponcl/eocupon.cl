@@ -489,13 +489,67 @@ export async function POST(req: Request) {
   if (msg.method === "tools/list") return ok(id, { tools })
   if (msg.method !== "tools/call") return err(id, -32601, "Method not found")
 
-  // Autenticación: Bearer <supabase_access_token>
+  // ── Autenticación OAuth 2.1 ──────────────────────────────────────────────
+  // La spec MCP 2025-06-18 (RFC 9728) exige:
+  //   - HTTP 401 (no 200) cuando falta o es inválido el Bearer
+  //   - WWW-Authenticate con resource_metadata para que el cliente
+  //     descubra automáticamente el Authorization Server
+  //
+  // resource_metadata apunta a nuestro /.well-known/oauth-protected-resource,
+  // que a su vez declara Supabase Auth como AS.
+  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const RESOURCE_METADATA = `${SITE}/.well-known/oauth-protected-resource`
+
+  function unauthorized(detail: string) {
+    return new Response(
+      JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32001, message: detail } }),
+      {
+        status: 401,
+        headers: {
+          "Content-Type": "application/json",
+          "WWW-Authenticate": `Bearer realm="ecocupon", resource_metadata="${RESOURCE_METADATA}"`,
+        },
+      },
+    )
+  }
+
   const auth = req.headers.get("authorization")
   if (!auth?.startsWith("Bearer "))
-    return err(id, -32001, "Se requiere autenticación: Authorization: Bearer <token>")
+    return unauthorized("Se requiere autenticación: Authorization: Bearer <token>")
 
+  const token = auth.slice(7)
+
+  // Decodificamos el JWT para verificar issuer y expiración antes de llamar
+  // a Supabase (evita una llamada de red innecesaria con tokens malformados).
+  let tokenPayload: Record<string, unknown> | null = null
+  try {
+    const parts = token.split(".")
+    if (parts.length === 3) {
+      tokenPayload = JSON.parse(
+        Buffer.from(parts[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString(),
+      )
+    }
+  } catch {
+    return unauthorized("Token con formato inválido.")
+  }
+
+  // Verificar issuer: debe ser el AS de Supabase de este proyecto.
+  const expectedIssuer = `${SUPABASE_URL}/auth/v1`
+  if (tokenPayload?.iss !== expectedIssuer) {
+    return unauthorized(`Token emitido por un issuer no autorizado. Esperado: ${expectedIssuer}`)
+  }
+
+  // Verificar expiración por adelantado (Supabase también lo hace, pero
+  // devolver un mensaje claro mejora la experiencia del agente).
+  const exp = typeof tokenPayload?.exp === "number" ? tokenPayload.exp : 0
+  if (exp > 0 && exp <= Math.floor(Date.now() / 1000)) {
+    return unauthorized("Token expirado. El agente debe renovarlo con el refresh_token.")
+  }
+
+  // Validar con Supabase (firma criptográfica + RLS).
   const anonDb = createAnonClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       global: { headers: { Authorization: auth } },
@@ -503,9 +557,11 @@ export async function POST(req: Request) {
     },
   )
 
-  const { data: { user } } = await anonDb.auth.getUser(auth.slice(7))
+  const { data: { user } } = await anonDb.auth.getUser(token)
   if (!user)
-    return err(id, -32001, "Token inválido o sesión expirada. Reautentícate.")
+    return unauthorized("Token inválido o sesión expirada. El agente debe reautenticarse.")
+
+  // ── Fin de autenticación ─────────────────────────────────────────────────
 
   // Plan efectivo (leído fresco en cada request)
   const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
