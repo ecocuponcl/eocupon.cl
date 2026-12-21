@@ -146,12 +146,19 @@ export function isBillingPeriod(value: unknown): value is BillingPeriod {
 }
 
 /**
- * Planes de pago de Ecocupon en Flow. Los slugs internos se conservan para no
- * reescribir suscripciones vigentes ni el esquema:
- *   pro      → plan Instagram ($9.900/mes)
- *   business → plan Jumpseller ($29.900/mes)
- * El plan Agencia se contrata por WhatsApp y se otorga con código de plan.
- * El periodo anual solo existe para el plan Instagram (precio vigente).
+ * Planes de pago de Ecocupon en Flow.
+ *
+ * IMPORTANTE: Los planId deben coincidir con los que ya existen en la cuenta de
+ * Flow (o crearse con esos IDs). Los slugs internos de Ecocupon (pro, business)
+ * son distintos de los IDs de Flow: no cambies los planId sin antes asegurarte
+ * de que el plan correspondiente exista en Flow o de borrarlo.
+ *
+ *   pro      → plan Instagram · mensual $9.900 | anual $99.000
+ *              Flow planId legacy: ecocupon-pro-mensual / ecocupon-pro-anual
+ *   business → plan Jumpseller · solo mensual $29.900
+ *              Flow planId: ecocupon-jumpseller-mensual (nuevo, se crea en Flow)
+ *
+ * Los precios se pueden mover por variable de entorno sin tocar código.
  */
 export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
   planId: string
@@ -161,21 +168,21 @@ export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
 }>>> = {
   pro: {
     mensual: {
-      planId: "ecocupon-instagram-mensual",
+      planId: process.env.FLOW_PLAN_ID_INSTAGRAM_MONTHLY ?? "ecocupon-pro-mensual",
       name: "Ecocupon Instagram mensual",
-      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_MONTHLY ?? 9900),
+      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_MONTHLY ?? process.env.FLOW_PRICE_MONTHLY ?? 9900),
       interval: 3,
     },
     anual: {
-      planId: "ecocupon-instagram-anual",
+      planId: process.env.FLOW_PLAN_ID_INSTAGRAM_ANNUAL ?? "ecocupon-pro-anual",
       name: "Ecocupon Instagram anual",
-      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_ANNUAL ?? 99000),
+      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_ANNUAL ?? process.env.FLOW_PRICE_ANNUAL ?? 99000),
       interval: 4,
     },
   },
   business: {
     mensual: {
-      planId: "ecocupon-jumpseller-mensual",
+      planId: process.env.FLOW_PLAN_ID_JUMPSELLER_MONTHLY ?? "ecocupon-jumpseller-mensual",
       name: "Ecocupon Jumpseller mensual",
       amount: Number(process.env.FLOW_PRICE_JUMPSELLER_MONTHLY ?? 29900),
       interval: 3,
@@ -244,9 +251,9 @@ export async function ensurePlan(
     await flowCall("plans/get", { planId: entry.planId })
     return entry
   } catch (error) {
-    // Un problema de cuenta, conectividad o servidor no es un plan faltante.
-    // No intentar otro POST cuando Flow rechaza la cuenta o el GET falla.
-    if (!(error instanceof FlowError) || error.code >= 500) throw error
+    // Código 1001 = plan no existe en Flow: lo creamos.
+    // Cualquier otro error (401, 5xx, red) no es un plan faltante y se propaga.
+    if (!(error instanceof FlowError) || error.code !== 1001) throw error
   }
 
   await flowCall(

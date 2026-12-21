@@ -98,8 +98,16 @@ export async function POST(request: Request) {
     }
     console.error("[flow] no se pudo iniciar la suscripción", {
       providerCode: error instanceof FlowError ? error.code : undefined,
+      providerMessage: error instanceof FlowError ? error.message : undefined,
       errorType: error instanceof Error ? error.name : "UnknownError",
+      plan,
+      period,
     })
-    return NextResponse.json({ error: "No pudimos abrir el pago. Inténtalo más tarde." }, { status: 502 })
+    // Mostrar el error real de Flow si es informativo (no técnico)
+    const userMessage =
+      error instanceof FlowError && error.code < 500
+        ? `Flow rechazó el cobro: ${error.message}`
+        : "No pudimos abrir el pago. Inténtalo más tarde."
+    return NextResponse.json({ error: userMessage }, { status: 502 })
   }
 }
