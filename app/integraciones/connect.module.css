@@ -348,3 +348,39 @@
   color: #1a1a2e;
   line-height: 1;
 }
+
+/* ── Plan bar (usuario autenticado) ─────────────────────────────── */
+.planBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.65rem 1rem;
+  background: #f1f8f2;
+  border: 1px solid #bdd5c7;
+  border-radius: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+.planLabel {
+  font-size: 0.95rem;
+  color: #183f32;
+}
+.planUpgradeLink {
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: #17633f;
+  text-decoration: none;
+  margin-left: auto;
+}
+.planUpgradeLink:hover { text-decoration: underline; }
+
+.loadingMsg {
+  color: #6b7280;
+  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+.loadingCard {
+  color: #9ca3af;
+  font-size: 0.9rem;
+  margin-top: auto;
+}

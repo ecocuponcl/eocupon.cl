@@ -176,6 +176,18 @@ export default function Connect() {
   const offer = data?.offers.find((x) => x.coupon_id === coupon);
   const products = data?.products ?? [];
 
+  // data === undefined: cargando — no mostrar tarjetas aún para no engañar
+  // data === null:      sin sesión — mostrar tarjetas en modo anónimo
+  // data !== null/undefined: sesión activa con estado real
+  const isLoading = data === undefined;
+  const isLoggedOut = data === null;
+  const visibleAccounts =
+    isLoading ? [] :
+    isLoggedOut ? anonymous :
+    data.accounts.filter(a =>
+      VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])
+    );
+
   return (
     <section className={s.panel} id="comercios">
       <div className={s.top}>
@@ -193,14 +205,40 @@ export default function Connect() {
         <li><span>2</span><strong>Elige</strong><small>Importa y selecciona un producto</small></li>
         <li><span>3</span><strong>Promociona</strong><small>Crea el cupón y compártelo</small></li>
       </ol>
+
+      {/* Plan activo del comercio autenticado */}
+      {data && (
+        <div className={s.planBar}>
+          <span className={s.planLabel}>
+            Plan:{" "}
+            <strong>{PLAN_DISPLAY[userPlan]}</strong>
+          </span>
+          {userPlan === "free" && (
+            <Link href="/dashboard/cuenta" className={s.planUpgradeLink}>
+              Ver planes →
+            </Link>
+          )}
+          {(userPlan === "pro" || userPlan === "free") && (
+            <Link href="/dashboard/cuenta" className={s.planUpgradeLink}>
+              {userPlan === "free" ? "Suscribirme al plan Instagram" : "Cambiar a Jumpseller o Agencia"}
+            </Link>
+          )}
+        </div>
+      )}
+
+      {isLoading && (
+        <p className={s.loadingMsg}>Consultando estado de tu cuenta…</p>
+      )}
+
       <div className={s.grid}>
-        {(data?.accounts.filter(a => VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])) || anonymous).map((a) => {
+        {visibleAccounts.map((a) => {
           const shop = a.provider === "jumpseller";
           const pub = a.provider === "publora";
           const omn = a.provider === "omnisend";
           const required = PROVIDER_PLAN_REQUIRED[a.provider];
           const allowed = planAllows(userPlan, required);
-          const planGated = data !== undefined && data !== null && !allowed;
+          // Bloquear por plan solo cuando hay sesión real (not null/undefined)
+          const planGated = !isLoggedOut && !isLoading && !allowed;
 
           return (
             <article key={a.provider} className={s.card}>
@@ -279,12 +317,10 @@ export default function Connect() {
                   </div>
                 </div>
 
-              /* Cargando */
-              ) : data === undefined ? (
-                <span>Consultando estado…</span>
+              ) : isLoading ? (
+                <span className={s.loadingCard}>Consultando…</span>
 
-              /* No autenticado */
-              ) : !data ? (
+              ) : isLoggedOut ? (
                 <Link href="/auth/login">Iniciar sesión para gestionar →</Link>
 
               /* Bloqueado por plan */
