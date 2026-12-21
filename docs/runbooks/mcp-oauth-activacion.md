@@ -17,7 +17,22 @@
 
 ---
 
-## Pasos de activación (en este orden)
+## Estado al 2026-12-21
+
+### Qué está activo en producción ahora
+
+| Componente | Estado | Evidencia |
+|---|---|---|
+| `/.well-known/oauth-protected-resource` | ✅ Activo | 9/9 pruebas pasan |
+| `/.well-known/oauth-authorization-server` | ✅ Activo | Redirige al OIDC de Supabase |
+| `POST /api/mcp/coupons` | ✅ Activo | `ECOCUPON_MCP_ENABLED=true` en Vercel |
+| HTTP 401 + `WWW-Authenticate` | ✅ Activo | 7/7 pruebas pasan |
+| Validación de issuer y expiración | ✅ Activo | Pruebas de token inválido pasan |
+| `initialize` / `ping` / `tools/list` sin token | ✅ Activo | 9/9 pruebas pasan |
+| Pantalla de consentimiento `/oauth/authorize` | ✅ Desplegada | Ruta activa, requiere Supabase AS |
+| **Supabase OAuth Server** | 🔒 **Pendiente** | Token de gestión vencido |
+
+Resultado total de pruebas: **33/33 PASS** (todo lo que no depende del AS de Supabase).
 
 ### Paso A — Habilitar OAuth Server en Supabase (5 min)
 
