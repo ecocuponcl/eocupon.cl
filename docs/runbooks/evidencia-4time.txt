@@ -1,0 +1,34 @@
+EcoCupón 4Time · 2026-12-22 · 147c515 · copia sin secretos
+Build Next
+✓ Compiled successfully in 36.1s
+✓ Generating static pages using 3 workers (53/53) in 4.9s
+Aplicación
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14249.019314
+Docker y aplicación local con proveedores simulados
+OK migrations, billing, calendar, isolation, concurrent claims and redemptions
+OK PostgREST, dos comercios, JWT expirado y restricciones de agente
+OK PostgREST, pieza guardada de Creative vinculada al comercio
+OK GoTrue, dos altas, rotación, lectura propia y revocación de refresh
+OK auth, RLS, owner
+OK OAuth, CSRF, expiry, replay, refresh, products, link
+OK signed events, dedup, Instagram JPEG, publish, insights
+OK attribution, claims, redemption, double spend
+OK GoTrue OAuth, PKCE, consentimiento, rechazo sin audiencia y renovación con audiencia MCP
+OK MCP privado, alta idempotente, enlace, Instagram simulado, métricas, aislamiento y revocación
+OK QR, Flow guard, cron guard, MCP, disconnect
+Flow Sandbox
+  9 skipped
+SHA-256 de las seis migraciones ensayadas
+794df1ab6ad044516a3d3750a4558cec884750bf883543bcb6a7512025c3a833  supabase/migrations/20261222000100_billing.sql
+84eacb90eae36b89a2e078276372ad6b61c6aabbbaacc1c1fbf961eb4d9a0582  supabase/migrations/20261222000200_claims.sql
+1b09cfb897973155b7eba8195906d74dbf27663a02cf7ce4da576f20c36fb810  supabase/migrations/20261222000300_connect.sql
+e1cefbc5a3868785131007c62c66472b60de476f7ca3c7f99419887d00e5c30c  supabase/migrations/20261222000400_agents.sql
+ad0d78ba156150d292a4a0be9817358e0df58f8b547a8e9f979c0454306854ed  supabase/migrations/20261222000500_delivery.sql
+8c74ef9377b0e0d1cd63bf6b75f9bf954fc7e90c44db0d546aff510b3b44dc5f  supabase/migrations/20261222000600_dashboard.sql

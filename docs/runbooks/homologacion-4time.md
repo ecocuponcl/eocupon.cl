@@ -1,6 +1,62 @@
 # Homologación de 4Time Repuestos
 
-Revisión local de la base `a69fa93`. Esta guía sustituye las indicaciones anteriores de operación para la candidata a staging. Las verificaciones con terceros siguen abiertas. Cada ejecución debe identificar commit, entorno aislado, responsable, hora de Chile, resultado esperado y observado e identificadores de prueba. No registrar correos, tokens, firmas, secretos ni direcciones completas de piezas compartidas.
+## Acta de aceptación del 22 de diciembre de 2026
+
+**Aceptación local aprobada. Homologación alojada y operación comercial pendientes.** Base recuperada `44caac2`, precios `e7974cd` y candidato ensayado `147c515`. Los 15 commits previos se conservan. La restricción de escritura de la conexión GitHub no impidió trabajar sobre la copia del Mac. No hubo push, despliegue ni cambios en bases alojadas.
+
+[Resultados y huellas de las seis migraciones](evidencia-4time.txt). Las pruebas se ejecutaron sobre una copia sin archivos de entorno. Se cotejaron los archivos de código y pruebas de ambos commits con los de esa copia.
+
+| Área | Evidencia en este candidato | Condición para aceptar en staging |
+| --- | --- | --- |
+| Calidad | Build con TypeScript y 53 páginas, ESLint sin advertencias, aplicación 31/31, cliente MCP 2/2, modelo comercial 53/53 y controles de planes 23/23. | Repetir con configuración de ensayo. |
+| Base | Docker reconstruyó la versión 35. Las 93 firmas coincidieron con la referencia. El diagnóstico histórico corrió sin contratos reales. Pasaron las seis migraciones restantes y las pruebas SQL y HTTP. | Identificar staging, comprobar permisos y respaldo y autorizar allí la actualización. |
+| Connect | Dos usuarios reales de GoTrue local con sesión. Jumpseller e Instagram simulados. Se validaron estado OAuth, expiración, rechazo de repetición, variantes, enlace, firma y deduplicación de eventos, JPEG, publicación, alcance, visita, reclamación, canje, doble canje y desconexión. | Repetir con tienda y canales de ensayo. |
+| Agente | Cliente OAuth local con PKCE S256 y consentimiento por la ruta de la aplicación. Se rechazó la llamada sin audiencia del recurso. Tras registrar cliente y comercio en el emisor de ensayo, GoTrue renovó el token con la audiencia MCP. Se ejecutaron las seis herramientas privadas por HTTP. | Confirmar emisor, audiencia, consentimiento y renovación con Codex y Kiro. |
+| Resultado comercial | El agente creó un cupón, repitió la solicitud sin duplicarlo, vinculó un producto y publicó en Instagram simulado. Se comprobaron filas de vínculo y medio. Las métricas del mismo cupón pasaron de cero a un canje. El comercio B no pudo editar, canjear ni revocar por A. La repetición del canje devolvió 409. | Verificar el destino externo y la medición con dos dispositivos. |
+| Revocación | Tras revocar en la aplicación, el mismo token perdió lectura y creación. No quedó un cupón nuevo. Tras revocar también en GoTrue, el intento de renovación devolvió 400 y `refresh_token_not_found`. | Verificar por separado ambos mecanismos en el emisor alojado. |
+| Creative, Publora y correo | Se probaron contratos con respuestas simuladas y consultas locales. Publora usa la ruta de Integraciones. El MCP privado no incluye una herramienta Publora. | Comprobar descarga remota de Creative, programación, publicación, bajas y entregas en destinos aprobados. |
+| Precios y pagos | Se recuperó el modelo de neto más IVA del catálogo versionado. Se probaron totales, contratos previos y conciliación local. Playwright omitió los nueve casos de Flow. | Habilitar Sandbox y callbacks aislados. Validar los nueve casos y la entrega real del callback. |
+
+### Límites de acceso
+
+La referencia de producción vinculada es `ecobase` con 35 versiones. `ecocupon-cl` registra 29 y tiene funciones ajenas a la reconstrucción local. Ninguno se identificó como staging. No aplicar las seis versiones sobre la base de 29 asumiendo equivalencia. En Vercel no se encontraron entornos personalizados y las tres variables Flow registradas corresponden a producción. No se encontraron los secretos E2E en local, GitHub Actions del repositorio o Preview. La evidencia de [noviembre](flow-sandbox.md) corresponde a otro contrato y otra versión.
+
+### Revisión de seguridad
+
+Los avisos corresponden a `ecocupon-cl` y se revisaron en modo de lectura. La diferencia entre proyectos impide trasladar automáticamente los permisos de uno al otro.
+
+| Aviso del asesor | Evaluación y resolución |
+| --- | --- |
+| 15 tablas con RLS sin políticas | El uso por servidor es intencional para credenciales, eventos, Creative, pagos, códigos y leads. No crear políticas abiertas. Comprobar privilegios y consumidores de cada tabla del alojamiento. El candidato restringe la lectura directa de datos privados. |
+| Tres funciones con ruta de búsqueda mutable | `touch_updated_at`, `coupon_issues_immutable` y `redemptions_append_only` no aparecen en la reconstrucción versionada. Revisar definiciones, propietarios y dependencias allí antes de fijar su ruta. |
+| Seis tablas visibles en GraphQL por cada rol | Visibilidad del esquema no demuestra lectura de filas. Los cupones públicos son intencionales. La migración 41 pendiente retira los permisos anónimos en perfiles, instancias y canjes y limita los leads al servidor. Se probaron permisos SQL. Falta verificar GraphQL alojado. |
+| Una función privilegiada para anónimos y ocho para autenticados | Prioridad alta en la base de 29 versiones. Revisar `user_exists` para ambos roles y `create_merchant_with_owner`, ajena al candidato. El candidato deniega `user_exists` y `check_instance_redeemable` a ambos roles. Conserva contadores y tres operaciones autenticadas del panel con controles. Ninguna función pública de tipo SECURITY DEFINER quedó ejecutable por anónimos en Docker. |
+| Contraseñas filtradas | El asesor indica protección desactivada. Verificar disponibilidad y habilitación en Auth con autorización del propietario. No se cambiaron configuraciones. |
+
+La emisión con audiencia usa [un hook exclusivo de pruebas](../../tests/connect/audience.sql) y un registro explícito de cliente y comercio. Sin esa configuración, GoTrue local no emitió la audiencia exigida. No copiar el hook al servicio alojado. Definir allí la vinculación de cliente, recurso y comercio y repetir la prueba. Se usaron los scopes de identidad `email offline_access`. La prueba no cubre un ID token OpenID ni la pantalla de consentimiento en navegador. Ver [documentación de Supabase sobre personalización del token](https://supabase.com/docs/guides/auth/auth-hooks/custom-access-token-hook).
+
+### Reproducción del ensayo integrado
+
+Usar una copia limpia del candidato, Node 26, Docker y los lockfiles del proyecto. El proceso de ensayo rechaza archivos de entorno. Dejar libres los puertos 3307 y 33391. Los servicios usan credenciales temporales y dos puertos HTTP de Docker publicados en loopback. El proceso de Next recibe una lista cerrada de variables y el simulador intercepta peticiones a proveedores.
+
+```sh
+pnpm install --frozen-lockfile
+npm --prefix mcp ci
+pnpm exec eslint . --max-warnings=0
+pnpm test
+npm --prefix mcp test
+node scripts/test-commercial-model.mjs
+node scripts/test-plan-gates.mjs
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:33391 NEXT_PUBLIC_SUPABASE_ANON_KEY=fixture \
+NEXT_PUBLIC_SITE_URL=http://localhost:3307 ECOCUPON_MCP_ENABLED=true pnpm build
+PILOT_LOCAL=1 bash tests/database.sh
+```
+
+El resultado válido requiere salida cero del script y todos los controles de la evidencia. Los contenedores se eliminan al terminar. Sin `PILOT_LOCAL=1` el script ejecuta el tramo de base y aislamiento sin iniciar Next.
+
+## Procedimiento pendiente en staging
+
+Cada ejecución debe identificar commit, entorno aislado, responsable, hora de Chile, resultado esperado y observado e identificadores de prueba. No registrar correos, tokens, firmas, secretos ni direcciones completas de piezas compartidas.
 
 ## Preparación del esquema
 
@@ -38,11 +94,11 @@ Se consultaron únicamente el historial y los catálogos del proyecto Supabase v
 
 Descubrir el recurso privado y emisor en staging con Codex y Kiro. Probar autorización con PKCE, consentimiento solo lectura, expiración, renovación, revocación en Mi cuenta y en el emisor. El token debe pertenecer al emisor y usuario, incluir client_id y audiencia específica del recurso. Si solo incluye authenticated, mantener el acceso cerrado. Los [scopes de identidad de Supabase](https://supabase.com/docs/guides/auth/oauth-server/token-security) no conceden permisos de negocio. Verificar por separado read, draft, link, publish, creative, generate y share. Repetir con B, quitar el permiso y repetir con el token anterior. Comprobar que la herramienta pública solo lista cupones públicos y que la privada no ejecuta ninguna escritura rechazada. agent_actions acredita decisiones de autorización, no el resultado del proveedor.
 
-## Reproducción local
+## Antecedentes de la primera revisión, anteriores al ensayo integrado
 
 Usar el procedimiento de [cierre local](cierre-local.md) sin secretos. La prueba actual de base requiere Docker con las imágenes fijadas en `tests/database.sh`. Los contenedores comparten únicamente loopback. Incluye GoTrue, PostgREST y PostgreSQL, dos sesiones de usuario con rotación y cierre, JWT de prueba con permisos de comercio y agente, y consulta de la pieza por comercio. Storage aporta el esquema mínimo, sin transferencia de objetos. El cierre de sesión probado impide renovar, sin presumir invalidación inmediata de cada JWT de acceso. Las pruebas HTTP de Next para proveedores y autorización MCP sustituyen las respuestas externas en memoria.
 
-## Evidencia de cierre local
+## Evidencia histórica de f41b1ad
 
 Candidato local: `f41b1ad` más el cierre documental de esta revisión. Punto de partida `a69fa93`. Permanecen doce commits locales por delante de `origin/main`; no hubo push. `.mcp.json` sigue modificado desde antes, con SHA-1 `df914b5e35808d3fc94c582e7a56a201cd30b00b`. No se incorporó al commit.
 
@@ -55,7 +111,7 @@ Candidato local: `f41b1ad` más el cierre documental de esta revisión. Punto de
 
 ## Decisiones y bloqueo de producción
 
-No se fija el tratamiento del IVA. Bloquear ventas hasta aprobación comercial y contable del precio final, texto tributario y comprobante. Los contratos antiguos deben diagnosticarse con el SQL incluido y conciliarse con Flow antes de un cambio de precios o reactivación automática. La frecuencia diaria y el lote de cinco pagos requieren un SLA y alertas del propietario.
+El catálogo local suma el IVA una vez y muestra el total. Mantener bloqueadas las ventas hasta verificar los importes en Flow y el comprobante correspondiente. Los contratos antiguos deben diagnosticarse con el SQL incluido y conciliarse con Flow antes de un cambio de precios o reactivación automática. La frecuencia diaria y el lote de cinco pagos requieren un SLA y alertas del propietario.
 
 Las pruebas Playwright de acceso sin sesión previas pasan en build aislado. El recorrido con cuentas reales de 4Time y clientes requiere el entorno E2E aislado documentado en `staging-e2e.md`. No se verificó en el proveedor que el enlace Creative alojado sea aceptado como medio remoto de Publora ni que la cuenta de destino publique con éxito. La conexión Publora de cada comercio y los límites de su plan requieren homologación. Las bajas entre EmailOctopus y Omnisend son independientes.
 

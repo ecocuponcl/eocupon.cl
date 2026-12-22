@@ -1,5 +1,7 @@
 # EcoCupón y 4Time Repuestos · Cierre del 22 de diciembre de 2026
 
+> Actualización posterior a `44caac2`. Prevalece el [acta de aceptación del candidato 147c515](homologacion-4time.md), con evidencias de OAuth, MCP, IVA y permisos. El contenido siguiente conserva el inventario del cierre anterior.
+
 **Listo para comenzar la homologación en staging. Producción y piloto con clientes siguen pendientes.** La base de esta revisión es `a69fa93`. Los nueve commits anteriores se conservan. El candidato de aplicación es `f41b1ad`, la evidencia de homologación quedó en `3a1df29` y el ajuste final de pruebas y CI en `7ab9b65`. El último commit agrega únicamente este informe.
 
 ## Qué se corrigió y cómo se verificó
