@@ -4,6 +4,7 @@
 // si no, Next hereda el `url` del layout y todas las páginas declaran la portada
 // como su propia URL. Los constructores de JSON-LD devuelven objetos listos para
 // JSON.stringify; el componente `components/json-ld.tsx` los inyecta.
+import { amountCLP } from './pricing'
 import type { Metadata } from 'next'
 import { SITE_URL } from './site-url'
 
@@ -137,23 +138,23 @@ export function softwareApplicationJsonLd() {
       {
         '@type': 'Offer',
         name: 'Instagram',
-        price: '9900',
+        price: String(amountCLP('pro')),
         priceCurrency: 'CLP',
-        description: 'Creación de piezas gráficas, cupones y publicación social en Instagram con Publora. 50 cupones al mes. Valor mensual más IVA.',
+        description: 'Creación de piezas gráficas, cupones y publicación social en Instagram con Publora. 50 cupones al mes. Valor mensual en CLP.',
       },
       {
         '@type': 'Offer',
         name: 'Jumpseller',
-        price: '29900',
+        price: String(amountCLP('business')),
         priceCurrency: 'CLP',
-        description: 'Todo lo del plan Instagram más conexión con catálogo Jumpseller y cupones por producto. Cupones ilimitados. Valor mensual más IVA.',
+        description: 'Todo lo del plan Instagram más conexión con catálogo Jumpseller y cupones por producto. Cupones ilimitados. Valor mensual en CLP.',
       },
       {
         '@type': 'Offer',
         name: 'Agencia',
-        price: '59900',
+        price: String(amountCLP('agencia')),
         priceCurrency: 'CLP',
-        description: 'Gestión de promociones para múltiples comercios con panel de agencia. Consultar disponibilidad. Valor mensual más IVA.',
+        description: 'Gestión de promociones para múltiples comercios con panel de agencia. Consultar disponibilidad. Valor mensual en CLP.',
       },
     ],
   }

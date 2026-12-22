@@ -49,9 +49,13 @@ export const FLOW_PLANS: Record<
   },
 }
 
-export function price(plan: PaidPlan | "agencia", period: BillingPeriod = "mensual") {
+export function amountCLP(plan: PaidPlan | "agencia", period: BillingPeriod = "mensual") {
   const amount = plan === "agencia" ? 59900 : FLOW_PLANS[plan][period]?.amount
   if (!amount || !Number.isSafeInteger(amount) || amount < 1) throw new Error("Precio inválido")
-  return "$" + amount.toLocaleString("es-CL")
+  return amount
 }
-export const monthlySuffix = "/mes · precio final"
+
+export function price(plan: PaidPlan | "agencia", period: BillingPeriod = "mensual") {
+  return "$" + amountCLP(plan, period).toLocaleString("es-CL")
+}
+export const monthlySuffix = "/mes"

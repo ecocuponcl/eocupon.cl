@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url"
 import ts from "typescript"
 registerHooks({
   resolve(name, context, next) {
+    if (name === "next/server") name = "next/server.js"
     if (name === "server-only") return { url: "data:text/javascript,export{}", shortCircuit: true }
     if (name.startsWith("@/")) name = pathToFileURL(name.slice(2)).href
     if (/^(file:|\.)/.test(name) && existsSync(new URL(name + ".ts", context.parentURL))) name += ".ts"

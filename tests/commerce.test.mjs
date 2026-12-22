@@ -60,6 +60,7 @@ test("Flow rechaza discrepancias y facturas ambiguas", () => {
 test("callback HTTP real con Flow y PostgREST simulados y reintento de conciliación", async t => {
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54327"
   process.env.SUPABASE_SERVICE_ROLE_KEY = "fixture"
+  process.env.FLOW_ENV = "sandbox"
   process.env.FLOW_API_KEY = "fixture"
   process.env.FLOW_SECRET_KEY = "fixture"
   const { POST } = await import("../app/api/flow/callback/route.ts")
@@ -88,4 +89,94 @@ test("callback HTTP real con Flow y PostgREST simulados y reintento de conciliac
   paid={...paid,status:3}
   assert.equal((await (await run()).json()).status,3)
   assert.equal(attempts,3)
+})
+
+test("la oferta JSON-LD coincide con el precio configurado sin inferir IVA", async () => {
+  const { softwareApplicationJsonLd } = await import("../lib/seo.ts")
+  const { amountCLP } = await import("../lib/pricing.ts")
+  const offers = softwareApplicationJsonLd().offers
+  assert.deepEqual(offers.map(o=>Number(o.price)), ["pro","business","agencia"].map(p=>amountCLP(p)))
+  assert.doesNotMatch(JSON.stringify(offers), /IVA/)
+})
+
+test("Flow simulado, selección explícita, plan, cliente y retorno de inscripción", async t => {
+  const { ensurePlan, ensureCustomer, startCardRegister } = await import("../lib/flow.ts")
+  const calls=[]
+  t.mock.method(global,"fetch",async (url,init)=>{
+    assert.equal(url.origin,"https://sandbox.flow.cl")
+    calls.push(url.pathname)
+    if (url.pathname.endsWith("/plans/get"))
+      return Response.json({amount:plan.amount,currency:"CLP",interval:3,interval_count:1})
+    if (url.pathname.endsWith("/customer/create")) {
+      assert.equal(init.body.get("externalId"),"owner")
+      return Response.json({customerId:"cust"})
+    }
+    assert.equal(init.body.get("customerId"),"cust")
+    assert.equal(new URL(init.body.get("url_return")).searchParams.get("intent"),"intent-test")
+    return Response.json({url:"https://sandbox.flow.cl/",token:"fixture"})
+  })
+  process.env.FLOW_ENV="test"
+  await assert.rejects(ensurePlan("business","mensual"),/FLOW_ENV/)
+  assert.equal(calls.length,0)
+  process.env.FLOW_ENV="sandbox"
+  process.env.FLOW_API_KEY="fixture"
+  process.env.FLOW_SECRET_KEY="fixture"
+  await ensurePlan("business","mensual")
+  const customer = await ensureCustomer({id:"owner", email:"test@example.invalid"},null)
+  assert.equal((await startCardRegister(customer,"intent-test")).token,"fixture")
+  assert.equal(calls.length,3)
+})
+
+test("Flow simulado, tarjeta rechazada, contrato cancelado vencido, registro y repetición", async t=>{
+  process.env.NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:54327"
+  process.env.SUPABASE_SERVICE_ROLE_KEY="fixture"
+  process.env.FLOW_ENV="sandbox"
+  process.env.FLOW_API_KEY="fixture"
+  process.env.FLOW_SECRET_KEY="fixture"
+  const {POST}=await import("../app/api/flow/registro/route.ts")
+  let card="0", state="pending", created=0
+  t.mock.method(global,"fetch",async (url,init)=>{
+    const path=new URL(url).pathname
+    if(path.endsWith("/flow_intents")) return Response.json({state,created_at:new Date().toISOString(),customer_id:"customer",plan_id:plan.planId,user_id:"a",plan:"business",period:"mensual",amount:plan.amount})
+    if(path.endsWith("/customer/getRegisterStatus")) return Response.json({status:card,customerId:"customer"})
+    if(path.endsWith("/profiles")) return Response.json({...profile,flow_subscription_id:state==="linked"?"sus_1":"old"})
+    if(path.endsWith("/subscription/get")) return Response.json({status:4,subscriptionId:"old",period_end:"2020-01-01 00:00:00"})
+    if(path.endsWith("/rpc/claim_flow_intent")) return Response.json(true)
+    if(path.endsWith("/subscription/create")) {
+      created++
+      assert.equal(init.body.get("planId"),plan.planId)
+      return Response.json(sub)
+    }
+    if(path.endsWith("/rpc/link_flow_contract")) {
+      state="linked"
+      return new Response(null,{status:204})
+    }
+    if(path.endsWith("/flow_reconciliation")) return new Response(null,{status:204})
+    if(path.endsWith("/rpc/apply_flow_invoice")) return Response.json("historical")
+    throw Error("unexpected "+path)
+  })
+  async function register(){
+    const r=await POST(new Request("http://localhost/api/flow/registro?intent=fixture",
+      {method:"POST",body:new URLSearchParams({token:"fixture"})}))
+    assert.equal(r.status,303)
+    return new URL(r.headers.get("location")).searchParams.get("estado")
+  }
+  assert.equal(await register(),"tarjeta")
+  assert.equal(created,0)
+  card="1"
+  assert.equal(await register(),"pendiente")
+  assert.equal(state,"linked")
+  assert.equal(await register(),"pendiente")
+  assert.equal(created,1)
+})
+
+test("Flow conserva el precio histórico vinculado y exige factura coherente",()=>{
+  const locked={plan_id:"anterior",amount:15000,plan:"business",period:"mensual",customer_id:"customer",state:"linked"}
+  const paid={...payment,amount:15000}
+  const previous={...sub,planId:"anterior",invoices:[{...invoice,payment:paid,amount:15000}]}
+  assert.equal(matchInvoice(profile,previous,paid,locked).p_amount,15000)
+  assert.throws(()=>matchInvoice(profile,previous,paid))
+  for(const patch of [{state:"pending"},{customer_id:"other"},{plan:"pro"},{period:"anual"}])
+    assert.throws(()=>matchInvoice(profile,previous,paid,{...locked,...patch}))
+  assert.throws(()=>matchInvoice(profile,{...sub,invoices:[{...invoice,payment:{...payment,status:3}}]},payment))
 })

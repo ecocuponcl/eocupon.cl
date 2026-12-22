@@ -63,7 +63,7 @@ const plans = [
     audience: "Para negocios en crecimiento",
     price: price("pro"),
     suffix: monthlySuffix,
-    note: "o " + price("pro", "anual") + " al año · precio final",
+    note: "o " + price("pro", "anual") + " al año",
     features: ["50 cupones por mes", "Logo de tu negocio en el cupón", "Soporte por WhatsApp"],
     cta: "Suscribirse",
     href: "/dashboard/cuenta",

@@ -11,11 +11,6 @@ import { SITE_URL } from "@/lib/site-url"
  * `s` y la secret key nunca sale del servidor.
  */
 
-const FLOW_API =
-  process.env.FLOW_ENV === "sandbox"
-    ? "https://sandbox.flow.cl/api"
-    : "https://www.flow.cl/api"
-
 export class FlowError extends Error {
   code: number
 
@@ -45,6 +40,10 @@ export async function flowCall<T>(
   params: Record<string, string | number>,
   method: "GET" | "POST" = "GET",
 ): Promise<T> {
+  const environment = process.env.FLOW_ENV
+  if (environment !== "sandbox" && environment !== "production")
+    throw new Error("Configura FLOW_ENV explícitamente como sandbox o production")
+  const base = environment === "sandbox" ? "https://sandbox.flow.cl/api" : "https://www.flow.cl/api"
   const apiKey = process.env.FLOW_API_KEY
   const secret = process.env.FLOW_SECRET_KEY
 
@@ -56,7 +55,7 @@ export async function flowCall<T>(
   for (const [key, value] of Object.entries(params)) body[key] = String(value)
   body.s = sign(body, secret)
 
-  const url = new URL(`${FLOW_API}/${service}`)
+  const url = new URL(`${base}/${service}`)
   const init: RequestInit = { cache: "no-store", signal: AbortSignal.timeout(15_000) }
 
   if (method === "GET") {
@@ -132,6 +131,7 @@ export function flowDate(value: string): Date | null {
   instant = wall - chileOffset(instant)
 
   if (new Date(wall).toISOString().slice(0,19)!==match.slice(1,4).join("-")+"T"+match.slice(4).join(":")) return null
+  if (instant + chileOffset(instant) !== wall) return null
   return new Date(instant)
 }
 
@@ -238,6 +238,7 @@ export async function ensureCustomer(
     "POST",
   )
 
+  if (!customer.customerId) throw new Error("Flow no identificó al cliente")
   return customer.customerId
 }
 

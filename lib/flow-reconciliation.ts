@@ -15,7 +15,7 @@ export function matchInvoice(
   profile: Contract,
   sub: FlowSubscription,
   paid: FlowPaymentStatus,
-  locked?: { plan_id: string; amount: number } | null,
+  locked?: { plan_id: string; amount: number; plan: string; period: string; customer_id: string; state: string } | null,
 ) {
   const plan = profile.flow_plan ?? "pro"
   const period = profile.billing_period
@@ -23,6 +23,9 @@ export function matchInvoice(
   const expected = FLOW_PLANS[plan][period]
   if (
     !expected ||
+    (locked && (locked.plan !== plan || locked.period !== period || locked.state !== "linked" ||
+      locked.customer_id !== profile.flow_customer_id)) ||
+    !Number.isSafeInteger(Number(paid.amount)) || Number(paid.amount) <= 0 ||
     sub.customerId !== profile.flow_customer_id ||
     sub.subscriptionId !== profile.flow_subscription_id ||
     sub.planId !== (locked?.plan_id ?? expected.planId) ||
@@ -38,6 +41,9 @@ export function matchInvoice(
     (i) =>
       i.payment?.flowOrder === paid.flowOrder &&
       i.payment.commerceOrder === paid.commerceOrder &&
+      i.payment.status === paid.status &&
+      i.payment.currency === paid.currency &&
+      Number(i.payment.amount) === Number(paid.amount) &&
       i.subscriptionId === sub.subscriptionId &&
       i.customerId === sub.customerId &&
       i.currency === paid.currency &&
@@ -106,7 +112,7 @@ export async function reconcile(db: SupabaseClient, paid: FlowPaymentStatus, kno
     if (error || !profile) throw new Error("subscription")
     const { data: locked, error: lockError } = await db
       .from("flow_intents")
-      .select("plan_id,amount")
+      .select("plan_id,amount,plan,period,customer_id,state")
       .eq("user_id", profile.id)
       .eq("subscription_id", sid)
       .maybeSingle()
