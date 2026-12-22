@@ -1,5 +1,7 @@
 # Pruebas de la integración con Flow (sandbox)
 
+> Para la revisión posterior a `a69fa93`, prevalece [Homologación de 4Time](homologacion-4time.md). La evidencia anterior corresponde a su propia versión.
+
 Registro de lo que se probó el 2026-11-28 contra `sandbox.flow.cl`, con qué
 resultado, qué se corrigió y qué límites externos quedan. Sirve para repetir la
 prueba o para retomarla cuando haya credenciales nuevas.

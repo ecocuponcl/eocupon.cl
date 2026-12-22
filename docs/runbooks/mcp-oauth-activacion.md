@@ -1,5 +1,7 @@
 # OAuth para MCP
 
+> Para la revisión posterior a `a69fa93`, prevalece [Homologación de 4Time](homologacion-4time.md). La evidencia anterior corresponde a su propia versión.
+
 Para la versión local seguir [el cierre técnico](cierre-local.md). Se requiere un cliente OAuth con audiencia específica, identidad verificada y consentimiento granular persistido. La ruta de consentimiento es `/oauth/consent`. Los alias anteriores remiten a ella. Los permisos se revocan desde Mi cuenta. El transporte stdio usa llamadas JSON-RPC para cupones y conserva la API de Creative.
 
 ## Antecedentes históricos

@@ -1,5 +1,7 @@
 # Operación comercial de Ecocupon
 
+> Para la revisión posterior a `a69fa93`, prevalece [Homologación de 4Time](homologacion-4time.md). La evidencia anterior corresponde a su propia versión.
+
 Lo mínimo para vender, cobrar y atender, sin panel de administración propio.
 
 ## Primera contratación productiva

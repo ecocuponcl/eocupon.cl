@@ -1,5 +1,7 @@
 # Cierre local de Ecocupon
 
+> Para la revisión posterior a `a69fa93`, prevalece [Homologación de 4Time](homologacion-4time.md). La evidencia anterior corresponde a su propia versión.
+
 Base de revisión `ba35f4c` en `main`. Los cambios se prepararon en commits locales. No se ha desplegado esta versión. Para listar el cambio completo, ejecutar `git diff --name-status ba35f4c..HEAD`.
 
 ## Criterio para liberar
