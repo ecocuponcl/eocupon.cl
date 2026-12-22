@@ -195,10 +195,10 @@ export default async function DashboardPage() {
                 <SubscribeButton planKey="pro" label="Activar Instagram" />
               )}
               {plan === "free" && profile?.rut && (
-                <SubscribeButton planKey="pro" label={`Instagram · $${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes`} />
+                <SubscribeButton planKey="pro" label={`Instagram · $${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes con IVA`} />
               )}
               {(plan === "free" || plan === "pro") && profile?.rut && (
-                <SubscribeButton planKey="business" label={`Jumpseller · $${FLOW_PLANS.business.mensual!.amount.toLocaleString("es-CL")}/mes`} />
+                <SubscribeButton planKey="business" label={`Jumpseller · $${FLOW_PLANS.business.mensual!.amount.toLocaleString("es-CL")}/mes con IVA`} />
               )}
               {!profile?.rut && (
                 <Link href="/dashboard/cuenta">
@@ -316,8 +316,8 @@ export default async function DashboardPage() {
                         <strong>{PLAN_LIMITS[integ.requiredPlan].label}</strong>
                         {" "}·{" "}
                         {integ.requiredPlan === "pro"
-                          ? `$${(FLOW_PLANS.pro.mensual!.amount).toLocaleString("es-CL")}/mes`
-                          : `$${(FLOW_PLANS.business.mensual!.amount).toLocaleString("es-CL")}/mes`}
+                          ? `$${(FLOW_PLANS.pro.mensual!.amount).toLocaleString("es-CL")}/mes con IVA`
+                          : `$${(FLOW_PLANS.business.mensual!.amount).toLocaleString("es-CL")}/mes con IVA`}
                       </p>
                       <Link href="/dashboard/cuenta">
                         <Button size="sm" className="w-full text-xs" variant="outline">

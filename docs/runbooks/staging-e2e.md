@@ -48,7 +48,7 @@ En el proceso de Playwright configurar las mismas variables y además las siguie
 
 - `PLAYWRIGHT_BASE_URL=http://localhost:3000` y `E2E_STAGING=1`.
 - `E2E_SUPABASE_URL` y `E2E_SUPABASE_SERVICE_ROLE_KEY` del mismo proyecto de ensayo.
-- `FLOW_E2E_API_KEY` y `FLOW_E2E_SECRET_KEY` iguales a `FLOW_API_KEY` y `FLOW_SECRET_KEY`. Ajustar `FLOW_E2E_PLAN_AMOUNT` al precio anual de Instagram en sandbox si difiere de 80000 CLP.
+- `FLOW_E2E_API_KEY` y `FLOW_E2E_SECRET_KEY` iguales a `FLOW_API_KEY` y `FLOW_SECRET_KEY`. Ajustar `FLOW_E2E_PLAN_AMOUNT` al precio anual de Instagram en sandbox si difiere de 95200 CLP.
 - `E2E_USER_EMAIL` nuevo y `E2E_USER_PASSWORD` de prueba. El job de pagos genera un alias con el ID y el intento de ejecución. Usar un dominio que acepte alias con +. La suite se detiene si ya existe el usuario. No elimina cuentas ni órdenes. Si se interrumpe, revisar las suscripciones en sandbox y cerrar los ensayos pendientes antes de repetir.
 
 Ejecutar `pnpm exec playwright test e2e/pago-suscripcion.spec.ts --retries=0`. Sin secretos completos el job puede omitirse. Una omisión no acredita el pago.

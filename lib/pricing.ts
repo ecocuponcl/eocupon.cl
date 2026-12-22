@@ -11,7 +11,7 @@ export function isBillingPeriod(value: unknown): value is BillingPeriod {
   return value === "mensual" || value === "anual"
 }
 
-export const FLOW_PLANS: Record<
+export const LEGACY_PLANS: Record<
   PaidPlan,
   Partial<
     Record<
@@ -49,8 +49,30 @@ export const FLOW_PLANS: Record<
   },
 }
 
+// Contratos sin instantánea conservan los IDs e importes anteriores.
+// Las altas usan precios netos separados y un plan remoto diferente.
+function offer(planId: string, name: string, net: number, interval: 3 | 4) {
+  const amount = net + Math.round(net * 19 / 100)
+  if (!Number.isSafeInteger(net * 19) || net <= 0) throw new Error("Neto CLP inválido")
+  return { planId, name, net, interval, amount }
+}
+
+export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, ReturnType<typeof offer>>>> = {
+  pro: {
+    mensual: offer(process.env.FLOW_VAT_ID_INSTAGRAM_MONTHLY ?? "ecocupon-instagram-mensual-iva",
+      "Ecocupon Instagram mensual", Number(process.env.FLOW_NET_INSTAGRAM_MONTHLY ?? 9000), 3),
+    anual: offer(process.env.FLOW_VAT_ID_INSTAGRAM_ANNUAL ?? "ecocupon-instagram-anual-iva",
+      "Ecocupon Instagram anual", Number(process.env.FLOW_NET_INSTAGRAM_ANNUAL ?? 80000), 4),
+  },
+  business: {
+    mensual: offer(process.env.FLOW_VAT_ID_JUMPSELLER_MONTHLY ?? "ecocupon-jumpseller-mensual-iva",
+      "Ecocupon Jumpseller mensual", Number(process.env.FLOW_NET_JUMPSELLER_MONTHLY ?? 29900), 3),
+  },
+}
+const agency = offer("consulta", "Agencia", 59900, 3)
+
 export function amountCLP(plan: PaidPlan | "agencia", period: BillingPeriod = "mensual") {
-  const amount = plan === "agencia" ? 59900 : FLOW_PLANS[plan][period]?.amount
+  const amount = plan === "agencia" ? agency.amount : FLOW_PLANS[plan][period]?.amount
   if (!amount || !Number.isSafeInteger(amount) || amount < 1) throw new Error("Precio inválido")
   return amount
 }
@@ -58,4 +80,4 @@ export function amountCLP(plan: PaidPlan | "agencia", period: BillingPeriod = "m
 export function price(plan: PaidPlan | "agencia", period: BillingPeriod = "mensual") {
   return "$" + amountCLP(plan, period).toLocaleString("es-CL")
 }
-export const monthlySuffix = "/mes"
+export const monthlySuffix = "/mes con IVA"

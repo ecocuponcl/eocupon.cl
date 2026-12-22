@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { effectivePlan, limitsFor } from "../lib/plans.ts"
 import { matchInvoice } from "../lib/flow-reconciliation.ts"
-import { FLOW_PLANS } from "../lib/pricing.ts"
+import { FLOW_PLANS, LEGACY_PLANS } from "../lib/pricing.ts"
 
 test("derechos efectivos con prueba simultánea, planes vencidos y planes permanentes", () => {
   for (const p of ["pro", "business", "agencia"]) {
@@ -14,7 +14,7 @@ test("derechos efectivos con prueba simultánea, planes vencidos y planes perman
   assert.equal(limitsFor("agencia").jumpseller, true)
   assert.equal(limitsFor("free").couponsPerMonth, 3)
 })
-const plan = FLOW_PLANS.business.mensual
+const plan = LEGACY_PLANS.business.mensual
 const profile = {
   id: "a",
   flow_customer_id: "customer",
@@ -91,12 +91,21 @@ test("callback HTTP real con Flow y PostgREST simulados y reintento de conciliac
   assert.equal(attempts,3)
 })
 
-test("la oferta JSON-LD coincide con el precio configurado sin inferir IVA", async () => {
+test("la oferta JSON-LD coincide con el precio configurado con IVA", async () => {
   const { softwareApplicationJsonLd } = await import("../lib/seo.ts")
   const { amountCLP } = await import("../lib/pricing.ts")
   const offers = softwareApplicationJsonLd().offers
   assert.deepEqual(offers.map(o=>Number(o.price)), ["pro","business","agencia"].map(p=>amountCLP(p)))
-  assert.doesNotMatch(JSON.stringify(offers), /IVA/)
+  for (const o of offers) assert.match(o.description, /IVA incluido/)
+  assert.deepEqual(offers.map(o=>Number(o.price)), [10710,35581,71281])
+  assert.equal(amountCLP("pro","anual"),95200)
+  assert.notEqual(FLOW_PLANS.business.mensual.planId, plan.planId)
+  const current = FLOW_PLANS.business.mensual
+  const paid = {...payment,amount:current.amount}
+  const linked = {...sub,planId:current.planId,invoices:[{...invoice,amount:paid.amount,payment:paid}]}
+  const lock = {plan_id:current.planId,amount:paid.amount,plan:"business",period:"mensual",customer_id:"customer",state:"linked"}
+  assert.equal(matchInvoice(profile,linked,paid,lock).p_amount,35581)
+  assert.throws(()=>matchInvoice(profile,linked,paid))
 })
 
 test("Flow simulado, selección explícita, plan, cliente y retorno de inscripción", async t => {
@@ -106,7 +115,7 @@ test("Flow simulado, selección explícita, plan, cliente y retorno de inscripci
     assert.equal(url.origin,"https://sandbox.flow.cl")
     calls.push(url.pathname)
     if (url.pathname.endsWith("/plans/get"))
-      return Response.json({amount:plan.amount,currency:"CLP",interval:3,interval_count:1})
+      return Response.json({amount:FLOW_PLANS.business.mensual.amount,currency:"CLP",interval:3,interval_count:1})
     if (url.pathname.endsWith("/customer/create")) {
       assert.equal(init.body.get("externalId"),"owner")
       return Response.json({customerId:"cust"})

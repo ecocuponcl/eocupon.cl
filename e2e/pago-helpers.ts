@@ -19,7 +19,7 @@ export const PAGO = {
   serviceKey: process.env.E2E_SUPABASE_SERVICE_ROLE_KEY ?? "",
   flowKey: process.env.FLOW_E2E_API_KEY ?? "",
   flowSecret: process.env.FLOW_E2E_SECRET_KEY ?? "",
-  monto: Number(process.env.FLOW_E2E_PLAN_AMOUNT ?? 80_000),
+  monto: Number(process.env.FLOW_E2E_PLAN_AMOUNT ?? 95_200),
   tarjeta: {
     numero: process.env.E2E_CARD_NUMBER ?? "4051885600446623",
     vence: process.env.E2E_CARD_EXP ?? "11/27",

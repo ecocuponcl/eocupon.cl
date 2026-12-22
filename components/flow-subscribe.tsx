@@ -64,7 +64,7 @@ export function FlowSubscribe({
           >
             {loading === plan.key
               ? "Abriendo Flow…"
-              : `${plan.label} · ${format(plan.price)}/mes`}
+              : `${plan.label} · ${format(plan.price)}/mes con IVA`}
           </Button>
         ))}
       </div>

@@ -1,7 +1,7 @@
 import "server-only"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { flowCall, flowDate, type FlowPaymentStatus, type FlowSubscription } from "./flow"
-import { FLOW_PLANS, isBillingPeriod, isPaidPlan } from "./pricing"
+import { LEGACY_PLANS, isBillingPeriod, isPaidPlan } from "./pricing"
 
 type Contract = {
   id: string
@@ -20,7 +20,7 @@ export function matchInvoice(
   const plan = profile.flow_plan ?? "pro"
   const period = profile.billing_period
   if (!isPaidPlan(plan) || !isBillingPeriod(period)) throw new Error("contract")
-  const expected = FLOW_PLANS[plan][period]
+  const expected = LEGACY_PLANS[plan][period]
   if (
     !expected ||
     (locked && (locked.plan !== plan || locked.period !== period || locked.state !== "linked" ||
