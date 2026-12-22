@@ -69,7 +69,7 @@ global.fetch = async (req, init) => {
       return result({ id: "333" });
     }
     if (p.endsWith("/333")) return result({ status_code: "FINISHED" });
-    if (p.endsWith("/media_publish")) return result({ id: "444" });
+    if (p.endsWith("/media_publish")) return result({ id: String(444 + n++) });
     if (p.endsWith("/insights"))
       return result({ data: [{ values: [{ value: 18 }] }] });
     if (p.endsWith("/99")) return result({ username: "piloto" });

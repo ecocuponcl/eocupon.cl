@@ -1,4 +1,9 @@
 begin;
+-- Las altas y bajas de leads se tramitan exclusivamente desde el servidor.
+revoke all on public.program_leads from public, anon, authenticated;
+grant select,insert,update on public.program_leads to service_role;
+-- Las páginas públicas consultan cupones, no datos privados de clientes.
+revoke all on public.profiles,public.coupon_instances,public.redemptions from public,anon;
 -- Las RPC con privilegios del propietario no dependen de RLS.
 create schema if not exists ecocupon_internal;
 revoke all on schema ecocupon_internal from public,anon,authenticated;
