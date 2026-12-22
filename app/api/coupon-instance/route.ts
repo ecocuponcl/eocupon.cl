@@ -1,10 +1,7 @@
 import { createHash } from "node:crypto"
 import { after, NextRequest, NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
-import {
-  dispatchOmnisendActivated,
-  loadOmnisendAccount,
-} from "@/lib/connect/omnisend"
+import { deliverMarketing } from "@/lib/connect/omnisend"
 import { allowInstance } from "@/lib/rate-limit"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -39,6 +36,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   // Rate limit antes de cualquier lectura o escritura de la base.
   const rate = await allowInstance(req, "POST")
+  if (rate.reason==="limiter_unavailable") return NextResponse.json({error:"Activación temporalmente no disponible"},{status:503})
   if (!rate.allowed) {
     return NextResponse.json(
       { error: "Demasiadas activaciones seguidas. Espera un minuto." },
@@ -112,29 +110,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({error:expired?"La campaña venció":"Revisa los datos o usa tu enlace de activación anterior."},
       {status:expired?410:instance.code==="existing"?409:400})
   }
-  if (instance.new_consent) {
-    const instanceId = instance.id
-    const consentAt = instance.consent_at
-    const account = await loadOmnisendAccount(admin, coupon.user_id)
-    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    const userAgent = req.headers.get("user-agent") || undefined
-    after(async () => {
-      if (account) await dispatchOmnisendActivated(admin, account, {
-        instanceId,
-        email,
-        name,
-        consentAt,
-        ip,
-        userAgent,
-        coupon: {
-          id: coupon.id,
-          title: coupon.title,
-          business_name: coupon.business_name,
-          coupon_code: coupon.coupon_code,
-        },
-      })
-    })
-  }
+  if (instance.new_consent) after(async()=>{await deliverMarketing(admin,instance.id)})
 
   return NextResponse.json({
     id: instance.id,

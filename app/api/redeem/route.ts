@@ -3,10 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { notifyMerchant } from "@/lib/email/notify"
 import { SITE_URL } from "@/lib/site-url"
-import {
-  dispatchOmnisendRedeemed,
-  loadOmnisendAccount,
-} from "@/lib/connect/omnisend"
+import { deliverMarketing } from "@/lib/connect/omnisend"
 
 // Registra un canje confirmado por el comercio.
 // Requiere sesión autenticada: el handler verifica que el coupon_id del que se
@@ -122,24 +119,7 @@ export async function POST(req: NextRequest) {
   if (redemption.replayed) return NextResponse.json({redemption_id:redemption.id,redeemed_at:redemption.redeemed_at,
     consumer_name:instance.consumer_name,coupon_title:coupon.title,business_name:coupon.business_name,replayed:true})
 
-  if (instance.consumer_email && instance.email_marketing_opted_in_at) {
-    const account = await loadOmnisendAccount(admin, coupon.user_id)
-    if (account) {
-      after(async () => {
-        await dispatchOmnisendRedeemed(admin, account, {
-          redemptionId: redemption.id,
-          redeemedAt: redemption.redeemed_at,
-          email: instance.consumer_email!,
-          coupon: {
-            id: coupon.id,
-            title: coupon.title,
-            business_name: coupon.business_name,
-            coupon_code: coupon.coupon_code,
-          },
-        })
-      })
-    }
-  }
+  if (instance.email_marketing_opted_in_at) after(async()=>{await deliverMarketing(admin,redemption.id)})
 
   // 9. Avisos al comercio. No bloquean: el canje ya quedó registrado, y
   //    notifyMerchant nunca lanza.

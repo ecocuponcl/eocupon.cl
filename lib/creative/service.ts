@@ -76,6 +76,7 @@ export async function creative(req:Request, path:string[]) {
     if(job.error) fail(job.error,job.error===429?"Cuota mensual agotada":"Revisa la oferta")
     if(job.fresh) {
       let uncertain=false
+      const uploaded:string[]=[]
       try {
         const {data}=await storage.download(photo.path)
         if(!data) fail(503)
@@ -87,18 +88,23 @@ export async function creative(req:Request, path:string[]) {
         for(const [format,height] of Object.entries(formats)) {
           const key=owner+"/"+job.id+"/"+format+".png"
           await put(key,await render(offer,product,base,height,SITE_URL))
+          uploaded.push(key)
           pieces.push({generation_id:job.id,format,path:key})
         }
-        if((await db.from("coupon_creatives").insert(pieces)).error) fail(503)
-        if((await db.from("creative_generations").update({status:"ready"}).eq("id",job.id)).error) fail(503)
+        if((await db.rpc("finish_creative",{p_job:job.id,p_owner:owner,p_pieces:pieces})).error) fail(503)
       } catch {
         const result=await db.from("creative_generations").update({status:uncertain?"reconciling":"failed"})
           .eq("id",job.id).eq("status","pending").select("id")
-        if(!uncertain && result.data?.length) await db.from("creative_usage").delete().eq("generation_id",job.id)
+        if(!uncertain && result.data?.length) {
+          const cleanup=await Promise.all([db.from("creative_usage").delete().eq("generation_id",job.id),
+            ...(uploaded.length?[storage.remove(uploaded)]:[])])
+          if(cleanup.some(r=>r.error)) console.error("[creative] limpieza pendiente",job.id)
+        }
         fail(503,uncertain?"Proveedor pendiente de conciliación":"No se completaron los formatos")
       }
     }
-    return Response.json({id:job.id,remaining:job.remaining})
+    if(!job.fresh && !["ready","saved"].includes(job.status)) fail(409,"Generación en estado "+job.status)
+    return Response.json({id:job.id,remaining:job.fresh?job.remaining-1:job.remaining})
   }
   let pieceId:string|undefined
   if(publicRead) {

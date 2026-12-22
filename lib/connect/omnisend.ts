@@ -167,70 +167,38 @@ export async function redeemed(
   });
 }
 
-type StoredAccount = Account & { issue?: string | null };
-
-async function runWithIssueTracking(
-  admin: SupabaseClient,
-  account: StoredAccount,
-  task: () => Promise<void>,
-  context: string,
-) {
+// Una entrega incierta de consentimiento requiere revisión. No se vuelve a
+// suscribir a un contacto por el solo hecho de reintentar una tarea.
+export async function deliverMarketing(admin:SupabaseClient,id:string) {
+  const {data:event,error} = await admin.from("marketing_events").update({
+    state:"sending",available_at:new Date(Date.now()+300000).toISOString(),
+  }).eq("id",id).eq("state","pending").select().maybeSingle()
+  if(error) throw new Error("No se pudo reservar el evento")
+  if(!event) return
+  let state="sent"
+  let transmitting=false
   try {
-    await task();
-    if (account.issue) {
-      await admin
-        .from("connect_accounts")
-        .update({ issue: null, synced_at: new Date().toISOString() })
-        .eq("id", account.id);
+    const {data:i,error:readError}=await admin.from("coupon_instances")
+      .select("consumer_email,consumer_name,email_marketing_opted_in_at,coupons!inner(id,user_id,title,business_name,coupon_code)")
+      .eq("id",event.instance_id).single()
+    if (readError || !i) throw new Error("Instancia no disponible")
+    const coupon=i.coupons as unknown as CouponData & {user_id:string}
+    if (!i.consumer_email || !i.email_marketing_opted_in_at) state="cancelled"
+    else {
+      const {data:account,error:accountError}=await admin.from("connect_accounts").select()
+        .eq("id",event.account_id).eq("owner_id",coupon.user_id).eq("provider","omnisend").single()
+      if(accountError || !account) throw new Error("Conexión no disponible")
+      transmitting=true
+      if(event.kind==="activated") await activated(account,{instanceId:id,email:i.consumer_email,
+        name:i.consumer_name,consentAt:i.email_marketing_opted_in_at,coupon})
+      else await redeemed(account,{redemptionId:id,redeemedAt:event.created_at,email:i.consumer_email,coupon})
     }
-  } catch (err) {
-    const issueMessage =
-      err instanceof Failure
-        ? err.message
-        : "No se pudo sincronizar el evento con Omnisend.";
-    console.error(`[${context}] ${issueMessage}`);
-    await admin
-      .from("connect_accounts")
-      .update({ issue: issueMessage })
-      .eq("id", account.id);
+  } catch {
+    state=event.attempts>=4 || (transmitting && event.kind==="activated") ? "review":"pending"
+    console.warn("[omnisend] entrega pendiente",id,state)
   }
-}
-
-export async function loadOmnisendAccount(
-  admin: SupabaseClient,
-  ownerId: string,
-): Promise<StoredAccount | null> {
-  const { data } = await admin
-    .from("connect_accounts")
-    .select("id,owner_id,provider,external_id,secret,issue")
-    .eq("owner_id", ownerId)
-    .eq("provider", "omnisend")
-    .maybeSingle();
-  return (data as StoredAccount | null) ?? null;
-}
-
-export async function dispatchOmnisendActivated(
-  admin: SupabaseClient,
-  account: StoredAccount,
-  input: Parameters<typeof activated>[1],
-) {
-  await runWithIssueTracking(
-    admin,
-    account,
-    () => activated(account, input),
-    "coupon-instance",
-  );
-}
-
-export async function dispatchOmnisendRedeemed(
-  admin: SupabaseClient,
-  account: StoredAccount,
-  input: Parameters<typeof redeemed>[1],
-) {
-  await runWithIssueTracking(
-    admin,
-    account,
-    () => redeemed(account, input),
-    "redeem",
-  );
+  const saved=await admin.from("marketing_events").update({state,attempts:event.attempts+1,
+    available_at:new Date(Date.now()+60000*2**event.attempts).toISOString()}).eq("id",id).eq("state","sending")
+  if(saved.error) throw new Error("No se pudo registrar la entrega")
+  return state
 }

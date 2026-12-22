@@ -114,6 +114,7 @@ function chileOffset(instant: number): number {
 export function flowDate(value: string): Date | null {
   // La documentación de Flow escribe el formato como `yyyy-mm-dd hh:mm.ss`, pero
   // la API responde con dos puntos: se aceptan ambos separadores de segundos.
+  if (typeof value !== "string") return null
   const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})[:.](\d{2})$/.exec(value.trim())
   if (!match) return null
 
@@ -130,6 +131,7 @@ export function flowDate(value: string): Date | null {
   let instant = wall - chileOffset(wall)
   instant = wall - chileOffset(instant)
 
+  if (new Date(wall).toISOString().slice(0,19)!==match.slice(1,4).join("-")+"T"+match.slice(4).join(":")) return null
   return new Date(instant)
 }
 
@@ -185,7 +187,7 @@ export async function ensurePlan(
   period: BillingPeriod,
 ): Promise<NonNullable<(typeof FLOW_PLANS)[PaidPlan][BillingPeriod]>> {
   const entry = FLOW_PLANS[plan]?.[period]
-  if (!entry) {
+  if (!entry || !Number.isSafeInteger(entry.amount) || entry.amount<1) {
     throw new Error(`El plan ${plan} no ofrece el periodo ${period}.`)
   }
 

@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Body inválido" }, { status: 400 })
   }
 
-  const { coupon_id, event } = body
+  const { coupon_id, event } = body ?? {}
 
   if (!coupon_id || !UUID_RE.test(coupon_id)) {
     return NextResponse.json({ error: "coupon_id inválido" }, { status: 400 })
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
     const result = await createAdminClient()?.from("connect_visits").upsert(
       { id: visit, coupon_id, channel }, { onConflict: "id", ignoreDuplicates: true }
     )
-    return NextResponse.json({ ok: result?.error === null })
+    return result && !result.error ? NextResponse.json({ok:true}) : NextResponse.json({ok:false},{status:503})
   }
 
   if (event !== "share" && event !== "view") {
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
   if (error) {
     // El contador es métrica secundaria: si falla no bloqueamos el UX.
     console.error(`[track] ${rpcName} falló para ${coupon_id}:`, error.message)
-    return NextResponse.json({ ok: false }, { status: 200 })
+    return NextResponse.json({ ok: false }, { status: 503 })
   }
 
   return NextResponse.json({ ok: true })

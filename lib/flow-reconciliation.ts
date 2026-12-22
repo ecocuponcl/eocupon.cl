@@ -30,9 +30,16 @@ export function matchInvoice(profile: Contract, sub: FlowSubscription, paid: Flo
 }
 
 export async function reconcile(db: SupabaseClient, paid: FlowPaymentStatus, known?: FlowSubscription) {
-  const sid = known?.subscriptionId || paid.subscriptionId?.toString() || /^(sus_[a-z0-9]+)_/i.exec(paid.commerceOrder ?? "")?.[1]
+  let sid = known?.subscriptionId || paid.subscriptionId?.toString() || /^(sus_[a-z0-9]+)_/i.exec(paid.commerceOrder ?? "")?.[1]
   if (!paid.commerceOrder || paid.status !== 2 || !Number.isSafeInteger(paid.flowOrder) || !Number.isSafeInteger(Number(paid.amount)))
     throw new Error("payment")
+  // El correo solo identifica una suscripción candidata. La factura debe acreditar
+  // orden, cliente, contrato, plan, monto y periodo antes de aplicar un cobro.
+  if (!sid && typeof paid.payer==="string" && paid.payer.trim()) {
+    const candidate=await db.from("profiles").select("flow_subscription_id")
+      .eq("email",paid.payer.trim().toLowerCase()).not("flow_subscription_id","is",null).maybeSingle()
+    if (!candidate.error) sid=candidate.data?.flow_subscription_id
+  }
   const {error:queueError} = await db.from("flow_reconciliation").upsert({
     flow_order:paid.flowOrder, amount:Number(paid.amount), commerce_order:paid.commerceOrder, subscription_id:sid ?? null
   }, {onConflict:"flow_order",ignoreDuplicates:true})
@@ -58,4 +65,23 @@ export async function reconcile(db: SupabaseClient, paid: FlowPaymentStatus, kno
     if (error) console.error("[flow] reconciliation log",error.code)
     throw new Error(reason)
   }
+}
+
+// Reconsulta la factura al proveedor. Nunca usa el importe de la cola como prueba de pago.
+export async function retryFlow(db:SupabaseClient) {
+  const {data:jobs,error}=await db.from("flow_reconciliation").select("flow_order,subscription_id,commerce_order")
+    .in("reason",["provider","invoice","transaction","subscription","pending","period"])
+    .not("subscription_id","is",null).order("updated_at").limit(5)
+  if (error) throw new Error("Cola Flow no disponible")
+  const results=await Promise.allSettled(jobs.map(async job=>{
+    const {error:touch}=await db.from("flow_reconciliation").update({updated_at:new Date().toISOString()})
+      .eq("flow_order",job.flow_order)
+    if (touch) throw new Error("No se pudo actualizar la cola")
+    const sub=await flowCall<FlowSubscription>("subscription/get",{subscriptionId:job.subscription_id})
+    const payment=sub.invoices?.find(i=>i.payment?.flowOrder===job.flow_order)?.payment
+    if (!payment || payment.commerceOrder!==job.commerce_order || sub.subscriptionId!==job.subscription_id)
+      throw new Error("Factura pendiente")
+    return reconcile(db,payment,sub)
+  }))
+  return {checked:jobs.length,failed:results.filter(r=>r.status==="rejected").length}
 }
