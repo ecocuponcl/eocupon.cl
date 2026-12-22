@@ -192,6 +192,8 @@ export async function identity(p: Provider, c: Credentials) {
   if (p === "jumpseller") {
     const { store } = await api(p, c.token, "store/info.json");
     if (!store?.code) throw new Failure("Tienda sin identificar");
+    if (c.storeId && store.id && c.storeId !== String(store.id))
+      throw new Failure("La tienda no coincide con la autorización", 403);
     c.storeId = store.id ? String(store.id) : c.storeId;
     c.hooks = [
       "product_created",

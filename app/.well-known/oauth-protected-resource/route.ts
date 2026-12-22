@@ -44,8 +44,7 @@ export function GET() {
 
     // Scopes que el recurso acepta (los emite Supabase Auth).
     // openid: identidad del usuario (sub, email).
-    // offline_access: permite emitir refresh_token.
-    scopes_supported: ["openid", "email", "offline_access"],
+    scopes_supported: ["openid", "email"],
 
     // La documentación de las herramientas disponibles.
     resource_documentation: `${SITE_URL}/integraciones`,

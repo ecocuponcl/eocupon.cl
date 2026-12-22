@@ -1,3 +1,4 @@
+import { offerFields } from "./offer"
 import { recordAuthorizedAction } from "../agent-access"
 import { creativePermission } from "../agent-permissions"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -36,7 +37,7 @@ export async function creative(req:Request, path:string[]) {
   const owner = user?.id
   async function coupon(c:string,u:string) {
     const {data} = await db!.from("coupons")
-      .select("id,business_name,title,discount_percentage,description,conditions,coupon_code,logo_url,is_public,expires_campaign_at,redemption_period")
+      .select(offerFields)
       .eq("id",uuid(c)).eq("user_id",u).maybeSingle()
     if(!data) fail(404)
     return data

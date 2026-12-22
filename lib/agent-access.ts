@@ -16,11 +16,12 @@ export function verifiedClient(token: string, owner: string, issuer: string, now
   if (
     claims?.iss !== issuer ||
     claims.sub !== owner ||
+    !/^https?:\/\//.test(resource) ||
     !audiences.includes(resource) ||
     !Number.isSafeInteger(claims.exp) ||
     claims.exp * 1000 <= now ||
     typeof claims.client_id !== "string" ||
-    !/^[a-f0-9-]{36}$/i.test(claims.client_id)
+    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(claims.client_id)
   )
     return null
   return claims.client_id as string

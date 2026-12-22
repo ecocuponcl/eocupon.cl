@@ -1,23 +1,9 @@
 import sharp from "sharp"
 import QRCode from "qrcode"
-import { createHash } from "node:crypto"
+import { publishable, type Offer } from "./offer"
+export { fingerprint, hash, publishable, type Offer } from "./offer"
 
 export const formats = { square: 1080, feed: 1350, story: 1920 }
-export type Offer = {
-  id: string
-  business_name: string
-  title: string | null
-  discount_percentage: number
-  is_public: boolean
-  expires_campaign_at: string | null
-}
-export const hash = (value: string) => createHash("sha256").update(value).digest("hex")
-export const fingerprint = (offer: Offer) =>
-  hash(JSON.stringify(offer, Object.keys(offer).sort()))
-export function publishable(offer: Offer) {
-  return offer.is_public && (!offer.expires_campaign_at ||
-    Date.parse(offer.expires_campaign_at) > Date.now())
-}
 
 export async function normalize(input: Buffer, mime: string) {
   const image = sharp(input, { limitInputPixels: 24000000 })

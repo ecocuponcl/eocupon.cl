@@ -300,11 +300,12 @@ export async function publish(
   } catch (e) {
     // Never repeat media_publish automatically after an ambiguous response.
     if (submitted)
-      await db()
+      checked(await db()
         .from("connect_posts")
         .update({ status: "review" })
-        .eq("id", post.id);
-    else await db().from("connect_posts").delete().eq("id", post.id);
+        .eq("id", post.id)
+        .is("media_id",null));
+    else checked(await db().from("connect_posts").delete().eq("id", post.id));
     throw e;
   }
 }

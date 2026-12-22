@@ -95,6 +95,7 @@ export default function Connect() {
   const [channel, setChannel] = useState<Channel>("direct");
   const [productSearch, setProductSearch] = useState("");
   const [publoraKey,setPubloraKey]=useState("")
+  const [creativeUrl, setCreativeUrl] = useState("")
   const [destination,setDestination]=useState("")
   const [social,setSocial]=useState<{channels:{id:string;name:string}[];posts:{coupon_id:string;channel_key:string;delivery:string}[]}>()
   const [omnisendKey, setOmnisendKey] = useState("");
@@ -156,7 +157,7 @@ export default function Connect() {
       const r = await fetch("/api/connect/" + path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ coupon, product, apiKey, channel:destination, approved:path==="publora/publish", version:data?.coupons.find(c=>c.id===coupon)?.updated_at }),
+        body: JSON.stringify({ coupon, product, apiKey, channel:destination, creativeUrl:path==="publora/publish" ? creativeUrl.trim() : undefined, approved:path==="publora/publish", version:data?.coupons.find(c=>c.id===coupon)?.updated_at }),
       });
       const result = await r.json();
       if (!r.ok) throw Error(result.error);
@@ -168,7 +169,7 @@ export default function Connect() {
       );
       if (path === "publora/connect") setPubloraKey("")
       if (path==="publora/channels") setSocial(result)
-      else if (path.startsWith("publora/")) {setSocial(undefined);setDestination("")}
+      else if (path.startsWith("publora/")) {setSocial(undefined);setDestination("");setCreativeUrl("")}
       if (path === "omnisend/connect") setOmnisendKey("");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Intenta nuevamente");
@@ -442,7 +443,7 @@ export default function Connect() {
             <select
               aria-label="Cupón"
               value={coupon}
-              onChange={(e) => choose(e.target.value)}
+              onChange={(e) => {choose(e.target.value); setCreativeUrl("")}}
             >
               <option value="">Selecciona un cupón</option>
               {data.coupons.map((c) => (
@@ -461,6 +462,10 @@ export default function Connect() {
                   <option value="">Selecciona la cuenta social</option>
                   {social.channels.map(c=><option key={c.id} value={c.id}>{c.name} · {c.id}</option>)}
                 </select>
+                <label>Enlace público de Creative (opcional)
+                  <input type="url" value={creativeUrl} onChange={e=>setCreativeUrl(e.target.value)}
+                    placeholder="Sin enlace se usa la imagen del cupón" />
+                </label>
                 <button disabled={busy || !destination || !data.coupons.some(c=>c.id===coupon && c.is_public)}
                   onClick={()=>run("publora/publish")}>Aprobar y publicar cupón público</button>
                 {social.posts.filter(p=>p.coupon_id===coupon).map((p,index)=><p key={index}>{p.channel_key} · {p.delivery}</p>)}

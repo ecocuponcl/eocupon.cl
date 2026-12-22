@@ -1,8 +1,29 @@
 import "server-only"
+import { SITE_URL } from "../site-url"
+import { fingerprint, offerFields, type Offer } from "../creative/offer"
 import { base, Failure, hash, open, seal, type Account } from "../connect/providers"
 import { checked, db } from "../connect/service"
 import { createPost, getPost, isValidPubloraKey, listConnections } from "./client"
 import { publoraCaps } from "./limits"
+
+async function approvedCreative(owner: string, coupon: Offer, url: unknown, scheduledTime: string) {
+  const prefix = SITE_URL + "/api/creative/public/"
+  if (process.env.CREATIVE_ENABLED !== "true" ||
+      (process.env.VERCEL_ENV === "production" && process.env.CREATIVE_PROVIDER === "demo") ||
+      typeof url !== "string" || !url.startsWith(prefix) || !/^[a-f0-9]{64}$/.test(url.slice(prefix.length)))
+    throw new Failure("Usa un enlace público de Creative de este sitio", 400)
+  const link = checked(await db().from("creative_links")
+    .select("piece_id,coupon_creatives!inner(creative_generations!inner(id))")
+    .eq("token_hash", hash(url.slice(prefix.length)))
+    .is("revoked_at", null).gt("expires_at", scheduledTime)
+    .eq("coupon_creatives.creative_generations.owner_id", owner)
+    .eq("coupon_creatives.creative_generations.coupon_id", coupon.id)
+    .eq("coupon_creatives.creative_generations.status", "saved")
+    .eq("coupon_creatives.creative_generations.offer_hash", fingerprint(coupon))
+    .maybeSingle())
+  if (!link) throw new Failure("Verifica la pieza guardada, la oferta y la vigencia del enlace", 409)
+  return url
+}
 
 export async function connectPublora(owner: string, input: unknown) {
   const key = input || (process.env.PUBLORA_OWNER_ID === owner && process.env.PUBLORA_API_KEY)
@@ -93,7 +114,7 @@ export async function publoraAction(owner: string, action: string, body: Record<
   const coupon = checked(
     await client
       .from("coupons")
-      .select("id,title,coupon_code,business_name,discount_percentage,expires_campaign_at,updated_at")
+      .select(`${offerFields},updated_at` as const)
       .eq("user_id", owner)
       .eq("id", body.coupon)
       .eq("is_public", true)
@@ -114,13 +135,17 @@ export async function publoraAction(owner: string, action: string, body: Record<
     discount: String(coupon.discount_percentage),
     url: link,
   })
+  const { updated_at, ...offer } = coupon
+  const media = body.creativeUrl === undefined || body.creativeUrl === ""
+    ? base + "/api/coupon-image?" + query
+    : await approvedCreative(owner, offer, body.creativeUrl, scheduledTime)
   const payload = {
     content: [coupon.business_name, coupon.title, coupon.discount_percentage + "% de descuento", link].join(
       "\n",
     ),
     platforms: [channel.platformId],
     scheduledTime,
-    mediaUrls: [base + "/api/coupon-image?" + query],
+    mediaUrls: [media],
   }
   const reservation = checked(
     await client
@@ -131,7 +156,7 @@ export async function publoraAction(owner: string, action: string, body: Record<
         channel_key: channel.platformId,
         coupon_id: coupon.id,
         scheduled_at: scheduledTime,
-        offer_version: coupon.updated_at,
+        offer_version: updated_at,
         delivery: "sending",
         channel_limit: Math.min(3, publoraCaps().accountsMax),
       })
