@@ -71,6 +71,7 @@ export default function CreateCouponPage() {
   const [uploading, setUploading] = useState(false)
   const [redemptionPeriod, setRedemptionPeriod] = useState("once")
   const [expiresAt, setExpiresAt] = useState("")
+  const [campaignLimit, setCampaignLimit] = useState("")
   const [maxRedemptions, setMaxRedemptions] = useState("")
   const [loyaltyEnabled, setLoyaltyEnabled] = useState(false)
   const [loyaltyGoal, setLoyaltyGoal] = useState("10")
@@ -211,6 +212,7 @@ export default function CreateCouponPage() {
           // canje es obligatoriamente "sin límite".
           redemption_period: loyaltyEnabled ? "unlimited" : redemptionPeriod,
           expires_campaign_at: expiresAt ? new Date(expiresAt).toISOString() : null,
+          campaign_redemption_limit: campaignLimit ? Number(campaignLimit) : null,
           max_total_redemptions: maxRedemptions ? parseInt(maxRedemptions, 10) : null,
           loyalty_goal: loyaltyEnabled
             ? Math.max(2, Math.min(30, parseInt(loyaltyGoal, 10) || 10))
@@ -668,7 +670,7 @@ export default function CreateCouponPage() {
                 <div className="grid grid-cols-2 gap-4">
                   <Field>
                     <FieldLabel htmlFor="coupon-max-redemptions">
-                      Límite de canjes{" "}
+                      Límite por instancia{" "}
                       <span className="font-normal text-muted-foreground">(opcional)</span>
                     </FieldLabel>
                     <Input
@@ -680,6 +682,11 @@ export default function CreateCouponPage() {
                       value={maxRedemptions}
                       onChange={(e) => setMaxRedemptions(e.target.value)}
                     />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="campaign-limit">Límite total de la campaña (opcional)</FieldLabel>
+                    <Input id="campaign-limit" name="campaign_redemption_limit" type="number" min="1"
+                      value={campaignLimit} onChange={e=>setCampaignLimit(e.target.value)} />
                   </Field>
                 </div>
 

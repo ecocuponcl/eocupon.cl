@@ -82,9 +82,12 @@ export default function ActivarCuponPage() {
     setLoading(true)
 
     try {
+      const storageKey = "eco-claim-" + couponId + "-" + phone.replace(/\D/g,"")
+      const requestId = sessionStorage.getItem(storageKey) ?? crypto.randomUUID()
+      sessionStorage.setItem(storageKey,requestId)
       const res = await fetch("/api/coupon-instance", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": requestId },
         body: JSON.stringify({
           coupon_id: couponId,
           visit: new URLSearchParams(location.search).get("visit"),

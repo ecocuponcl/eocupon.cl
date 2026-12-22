@@ -77,6 +77,7 @@ export default function ValidarPage() {
   } | null>(null)
   const [lastInstanceId, setLastInstanceId] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const redeemKey = useRef("")
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Cargar info del cupón al montar
@@ -96,6 +97,7 @@ export default function ValidarPage() {
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
     const code = instanceCode.trim()
+    redeemKey.current = crypto.randomUUID()
 
     if (!UUID_RE.test(code)) {
       setRedeemState({ status: "error", message: "El código no tiene el formato correcto" })
@@ -152,8 +154,8 @@ export default function ValidarPage() {
     try {
       const res = await fetch("/api/redeem", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ instance_id: instanceCode.trim() }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": redeemKey.current },
+        body: JSON.stringify({ coupon_id: couponId, instance_id: instanceCode.trim() }),
       })
       const data = await res.json()
 
@@ -188,8 +190,8 @@ export default function ValidarPage() {
     try {
       const res = await fetch("/api/loyalty/reset", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ instance_id: lastInstanceId }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": redeemKey.current },
+        body: JSON.stringify({ coupon_id: couponId, instance_id: lastInstanceId }),
       })
       if (!res.ok) throw new Error()
       handleReset()
