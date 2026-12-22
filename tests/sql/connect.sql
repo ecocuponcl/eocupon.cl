@@ -39,3 +39,17 @@ begin
   raise exception 'duplicate post allowed';
  exception when unique_violation then null; end;
 end $$;
+
+do $$
+declare c uuid:='20000000-0000-4000-8000-000000000001'; version_at timestamptz;
+begin
+ select updated_at into strict version_at from public.coupons where id=c;
+ perform public.increment_views(c);
+ perform public.increment_shares(c);
+ assert (select updated_at=version_at and views>0 and shares_count>0 from public.coupons where id=c);
+ update public.coupons set title='Oferta actualizada' where id=c;
+ assert (select updated_at>version_at from public.coupons where id=c);
+end $$;
+
+-- Fin de la simulación de publicación. Ambos cupones deben ser privados para la prueba HTTP.
+update public.coupons set is_public=false where id='20000000-0000-4000-8000-000000000001';

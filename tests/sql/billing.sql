@@ -42,3 +42,13 @@ begin
  assert (select flow_subscription_id from public.profiles where id=u)='sid2';
  assert (select plan_type from public.profiles where id=u)='free';
 end $$;
+
+-- La renovación y el reenvío de la primera orden no duplican ni acortan el servicio.
+do $$
+declare u uuid:='10000000-0000-4000-8000-000000000001';
+begin
+ assert public.apply_flow_invoice(8,u,'cust','sub',13,'business','mensual','2099-03-01',29900,'sf8')='applied';
+ assert public.apply_flow_invoice(7,u,'cust','sub',12,'business','mensual','2099-02-01',29900,'sf7')='duplicate';
+ assert (select plan_ends_at from public.profiles where id=u)='2099-03-01'::timestamptz;
+ assert (select count(*) from public.flow_payments where subscription_id='sub')=3;
+end $$;

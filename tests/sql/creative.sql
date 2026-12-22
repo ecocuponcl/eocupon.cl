@@ -22,3 +22,7 @@ begin
  assert (select count(*) from public.coupon_creatives where generation_id=job)=3;
  assert (select status from public.creative_generations where id=job)='ready';
 end $$;
+
+update public.creative_generations set status='saved' where offer_hash='offer';
+insert into public.creative_links(piece_id,token_hash)
+ select id,'fixture' from public.coupon_creatives where format='square';

@@ -31,3 +31,20 @@ begin
  update public.coupons set title='Invalid' where id=b;
  assert not found;
 end $$;
+
+-- Una antigua etiqueta UTC no bloquea por sí sola el periodo chileno actual.
+do $$
+declare
+ b uuid:='20000000-0000-4000-8000-000000000002';
+ i uuid; request uuid:=gen_random_uuid();
+begin
+ select id into strict i from public.coupon_instances where coupon_id=b;
+ update public.coupons set redemption_period='daily' where id=b;
+ update public.redemptions set redeemed_at=now()-interval '2 days',
+   period=public.coupon_period('daily',now()) where instance_id=i;
+ perform set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',true);
+ assert public.redeem_coupon(i,b,true,request,null)->>'id' is not null;
+ assert public.redeem_coupon(i,b,true,request,null)->>'replayed'='true';
+ assert public.redeem_coupon(i,b,true,gen_random_uuid(),null)->>'code'='already_redeemed';
+ update public.coupons set redemption_period='once' where id=b;
+end $$;
