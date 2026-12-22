@@ -170,9 +170,10 @@ jobs:
           FLOW_KEY: ${{ secrets.FLOW_E2E_API_KEY }}
           FLOW_SECRET: ${{ secrets.FLOW_E2E_SECRET_KEY }}
           E2E_USER: ${{ secrets.STAGING_E2E_USER_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.STAGING_E2E_USER_PASSWORD }}
         run: |
           if [ -z "$URL_STAGING" ] || [ -z "$ANON_STAGING" ] || [ -z "$SR_STAGING" ] \
-             || [ -z "$FLOW_KEY" ] || [ -z "$FLOW_SECRET" ] || [ -z "$E2E_USER" ]; then
+             || [ -z "$FLOW_KEY" ] || [ -z "$FLOW_SECRET" ] || [ -z "$E2E_USER" ] || [ -z "$E2E_PASSWORD" ]; then
             echo "listo=false" >> "$GITHUB_OUTPUT"
             echo "::warning::Suite de pagos omitida: faltan secretos de staging o de Flow Sandbox."
           else
@@ -218,7 +219,8 @@ jobs:
           done
           curl -sf http://localhost:3000/ > /dev/null || (echo "El servidor no levantó" && exit 1)
 
-          npx playwright test e2e/pago-suscripcion.spec.ts --reporter=list
+          export E2E_USER_EMAIL="${E2E_USER_EMAIL%@*}+flow-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}@${E2E_USER_EMAIL##*@}"
+          npx playwright test e2e/pago-suscripcion.spec.ts --reporter=list --retries=0
           EXIT=$?
           kill $SERVER_PID || true
           exit $EXIT

@@ -48,6 +48,12 @@ export function entornoListo(): boolean {
 
 /** Aborta si la base configurada es la de producción, aunque el flag esté puesto. */
 export function assertNoProduccion(): void {
+  if (process.env.FLOW_ENV !== "sandbox" ||
+      process.env.FLOW_API_KEY !== PAGO.flowKey || process.env.FLOW_SECRET_KEY !== PAGO.flowSecret ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "") !== PAGO.supabaseUrl ||
+      !["localhost", "127.0.0.1", "[::1]"].includes(new URL(PAGO.baseURL).hostname)) {
+    throw new Error("Se requiere un servidor local con la misma base de ensayo y llaves de Flow Sandbox")
+  }
   if (PAGO.supabaseUrl.includes(PROYECTO_PRODUCCION)) {
     throw new Error(
       "E2E_SUPABASE_URL apunta al proyecto Supabase de producción: la suite de pagos se aborta.",
@@ -131,8 +137,8 @@ export async function asegurarUsuario(): Promise<void> {
       user_metadata: { business_name: "Prueba Pagos" },
     }),
   })
-  // 422 = ya existe: sirve igual.
-  if (!crear.ok && crear.status !== 422) {
+  // Usar una identidad nueva para no cancelar contratos de pruebas anteriores.
+  if (!crear.ok) {
     throw new Error(`No se pudo crear el usuario de prueba (${crear.status})`)
   }
 
@@ -146,40 +152,12 @@ export async function asegurarUsuario(): Promise<void> {
   }
   if (!filas.length) throw new Error(`El usuario no tiene perfil: ${PAGO.email}`)
 
-  await fetch(`${PAGO.supabaseUrl}/rest/v1/profiles?id=eq.${filas[0].id}`, {
+  const update = await fetch(`${PAGO.supabaseUrl}/rest/v1/profiles?id=eq.${filas[0].id}`, {
     method: "PATCH",
     headers: { ...cabeceras, "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({ rut: "11111111-1" }),
   })
-}
-
-/** Deja el perfil sin suscripción para que la suite se pueda repetir. */
-export async function reiniciarSuscripcion(): Promise<void> {
-  const p = await perfil()
-
-  if (p.flow_subscription_id) {
-    try {
-      await flowCall("subscription/cancel", { subscriptionId: p.flow_subscription_id }, "POST")
-    } catch {
-      // Si ya estaba cancelada, da lo mismo.
-    }
-  }
-
-  await fetch(`${PAGO.supabaseUrl}/rest/v1/profiles?id=eq.${p.id}`, {
-    method: "PATCH",
-    headers: {
-      apikey: PAGO.serviceKey,
-      Authorization: `Bearer ${PAGO.serviceKey}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: JSON.stringify({
-      plan_type: "free",
-      plan_ends_at: null,
-      billing_period: null,
-      flow_subscription_id: null,
-    }),
-  })
+  if (!update.ok) throw new Error("No se pudo configurar el RUT de ensayo")
 }
 
 export async function login(page: Page): Promise<void> {
@@ -204,10 +182,19 @@ export async function asegurarRut(page: Page): Promise<void> {
   }
 }
 
-/** Pulsa el plan y espera a que la app redirija a Flow. */
-export async function suscribirse(page: Page, plan: "Mensual" | "Anual"): Promise<void> {
-  await page.getByRole("button", { name: new RegExp(plan) }).click()
-  await page.waitForURL(/sandbox\.flow\.cl/, { timeout: 90_000 })
+export function destinoSandbox(url: string, token?: string): string {
+  const destino = new URL(url)
+  if (destino.origin !== "https://sandbox.flow.cl") throw new Error("Destino fuera de Flow Sandbox")
+  if (token) destino.searchParams.set("token", token)
+  if (!destino.searchParams.get("token")) throw new Error("Falta el token de ensayo")
+  return destino.href
+}
+
+/** El plan anual se ofrece por API. La solicitud comparte la sesión del navegador. */
+export async function suscribirse(page: Page): Promise<void> {
+  const response = await page.request.post("/api/flow/subscribe", { data: { plan: "pro", period: "anual" } })
+  if (!response.ok()) throw new Error("No se pudo iniciar la suscripción de ensayo")
+  await page.goto(destinoSandbox((await response.json()).url))
 }
 
 /** Completa el formulario hospedado de inscripción de tarjeta. */

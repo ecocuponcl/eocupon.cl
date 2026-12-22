@@ -21,7 +21,7 @@ La configuración global rechaza el proyecto productivo. Las suites con escritur
 ## Opción recomendada: proyecto Supabase de staging
 
 1. Crear un proyecto Supabase (`ecocupon-staging`) — costo y autorización.
-2. Aplicar `supabase/migrations/0001..0019` contra ese proyecto.
+2. En una base vacía aplicar las 41 migraciones en orden. Si se parte de la versión 35, comprobar firmas, respaldo y contratos antes de aplicar las seis restantes según [Homologación de 4Time](homologacion-4time.md).
 3. Configurar en `.env.local` (copia local para pruebas) o en los secretos del CI:
 
 ```
@@ -33,55 +33,34 @@ E2E_NEW_USER_EMAIL                      # registro; correo desechable
 E2E_COUPON_ID                           # cupón de staging
 ```
 
-4. Habilitar el job `e2e` en `.github/workflows/ci.yml` descomentando los
-   secretos `STAGING_*` y pasándolos al paso de Playwright.
-5. Nunca cargar esos secretos como `NEXT_PUBLIC_*` de producción.
+4. Los jobs de CI detectan secretos de staging. Revisar los casos omitidos en el reporte. Las pruebas que exigen localhost siguen requiriendo una base local.
+5. Mantener las claves privadas fuera de las variables públicas y del repositorio.
 
-## Opción sin costo: Supabase local
+## Ensayo local
 
-`supabase start` levanta Postgres, Auth y REST en Docker, y `db reset` aplica las
-migraciones. Con ese entorno bastan `PLAYWRIGHT_BASE_URL` y las variables
-locales; el guard deja de dispararse porque la URL ya no es producción.
+Ejecutar `bash tests/database.sh` con Docker según [el procedimiento de homologación](homologacion-4time.md). Los servicios son efímeros. Para Playwright usar una instancia independiente, sin archivos de entorno reales. Con `E2E_ISOLATED=1` tanto la app como Supabase deben estar en localhost.
 
-En este equipo el intento del 2026-11-28 no llegó a estado healthy: analytics,
-storage, realtime y studio agotaron sus health checks y el CLI detuvo los
-contenedores. Antes de eso sí aplicó las migraciones `0001–0019`, así que el
-esquema quedó correcto; falta un Docker con más recursos o usar un proyecto de
-staging. También se corrigió `[db.seed] enabled = false` en `supabase/config.toml`:
-apuntaba a `./seed.sql`, que no existe, y `seed.staging.sql` es una plantilla con
-placeholders que no se puede ejecutar tal cual.
+## Pagos en Flow Sandbox
 
-## Suite de pagos (`e2e/pago-suscripcion.spec.ts`)
+La suite `e2e/pago-suscripcion.spec.ts` utiliza una app local compilada para staging. Iniciar la app desde una copia limpia con las URL y claves de staging, `NEXT_PUBLIC_SITE_URL=http://localhost:3000`, `FLOW_ENV=sandbox` y llaves de ensayo. Verificar los planes de ensayo y sus callbacks antes de iniciar. Nunca usar un proceso existente de origen desconocido.
 
-Cubre, contra Flow Sandbox:
+En el proceso de Playwright configurar las mismas variables y además las siguientes.
 
-| Caso | Qué verifica |
+- `PLAYWRIGHT_BASE_URL=http://localhost:3000` y `E2E_STAGING=1`.
+- `E2E_SUPABASE_URL` y `E2E_SUPABASE_SERVICE_ROLE_KEY` del mismo proyecto de ensayo.
+- `FLOW_E2E_API_KEY` y `FLOW_E2E_SECRET_KEY` iguales a `FLOW_API_KEY` y `FLOW_SECRET_KEY`. Ajustar `FLOW_E2E_PLAN_AMOUNT` al precio anual de Instagram en sandbox si difiere de 80000 CLP.
+- `E2E_USER_EMAIL` nuevo y `E2E_USER_PASSWORD` de prueba. El job de pagos genera un alias con el ID y el intento de ejecución. Usar un dominio que acepte alias con +. La suite se detiene si ya existe el usuario. No elimina cuentas ni órdenes. Si se interrumpe, revisar las suscripciones en sandbox y cerrar los ensayos pendientes antes de repetir.
+
+Ejecutar `pnpm exec playwright test e2e/pago-suscripcion.spec.ts --retries=0`. Sin secretos completos el job puede omitirse. Una omisión no acredita el pago.
+
+| Caso | Resultado requerido |
 | --- | --- |
-| Suscripción | login, plan, tarjeta, retorno 303, plan Pro y `plan_ends_at` |
-| Reintento | volver a pulsar el plan no crea una segunda suscripción |
-| Re-suscripción | cancelar en Flow y volver a contratar crea una nueva |
-| Aviso de pago | registra el cobro y el duplicado no extiende el periodo |
-| Pago rechazado | `status: 3`, sin cobro y sin cambio de fecha |
-| Importe distinto | se ignora (`ignored: "amount"`) |
-| Token desconocido | responde 500 |
-| Sin token | responde 400 |
+| Alta anual por API y tarjeta | Factura pagada de inmediato, plan Instagram y vencimiento igual a la cobertura registrada. Para cobro diferido seguir el procedimiento manual. |
+| Repetición del alta | Se mantiene una sola suscripción. |
+| Dos avisos de una misma orden independiente pagada | Ambas notificaciones reciben 503, una entrada en conciliación por factura ausente y ningún cambio de acceso. |
+| Pago rechazado | Estado 3 sin abono. |
+| Importe ajeno al contrato | 503 y revisión del contrato sin extensión del periodo. |
+| Token desconocido o ausente | 503 o 400 respectivamente. |
+| Cancelación y nuevo intento durante el periodo pagado | Se conserva contrato y vencimiento sin otra suscripción. |
 
-Variables: `E2E_STAGING=1`, `E2E_USER_EMAIL/PASSWORD`,
-`E2E_SUPABASE_URL`, `E2E_SUPABASE_SERVICE_ROLE_KEY`, `FLOW_E2E_API_KEY`,
-`FLOW_E2E_SECRET_KEY` y `PLAYWRIGHT_BASE_URL`. La app bajo prueba debe correr con
-`FLOW_ENV=sandbox`, las llaves de Sandbox y `NEXT_PUBLIC_SITE_URL` apuntando a la
-URL de pruebas.
-
-Diferencia importante: el aviso de Flow se **inyecta** llamando al mismo endpoint
-que Flow usa, porque el callback real llega de servidor a servidor y necesita una
-URL pública que en CI no existe. El endpoint y su lógica son los mismos; lo que
-no se ejercita es la entrega desde Flow.
-
-## CI
-
-El job `e2e-pagos` de `.github/workflows/ci.yml` detecta si están los secretos de
-staging y de Flow Sandbox. Si faltan, escribe un `warning` y termina sin ejecutar
-pruebas (no finge una corrida). Secretos: `STAGING_*`, `STAGING_E2E_USER_*`,
-`FLOW_E2E_API_KEY`, `FLOW_E2E_SECRET_KEY`.
-
-La suite nunca debe correr contra producción.
+La suite inyecta avisos de órdenes independientes. Falta comprobar con un callback público aislado la entrega del proveedor, el duplicado de una factura válida, renovación, cancelación efectiva al vencer y nueva contratación. Registrar por separado Instagram mensual y Jumpseller mensual. Ver [procedimiento comercial](homologacion-4time.md).
