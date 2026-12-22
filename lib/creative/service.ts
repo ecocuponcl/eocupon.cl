@@ -1,3 +1,5 @@
+import { recordAuthorizedAction } from "../agent-access"
+import { creativePermission } from "../agent-permissions"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { SITE_URL } from "@/lib/site-url"
@@ -14,6 +16,7 @@ function uuid(value:unknown) {
 export async function creative(req:Request, path:string[]) {
   const [action,id,mode] = path
   const cap = Number(process.env.CREATIVE_MONTHLY_LIMIT)
+  if(process.env.VERCEL_ENV==="production" && process.env.CREATIVE_PROVIDER==="demo") fail(503)
   if(process.env.CREATIVE_ENABLED!=="true" || !Number.isSafeInteger(cap) || cap<1) fail(404)
   const db = createAdminClient()
   if(!db) fail(503)
@@ -28,6 +31,8 @@ export async function creative(req:Request, path:string[]) {
     ? (await db.auth.getUser(bearer)).data.user
     : (await (await createClient()).auth.getUser()).data.user
   if(!publicRead && !user) fail(401)
+  if (bearer && user && !await recordAuthorizedAction(bearer,user.id,creativePermission(action,mode,post),
+    "creative:"+action.slice(0,24)+":"+(mode??"").slice(0,24))) fail(403)
   const owner = user?.id
   async function coupon(c:string,u:string) {
     const {data} = await db!.from("coupons")

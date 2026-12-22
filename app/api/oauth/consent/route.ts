@@ -1,77 +1,30 @@
-/**
- * POST /api/oauth/consent
- *
- * Recibe la confirmación de consentimiento de /oauth/consent y la delega
- * en Supabase Auth para completar el flujo OAuth 2.1.
- *
- * Ruta anterior: /api/oauth/authorize (mantenida como alias por compatibilidad)
- */
-
-import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { capabilities } from "@/lib/agent-permissions"
 import { SITE_URL } from "@/lib/site-url"
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
-
-export async function POST(req: NextRequest) {
-  // Verificar sesión activa del usuario.
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) {
-    return NextResponse.json({ error: "Sesión requerida" }, { status: 401 })
+export async function POST(request:Request) {
+  if (request.headers.get("origin")!==new URL(SITE_URL).origin) return new Response(null,{status:403})
+  const session=await createClient()
+  const {data:{user}}=await session.auth.getUser()
+  const db=createAdminClient()
+  if (!user || !db) return new Response(null,{status:user?503:401})
+  const body=await request.json().catch(()=>null)
+  if (body?.action==="revoke" && typeof body.clientId==="string") {
+    const {error}=await db.from("agent_grants").update({revoked_at:new Date().toISOString()})
+      .eq("owner_id",user.id).eq("client_id",body.clientId).select("client_id").single()
+    return new Response(null,{status:error?400:204})
   }
-
-  let body: FormData
-  try {
-    body = await req.formData()
-  } catch {
-    return NextResponse.json({ error: "Body inválido" }, { status: 400 })
-  }
-
-  const authorizationId = body.get("authorization_id")?.toString() ?? ""
-  const redirectUri     = body.get("redirect_uri")?.toString() ?? ""
-  const state           = body.get("state")?.toString() ?? ""
-
-  if (!authorizationId) {
-    // OAuth Server no está habilitado o el flujo no pasó por Supabase.
-    // Redirigir al redirect_uri con error descriptivo.
-    const errorUrl = redirectUri
-      ? `${redirectUri}${redirectUri.includes("?") ? "&" : "?"}error=server_error&error_description=${encodeURIComponent("OAuth Server no está habilitado en este proyecto. Habilítalo en Dashboard → Authentication → OAuth Server.")}&state=${encodeURIComponent(state)}`
-      : `${SITE_URL}/oauth/consent?error=server_error`
-    return NextResponse.redirect(errorUrl, 302)
-  }
-
-  // Delegar la aprobación a Supabase Auth.
-  // Supabase redirigirá al cliente con el authorization code.
-  const approveUrl = `${SUPABASE_URL}/auth/v1/oauth/consent/${encodeURIComponent(authorizationId)}/approve`
-
-  // Reenviar la sesión del usuario (cookies) para que Supabase pueda
-  // verificar que quien aprueba es el mismo usuario que inició el flujo.
-  const cookieHeader = req.headers.get("cookie") ?? ""
-
-  const supabaseResponse = await fetch(approveUrl, {
-    method: "POST",
-    headers: {
-      "Cookie": cookieHeader,
-      "Content-Type": "application/json",
-      "apikey": process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    },
-    redirect: "manual",
-    cache: "no-store",
-  })
-
-  // Supabase responde con 302 → redirect_uri?code=...
-  if (supabaseResponse.status === 302 || supabaseResponse.status === 301) {
-    const location = supabaseResponse.headers.get("location")
-    if (location) return NextResponse.redirect(location, 302)
-  }
-
-  // Error de Supabase: mostrar mensaje.
-  const errorBody = await supabaseResponse.json().catch(() => ({}))
-  console.error("[oauth/authorize] Supabase error:", supabaseResponse.status, errorBody)
-
-  const errorUrl = redirectUri
-    ? `${redirectUri}${redirectUri.includes("?") ? "&" : "?"}error=server_error&state=${encodeURIComponent(state)}`
-    : `${SITE_URL}/oauth/consent?error=server_error`
-  return NextResponse.redirect(errorUrl, 302)
+  if (!body?.id || !Array.isArray(body.permissions) ||
+     !body.permissions.every((p:unknown)=>typeof p==="string" && Object.hasOwn(capabilities,p)))
+    return new Response(null,{status:400})
+  const {data:details,error}=await session.auth.oauth.getAuthorizationDetails(body.id)
+  if (error || !details || !("client" in details) || details.user.id!==user.id || details.authorization_id!==body.id)
+    return new Response(null,{status:403})
+  const result=await session.auth.oauth.approveAuthorization(body.id,{skipBrowserRedirect:true})
+  if (result.error || !result.data?.redirect_url) return new Response(null,{status:502})
+  const grant=await db.from("agent_grants").upsert({owner_id:user.id,client_id:details.client.id,
+    capabilities:body.permissions,approved_at:new Date().toISOString(),revoked_at:null})
+  if (grant.error) return new Response(null,{status:503})
+  return Response.json({redirect:result.data.redirect_url},{headers:{"Cache-Control":"no-store"}})
 }

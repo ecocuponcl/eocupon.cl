@@ -25,7 +25,16 @@ test("read-only and fail closed without credentials",async t=>{
 
 test("stdio, scopes, parameter validation, headers and image transport",async t=>{
   const calls=[]
-  const api=createServer((req,res)=>{
+  const api=createServer(async(req,res)=>{
+    if (req.url==="/api/mcp/coupons") {
+      let data=""
+      for await (const chunk of req) data+=chunk
+      const body=JSON.parse(data)
+      calls.push([req.url,req.method,body.method,body.params.name])
+      return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify({
+        jsonrpc:"2.0",id:body.id,result:{content:[{type:"text",text:"OK"}]}
+      }))
+    }
     calls.push([req.url,req.headers.authorization,req.headers["idempotency-key"]])
     if(req.url.endsWith("/preview")) return res.writeHead(200,{"Content-Type":"image/png"}).end("png")
     if(req.url.endsWith("/links")) return res.writeHead(403).end("private error")
@@ -40,8 +49,8 @@ test("stdio, scopes, parameter validation, headers and image transport",async t=
   assert((await call("get_metrics",{couponId:"../other"})).isError)
   assert((await call("create_coupon",{title:"A",business_name:"B",coupon_code:"ABC",discount_percentage:101})).isError)
   assert.equal(calls.length,0)
-  await call("list_coupons",{})
-  assert.deepEqual(calls[0],["/api/mcp/coupons?offset=0","Bearer test-only",undefined])
+  assert.equal((await call("list_coupons",{})).content[0].text,"OK")
+  assert.deepEqual(calls[0],["/api/mcp/coupons","POST","tools/call","list_coupons"])
   await call("generate_creative",{photoId:id,requestId:id})
   assert.equal(calls[1][2],id)
   assert.equal((await call("preview_creative",{pieceId:id})).content[0].type,"image")

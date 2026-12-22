@@ -36,7 +36,21 @@ async function request(path, body, extra = {}) {
   if (res.headers.get("content-type")?.startsWith("image/png")) {
     return {content:[{type:"image",mimeType:"image/png",data:Buffer.from(await res.arrayBuffer()).toString("base64")}]}
   }
-  return text(await res.json())
+  const data=await res.json()
+  if (path===coupons) {
+    if (data.jsonrpc!=="2.0" || data.id!==body.id || data.error || !data.result?.content) throw Error("MCP")
+    return data.result
+  }
+  return text(data)
+}
+
+function couponTool(name,args) {
+  if (simulation) {
+    if (name==="list_coupons") return request(coupons+"?offset="+args.offset)
+    if (name==="get_coupon_metrics") return request(coupons+"?id="+args.coupon_id)
+    return request(coupons,args)
+  }
+  return request(coupons,{jsonrpc:"2.0",id:crypto.randomUUID(),method:"tools/call",params:{name,arguments:args}})
 }
 
 function tool(name, description, schema, scope, run) {
@@ -55,13 +69,13 @@ function tool(name, description, schema, scope, run) {
 }
 
 tool("list_coupons","Lista hasta 25 cupones propios.",{offset:z.number().int().min(0).max(100000).default(0)},null,
-  ({offset}) => request(coupons+"?offset="+offset))
+  ({offset}) => couponTool("list_coupons",{offset}))
 tool("get_metrics","Vistas, compartidos y canjes del cupón propio.",{couponId:id},null,
-  ({couponId})=>request(coupons+"?id="+couponId))
+  ({couponId})=>couponTool("get_coupon_metrics",{coupon_id:couponId}))
 tool("create_coupon","Crea un cupón privado de canje único. No publicar ni reintentar automáticamente.",{
   title:z.string().trim().min(1).max(100), business_name:z.string().trim().min(1).max(100),
   discount_percentage:z.number().int().min(1).max(100), coupon_code:z.string().regex(/^[A-Z0-9_-]{3,32}$/)
-},"draft",input=>request(coupons,input))
+},"draft",input=>couponTool("create_coupon",input))
 tool("get_balance","Saldo mensual de Creative.",{},null,()=>request(creative+"balance"))
 tool("upload_photo","Carga una foto del producto en base64 sin prefijo. Máximo 10 MiB.",{
   couponId:id,mime:z.enum(["image/png","image/jpeg","image/webp"]),

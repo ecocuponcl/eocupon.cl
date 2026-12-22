@@ -1,3 +1,4 @@
+import { AgentAccess } from "./agent-access"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
@@ -39,6 +40,8 @@ export default async function CuentaPage({
     .eq("id", user.id)
     .single()
 
+  const agents = await createAdminClient()?.from("agent_grants").select("client_id,capabilities")
+    .eq("owner_id",user.id).is("revoked_at",null)
   const plan = effectivePlan(profile?.plan_type, profile?.trial_ends_at, profile?.plan_ends_at)
   const trialLeft = trialDaysLeft(profile?.trial_ends_at)
   const paidUntil = profile?.plan_ends_at ? new Date(profile.plan_ends_at) : null
@@ -146,6 +149,16 @@ export default async function CuentaPage({
         </CardContent>
       </Card>
 
+      <Card>
+        <CardHeader>
+          <CardTitle>Permisos de agentes</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {agents?.error || !agents ? "Accesos no disponibles" : agents.data.length ?
+            agents.data.map(a=><AgentAccess key={a.client_id} id={a.client_id} permissions={a.capabilities}/>) :
+            "Sin agentes autorizados"}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>Datos de la boleta</CardTitle>

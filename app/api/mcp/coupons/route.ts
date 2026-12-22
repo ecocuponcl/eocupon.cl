@@ -25,14 +25,16 @@
 import { createClient as createAnonClient } from "@supabase/supabase-js"
 import { createAdminClient } from "@/lib/supabase/admin"
 import {
-  effectivePlan,
+
   limitsFor,
   trialDaysLeft,
   PLAN_LIMITS,
   type PlanType,
 } from "@/lib/plans"
 import { readEffectivePlan } from "@/lib/plan-gate"
-import { checked, db, publish } from "@/lib/connect/service"
+import { recordAuthorizedAction } from "@/lib/agent-access"
+import { toolPermissions } from "@/lib/agent-permissions"
+import { publish } from "@/lib/connect/service"
 import { ready } from "@/lib/connect/providers"
 
 export const dynamic = "force-dynamic"
@@ -196,14 +198,15 @@ const tools = [
 async function toolGetAccount(
   userId: string,
   plan: PlanType,
-  anonDb: any,
+  merchantDb: NonNullable<ReturnType<typeof createAdminClient>>,
 ) {
-  const { data: profile } = await anonDb
+  const { data: profile, error: profileError } = await merchantDb
     .from("profiles")
     .select("plan_type, trial_ends_at, plan_ends_at, email, business_name")
     .eq("id", userId)
     .single()
 
+  if (profileError || !profile) return toolError("Cuenta no disponible")
   const storedPlan = profile?.plan_type ?? "free"
   const trialLeft = trialDaysLeft(profile?.trial_ends_at)
   const limits = limitsFor(plan)
@@ -232,8 +235,8 @@ async function toolGetAccount(
 
   // Marcar disponibilidad según plan
   integrations.instagram.available =
-    (plan === "pro" || plan === "business") && ready("instagram")
-  integrations.jumpseller.available = plan === "business" && ready("jumpseller")
+    limits.instagram && ready("instagram")
+  integrations.jumpseller.available = limits.jumpseller && ready("jumpseller")
   integrations.omnisend.available = ready("omnisend")
 
   return toolOk({
@@ -250,8 +253,8 @@ async function toolGetAccount(
       loyalty: limits.loyalty,
     },
     plan_features: {
-      instagram: plan === "pro" || plan === "business",
-      jumpseller: plan === "business",
+      instagram: limits.instagram,
+      jumpseller: limits.jumpseller,
       omnisend: true,
     },
     integrations,
@@ -261,10 +264,10 @@ async function toolGetAccount(
   })
 }
 
-async function toolListCoupons(userId: string, offset: number, anonDb: any) {
+async function toolListCoupons(userId: string, offset: number, merchantDb: NonNullable<ReturnType<typeof createAdminClient>>) {
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
   const start = Math.max(0, offset)
-  const { data, error } = await anonDb
+  const { data, error } = await merchantDb
     .from("coupons")
     .select(fields)
     .eq("user_id", userId)
@@ -275,9 +278,9 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any) {
   return toolOk(data)
 }
 
-async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any) {
+async function toolGetCouponMetrics(userId: string, couponId: string, merchantDb: NonNullable<ReturnType<typeof createAdminClient>>) {
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
-  const { data, error } = await anonDb
+  const { data, error } = await merchantDb
     .from("coupons")
     .select("id,views,shares_count")
     .eq("user_id", userId)
@@ -286,18 +289,19 @@ async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: an
   if (error || !data) return toolError("Cupón no encontrado.")
   const admin = createAdminClient()
   if (!admin) return toolError("Servicio no disponible.")
-  const { count } = await admin
+  const { count,error:countError } = await admin
     .from("redemptions")
     .select("id,coupon_instances!inner(coupon_id)", { count: "exact", head: true })
     .eq("coupon_instances.coupon_id", couponId)
-  return toolOk({ ...data, redemptions: count ?? 0 })
+  if (countError || count===null) return toolError("Métricas no disponibles.")
+  return toolOk({ ...data, redemptions: count })
 }
 
 async function toolCreateCoupon(
   userId: string,
   plan: PlanType,
   args: Record<string, unknown>,
-  anonDb: any,
+  merchantDb: NonNullable<ReturnType<typeof createAdminClient>>,
 ) {
   const { title, business_name, discount_percentage, coupon_code,
     description, is_public, redemption_period, expires_campaign_at,
@@ -308,6 +312,14 @@ async function toolCreateCoupon(
     return toolError("El campo title es obligatorio y tiene máximo 100 caracteres.")
   if (typeof business_name !== "string" || !business_name.trim() || business_name.length > 100)
     return toolError("El campo business_name es obligatorio y tiene máximo 100 caracteres.")
+  if (description!==undefined && (typeof description!=="string" || description.length>500) ||
+      is_public!==undefined && typeof is_public!=="boolean" ||
+      redemption_period!==undefined && !["once","daily","weekly","monthly","unlimited"].includes(String(redemption_period)) ||
+      expires_campaign_at!=null && (typeof expires_campaign_at!=="string" || !(Date.parse(expires_campaign_at)>Date.now())) ||
+      loyalty_goal!=null && (typeof loyalty_goal!=="number" || !Number.isInteger(loyalty_goal) || loyalty_goal<2 || loyalty_goal>30) ||
+      loyalty_prize!=null && (typeof loyalty_prize!=="string" || loyalty_prize.length>200) ||
+      logo_url!=null && (typeof logo_url!=="string" || !logo_url.startsWith(process.env.NEXT_PUBLIC_SUPABASE_URL+"/storage/v1/object/public/logos/"+userId+"/")))
+    return toolError("Condiciones del cupón inválidas")
   if (!Number.isInteger(discount_percentage) ||
       (discount_percentage as number) < 1 || (discount_percentage as number) > 100)
     return toolError("discount_percentage debe ser un entero entre 1 y 100.")
@@ -325,7 +337,7 @@ async function toolCreateCoupon(
     return toolError("La tarjeta de premios requiere plan Pro o Business. Tu plan actual es Gratis.")
 
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
-  const { data, error } = await anonDb.from("coupons").insert({
+  const { data, error } = await merchantDb.from("coupons").insert({
     user_id: userId,
     title: (title as string).trim(),
     business_name: (business_name as string).trim(),
@@ -346,7 +358,7 @@ async function toolCreateCoupon(
       return toolError(error.message)
     if (error.code === "23505")
       return toolError("Ya existe un cupón con ese código para este comercio.")
-    return toolError("No se pudo crear el cupón: " + error.message)
+    return toolError("No se pudo crear el cupón.")
   }
   return toolOk(data)
 }
@@ -355,7 +367,7 @@ async function toolPublishToInstagram(
   userId: string,
   plan: PlanType,
   couponId: string,
-  anonDb: any,
+  merchantDb: NonNullable<ReturnType<typeof createAdminClient>>,
 ) {
   if (plan === "free")
     return toolError(
@@ -370,9 +382,10 @@ async function toolPublishToInstagram(
   if (!admin) return toolError("Servicio no disponible.")
 
   // Verificar que el cupón pertenece al usuario
-  const { data: coupon } = await anonDb
+  const { data: coupon } = await merchantDb
     .from("coupons")
     .select("id,title,coupon_code,business_name,discount_percentage,expires_campaign_at")
+    .eq("is_public",true)
     .eq("user_id", userId)
     .eq("id", couponId)
     .maybeSingle()
@@ -403,9 +416,9 @@ async function toolLinkJumpsellerProduct(
   plan: PlanType,
   couponId: string,
   productId: string,
-  anonDb: any,
+  merchantDb: NonNullable<ReturnType<typeof createAdminClient>>,
 ) {
-  if (plan !== "business")
+  if (!limitsFor(plan).jumpseller)
     return toolError(
       "Vincular productos de Jumpseller requiere plan Business. " +
       `Tu plan actual es ${PLAN_LIMITS[plan].label}. Actualiza en /dashboard/cuenta.`,
@@ -419,7 +432,7 @@ async function toolLinkJumpsellerProduct(
   if (!admin) return toolError("Servicio no disponible.")
 
   // Verificar cupón pertenece al usuario
-  const { data: coupon } = await anonDb
+  const { data: coupon } = await merchantDb
     .from("coupons")
     .select("id")
     .eq("user_id", userId)
@@ -450,7 +463,7 @@ async function toolLinkJumpsellerProduct(
   const { error } = await admin
     .from("connect_offers")
     .upsert({ coupon_id: couponId, product_id: productId })
-  if (error) return toolError("No se pudo vincular el producto: " + error.message)
+  if (error) return toolError("No se pudo vincular el producto.")
 
   return toolOk({ ok: true, coupon_id: couponId, product_id: productId })
 }
@@ -467,6 +480,8 @@ export async function POST(req: Request) {
   if (Number(req.headers.get("content-length")) > 32768)
     return new Response(null, { status: 413 })
 
+  const origin=req.headers.get("origin")
+  if (origin && origin!==new URL(req.url).origin && origin!==process.env.NEXT_PUBLIC_SITE_URL) return new Response(null,{status:403})
   const msg = await req.json().catch(() => null)
   const id = msg?.id ?? null
 
@@ -548,7 +563,7 @@ export async function POST(req: Request) {
   }
 
   // Validar con Supabase (firma criptográfica + RLS).
-  const anonDb = createAnonClient(
+  const authClient = createAnonClient(
     SUPABASE_URL,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -557,38 +572,42 @@ export async function POST(req: Request) {
     },
   )
 
-  const { data: { user } } = await anonDb.auth.getUser(token)
+  const { data: { user } } = await authClient.auth.getUser(token)
   if (!user)
     return unauthorized("Token inválido o sesión expirada. El agente debe reautenticarse.")
 
   // ── Fin de autenticación ─────────────────────────────────────────────────
 
-  // Plan efectivo (leído fresco en cada request)
-  const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
-
+  const merchantDb = createAdminClient()
+  if (!merchantDb) return err(id,-32603,"Servicio no disponible")
   const toolName: string = msg.params?.name
   const args: Record<string, unknown> = msg.params?.arguments ?? {}
 
   const tool = tools.find((t) => t.name === toolName)
   if (!tool) return err(id, -32602, `Herramienta desconocida: ${toolName}`)
 
-  let result: ReturnType<typeof toolOk | typeof toolError>
+  if (typeof args!=="object" || Array.isArray(args) || Object.keys(args).some(key=>!Object.hasOwn(tool.inputSchema.properties??{},key)))
+    return err(id,-32602,"Argumentos inválidos")
+  if (!(await recordAuthorizedAction(token,user.id,toolPermissions[toolName],toolName)))
+    return ok(id,toolError("El comercio no ha autorizado esta operación."))
+  const plan=await readEffectivePlan(merchantDb,user.id)
+  let result: ReturnType<typeof toolOk> | ReturnType<typeof toolError>
   switch (toolName) {
     case "get_account":
-      result = await toolGetAccount(user.id, plan, anonDb)
+      result = await toolGetAccount(user.id, plan, merchantDb)
       break
     case "list_coupons":
-      result = await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb)
+      result = await toolListCoupons(user.id, Number(args.offset ?? 0), merchantDb)
       break
     case "get_coupon_metrics":
-      result = await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb)
+      result = await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), merchantDb)
       break
     case "create_coupon":
-      result = await toolCreateCoupon(user.id, plan, args, anonDb)
+      result = await toolCreateCoupon(user.id, plan, args, merchantDb)
       break
     case "publish_to_instagram":
       result = await toolPublishToInstagram(
-        user.id, plan, String(args.coupon_id ?? ""), anonDb,
+        user.id, plan, String(args.coupon_id ?? ""), merchantDb,
       )
       break
     case "link_jumpseller_product":
@@ -596,7 +615,7 @@ export async function POST(req: Request) {
         user.id, plan,
         String(args.coupon_id ?? ""),
         String(args.product_id ?? ""),
-        anonDb,
+        merchantDb,
       )
       break
     default:

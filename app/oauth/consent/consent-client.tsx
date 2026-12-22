@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { capabilities } from "@/lib/agent-permissions"
 import Link from "next/link"
 
 interface AuthDetails {
@@ -30,6 +31,7 @@ export function ConsentClient() {
   const [user, setUser] = useState<{ email?: string | null } | null>(null)
   const [details, setDetails] = useState<AuthDetails | null>(null)
   const [loading, setLoading] = useState(!!authorizationId)
+  const [permissions,setPermissions]=useState<string[]>(["read"])
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(
     authorizationId ? null : "No hay una solicitud de autorización activa. Vuelve a conectar el agente."
@@ -55,103 +57,34 @@ export function ConsentClient() {
       }
       setUser(u)
 
-      // 2. Obtener detalles de la autorización
-      try {
-        const auth = supabase.auth as any
-        if (typeof auth.oauth?.getAuthorizationDetails === "function") {
-          const { data, error: detailsError } = await auth.oauth.getAuthorizationDetails(authorizationId)
-          if (detailsError) throw detailsError
-          setDetails(data ?? {})
-        } else {
-          // supabase-js < versión con oauth.getAuthorizationDetails: usar fallback
-          setDetails({ scopes: ["openid", "email", "offline_access"] })
-        }
-      } catch (e) {
-        console.error("[consent] getAuthorizationDetails:", e)
-        setDetails({ scopes: ["openid", "email", "offline_access"] })
-      }
-
+      const {data,error} = await supabase.auth.oauth.getAuthorizationDetails(authorizationId)
+      if (error || !data) setError("No pudimos verificar la solicitud. Vuelve a conectar el agente.")
+      else if ("redirect_url" in data) { window.location.assign(data.redirect_url); return }
+      else if (data.user.id!==u.id) setError("La sesión cambió.")
+      else setDetails({client:data.client,scopes:data.scope.split(" ")})
       setLoading(false)
     }
 
-    void load()
+    void load().catch(()=>{setError("No pudimos consultar la autorización.");setLoading(false)})
   }, [authorizationId, router])
 
   async function handleApprove() {
     setWorking(true)
-    setError(null)
     try {
-      const supabase = createClient()
-      const auth = supabase.auth as any
-      if (typeof auth.oauth?.approveAuthorization === "function") {
-        const { error: approveError } = await auth.oauth.approveAuthorization(authorizationId)
-        if (approveError) throw approveError
-        // Supabase redirige automáticamente al redirect_uri del cliente con el code
-      } else {
-        // Fallback para versiones antiguas de supabase-js: llamada directa al endpoint
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-        const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-        const { data: { session } } = await supabase.auth.getSession()
-        const accessToken = session?.access_token ?? ""
-
-        const res = await fetch(
-          `${supabaseUrl}/auth/v1/oauth/consent/${encodeURIComponent(authorizationId)}/approve`,
-          {
-            method: "POST",
-            headers: {
-              "apikey": anonKey,
-              "Authorization": `Bearer ${accessToken}`,
-              "Content-Type": "application/json",
-            },
-          },
-        )
-
-        if (res.redirected) {
-          window.location.href = res.url
-          return
-        }
-
-        // Si devuelve la URL de redirección en el body
-        const body = await res.json().catch(() => null)
-        if (body?.url) {
-          window.location.href = body.url
-          return
-        }
-
-        if (!res.ok) {
-          throw new Error(body?.message ?? `Error ${res.status}`)
-        }
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo autorizar. Intenta de nuevo.")
-      setWorking(false)
-    }
+      const response=await fetch("/api/oauth/consent",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({id:authorizationId,permissions})})
+      if (!response.ok) throw Error()
+      window.location.assign((await response.json()).redirect)
+    } catch { setError("No se pudo guardar el consentimiento. Vuelve a iniciar la conexión.") }
+    finally { setWorking(false) }
   }
 
   async function handleDeny() {
     setWorking(true)
     try {
-      const supabase = createClient()
-      const auth = supabase.auth as any
-      if (typeof auth.oauth?.denyAuthorization === "function") {
-        await auth.oauth.denyAuthorization(authorizationId)
-      } else {
-        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-        const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-        const { data: { session } } = await supabase.auth.getSession()
-        await fetch(
-          `${supabaseUrl}/auth/v1/oauth/consent/${encodeURIComponent(authorizationId)}/deny`,
-          {
-            method: "POST",
-            headers: { "apikey": anonKey, "Authorization": `Bearer ${session?.access_token ?? ""}` },
-          },
-        )
-      }
-    } catch (e) {
-      console.error("[consent] deny:", e)
-    } finally {
-      router.replace("/dashboard")
-    }
+      const {error}=await createClient().auth.oauth.denyAuthorization(authorizationId)
+      if (error) setError("No se pudo completar el rechazo.")
+    } finally {setWorking(false)}
   }
 
   if (loading) {
@@ -163,7 +96,7 @@ export function ConsentClient() {
   }
 
   const clientName = details?.client?.name ?? "Un agente externo"
-  const scopes = (details?.scopes ?? ["openid", "email", "offline_access"])
+  const scopes = (details?.scopes ?? [])
     .filter((s) => s in SCOPE_LABELS)
 
   return (
@@ -209,15 +142,6 @@ export function ConsentClient() {
                   </div>
                 </li>
               ))}
-              <li className="flex items-start gap-2.5 text-sm">
-                <span className="mt-0.5 text-base leading-none" aria-hidden>🧾</span>
-                <div>
-                  <span className="font-medium text-foreground">Cupones</span>
-                  <span className="ml-1 text-muted-foreground">
-                    — Crear, listar y medir cupones de tu cuenta
-                  </span>
-                </div>
-              </li>
             </ul>
           </div>
         )}
@@ -238,11 +162,18 @@ export function ConsentClient() {
           .
         </p>
 
-        {/* Botones */}
+        <fieldset className="space-y-2">
+          <legend>Permisos de Ecocupon</legend>
+          {Object.entries(capabilities).map(([key,label])=><label key={key} className="flex gap-2 text-sm">
+            <input type="checkbox" checked={permissions.includes(key)}
+              onChange={e=>setPermissions(e.target.checked?[...permissions,key]:permissions.filter(p=>p!==key))} />
+            {label}
+          </label>)}
+        </fieldset>
         <div className="space-y-3">
           <button
             type="button"
-            disabled={working || !!error}
+            disabled={working || !!error || !details}
             onClick={handleApprove}
             className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
           >
