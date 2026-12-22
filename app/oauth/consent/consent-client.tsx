@@ -29,14 +29,15 @@ export function ConsentClient() {
 
   const [user, setUser] = useState<{ email?: string | null } | null>(null)
   const [details, setDetails] = useState<AuthDetails | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!!authorizationId)
   const [working, setWorking] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(
+    authorizationId ? null : "No hay una solicitud de autorización activa. Vuelve a conectar el agente."
+  )
 
   useEffect(() => {
     if (!authorizationId) {
-      setError("No hay una solicitud de autorización activa. Vuelve a conectar el agente.")
-      setLoading(false)
+      // No setState aquí — el estado inicial ya tiene el error
       return
     }
 
@@ -56,7 +57,6 @@ export function ConsentClient() {
 
       // 2. Obtener detalles de la autorización
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const auth = supabase.auth as any
         if (typeof auth.oauth?.getAuthorizationDetails === "function") {
           const { data, error: detailsError } = await auth.oauth.getAuthorizationDetails(authorizationId)
@@ -82,7 +82,6 @@ export function ConsentClient() {
     setError(null)
     try {
       const supabase = createClient()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const auth = supabase.auth as any
       if (typeof auth.oauth?.approveAuthorization === "function") {
         const { error: approveError } = await auth.oauth.approveAuthorization(authorizationId)
@@ -133,7 +132,6 @@ export function ConsentClient() {
     setWorking(true)
     try {
       const supabase = createClient()
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const auth = supabase.auth as any
       if (typeof auth.oauth?.denyAuthorization === "function") {
         await auth.oauth.denyAuthorization(authorizationId)
