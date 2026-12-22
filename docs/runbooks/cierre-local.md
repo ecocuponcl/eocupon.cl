@@ -40,3 +40,20 @@ Para probar el build sin tocar producción, usar variables ficticias y URLs loca
 ## Aceptación de 4Time
 
 Usar un SKU de prueba y dos comercios. Verificar autorización, catálogo, condiciones, precio, descarga de QR, medio aprobado, publicación en un destino de prueba, consentimiento opcional, canje y métricas. Conciliar visitas, reclamaciones y canjes por canal. Registrar diferencias entre canjes y ventas. Las credenciales reales, el estado de producción y la aprobación del proveedor quedan fuera de la evidencia local.
+
+## Evidencia de la ejecución local
+
+Código de aplicación probado en `fe9c1c9`. Los cambios siguientes solo amplían pruebas SQL y documentación.
+
+| Verificación | Resultado |
+| --- | --- |
+| TypeScript sin emisión y ESLint con máximo cero advertencias | Ambos terminaron con código 0 |
+| Build de producción aislado en Next.js 16.4.5 | 53 de 53 páginas estáticas, rutas dinámicas compiladas |
+| Pruebas de aplicación | 19 aprobadas, 0 omitidas, incluido el callback HTTP con proveedores simulados |
+| Modelo comercial y reglas de acceso | 53 y 23 comprobaciones sobre módulos reales, respectivamente |
+| MCP mediante stdio | 2 pruebas con cliente SDK y servidor HTTP local |
+| Playwright Chromium | 4 aprobadas contra el build aislado, sin sesión de comercio real |
+| PostgreSQL | 40 migraciones, pruebas de facturación, permisos, canjes, campañas, marketing, publicaciones y Creative aprobadas |
+| Dependencias de producción | Sin avisos reportados por los registros consultados después de actualizar Zod en MCP a 4.6.7 |
+
+Los dos scripts comerciales independientes emitieron una advertencia de Node sobre detección del formato de módulos TypeScript. El mensaje de caída de RPC en la suite del limitador y el mensaje de conciliación pendiente de Flow corresponden a los errores controlados de las pruebas. No se hicieron cobros, publicaciones ni cambios externos.
