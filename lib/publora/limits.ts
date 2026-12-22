@@ -64,7 +64,6 @@ export function checkPubloraCaps(input: CapCheckInput): {
     return { ok: false, reason: "month_exhausted" }
   }
 
-  const immediate = input.scheduledAt === null
   const future = input.scheduledAt !== null && input.scheduledAt.getTime() > now.getTime()
 
   if (future && input.scheduledNow >= caps.scheduledMax) {
@@ -83,8 +82,7 @@ export function checkPubloraCaps(input: CapCheckInput): {
     return { ok: false, reason: "video_too_large" }
   }
 
-  // `immediate` sin programación no consume concurrency; los otros casos ya pasaron.
-  return { ok: true, reason: immediate ? "" : "" }
+  return { ok: true, reason: "" }
 }
 
 /** Mensajes en español para cada rechazo, reutilizables por API y MCP. */

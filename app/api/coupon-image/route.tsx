@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- ImageResponse usa Satori y necesita img con datos embebidos. */
 import { ImageResponse } from "next/og"
 import QRCode from "qrcode"
 
@@ -15,8 +16,7 @@ function isAllowedLogoHost(raw: string): boolean {
     const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
       ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
       : ""
-    const allowed = ["supabase.co", supabaseHost].filter(Boolean)
-    return allowed.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`))
+    return u.hostname === supabaseHost && !u.port && u.pathname.startsWith("/storage/v1/object/public/logos/")
   } catch {
     return false
   }
@@ -31,7 +31,7 @@ const MAX_LOGO_BYTES = 5 * 1024 * 1024
 async function toDataUrl(url: string | null): Promise<string | null> {
   if (!url || !isAllowedLogoHost(url)) return null
   try {
-    const res = await fetch(url, { cache: "no-store" })
+    const res = await fetch(url, { cache: "no-store", redirect:"error", signal:AbortSignal.timeout(5000) })
     if (!res.ok) return null
     const len = Number(res.headers.get("content-length") || 0)
     if (len > MAX_LOGO_BYTES) return null

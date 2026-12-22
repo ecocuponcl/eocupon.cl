@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "node --import ./tests/register.mjs --test tests/*.test.mjs tests/connect/*.test.mjs scripts/test/coupon-*.mjs",
+    "test:db": "bash tests/database.sh",
+    "test:mcp": "npm --prefix mcp test",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report"
   },

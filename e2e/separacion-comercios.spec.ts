@@ -3,10 +3,7 @@ import { CREDENCIALES, MOTIVO_SIN_CREDENCIALES } from "./helpers"
 
 // Verifica que un comercio no puede ver ni operar datos de otro comercio.
 // Requiere staging y, para los tests más fuertes, dos cuentas de comercio.
-test.fixme(
-  true,
-  "Requiere staging y E2E_USER_EMAIL_2/E2E_USER_PASSWORD_2 para tests de dos comercios.",
-)
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 const COUPON_ID = process.env.E2E_COUPON_ID ?? ""
 const MOTIVO_SIN_COUPON =

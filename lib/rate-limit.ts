@@ -11,7 +11,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
  * La app corre en Vercel Fluid Compute, así que un contador en memoria de la
  * función no sirve como límite global; la base sí.
  *
- * Política fail-open: si la RPC falla (proveedor caído, clave sin configurar),
+ * En lecturas y telemetría hay continuidad ante fallos. Las activaciones se detienen.
+ * En lecturas, si la RPC falla (proveedor caído, clave sin configurar),
  * la petición se acepta y se registra el error. No se bloquea un flujo legítimo
  * de generación, consulta o canje por una falla del limitador.
  *
@@ -52,7 +53,7 @@ export interface RateDecision {
 async function hit(key: string, limit: number): Promise<RateDecision> {
   const admin = createAdminClient()
   if (!admin) {
-    console.warn("[rate-limit] sin service role: se acepta la petición (fail-open)")
+    console.warn("[rate-limit] sin service role: limitador no disponible")
     return { allowed: true, reason: "limiter_unavailable" }
   }
   const { data, error } = await admin.rpc("check_rate_limit", {
@@ -106,8 +107,9 @@ export async function allowInstance(
     method === "POST"
       ? "RATE_LIMIT_INSTANCE_POST_IP_PER_MIN"
       : "RATE_LIMIT_INSTANCE_GET_IP_PER_MIN"
-  return hit(
+  const result=await hit(
     `ci:${suffix}:${ip}`,
     limitFromEnv(env, method === "POST" ? 10 : 240),
   )
+  return method==="POST" && result.reason==="limiter_unavailable" ? {...result,allowed:false}:result
 }

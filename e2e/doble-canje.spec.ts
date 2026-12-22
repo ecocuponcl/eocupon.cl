@@ -4,10 +4,7 @@ import { CREDENCIALES, MOTIVO_SIN_CREDENCIALES } from "./helpers"
 // Requiere staging. Verifica las dos capas de protección anti-doble-canje:
 //   1. Capa de código: SELECT previo en /api/redeem
 //   2. Capa de BD: índice único (instance_id, period)
-test.fixme(
-  true,
-  "Escribe en la base de datos: requiere staging con todas las variables configuradas.",
-)
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 const COUPON_ID = process.env.E2E_COUPON_ID ?? ""
 const MOTIVO_SIN_COUPON =

@@ -1,3 +1,4 @@
+import Image from "next/image"
 import { monthlySuffix, price } from "@/lib/pricing"
 import Link from "next/link"
 import { EcoPage } from "@/components/eco-page"
@@ -142,13 +143,13 @@ export default function LandingPage() {
             </div>
 
             <figure className="eco-tray">
-              <img
+              <Image
                 className="eco-tray__img"
                 src="/producto/cupon-verano20.png"
                 width={800}
                 height={600}
                 alt="Cupón de descuento del 20% con el código VERANO20 y su código QR, generado por Ecocupon"
-                fetchPriority="high"
+                preload
               />
               <figcaption className="eco-label">
                 <span className="eco-label__line">
@@ -230,7 +231,7 @@ export default function LandingPage() {
 
             <figure className="eco-split__visual">
               <div className="eco-slot" data-slot="cuponera" data-alt="Foto propia de los comercios que usan Ecocupon">
-                <img
+                <Image
                   src="/fotos/mercado-stand-in.jpg"
                   width={1920}
                   height={1442}

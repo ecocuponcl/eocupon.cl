@@ -3,7 +3,7 @@ import { UUID_INEXISTENTE } from "./helpers"
 
 // PENDIENTE DE AUTORIZACIÓN: compartir incrementa shares_count en producción y
 // "Copiar link" escribe en el portapapeles. Hace falta un cupón de prueba.
-test.fixme(true, "Incrementa contadores reales: requiere un cupón de prueba autorizado.")
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 test("el cupón público ofrece compartir por WhatsApp y copiar el enlace", async ({ page }) => {
   test.skip(!process.env.E2E_COUPON_ID, "Falta E2E_COUPON_ID de un cupón de prueba.")

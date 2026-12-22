@@ -119,3 +119,9 @@ export function trialDaysLeft(trialEndsAt: string | null | undefined): number {
   const left = Math.ceil((end - Date.now()) / 86_400_000)
   return left > 0 ? left : 0
 }
+
+export function providerAllowed(plan: PlanType, provider: "instagram" | "jumpseller" | "omnisend" | "publora") {
+  if (provider === "omnisend") return true
+  const limits = limitsFor(plan)
+  return provider === "publora" ? limits.publishing : limits[provider]
+}

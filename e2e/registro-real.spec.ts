@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test"
 // proyecto Supabase de producción y dispara el trigger handle_new_user, que
 // inserta en profiles. No se ejecuta hasta que el usuario autorice una cuenta
 // de prueba (y, si aplica, un proyecto de staging).
-test.fixme(true, "Crearía un usuario real en producción: requiere autorización explícita.")
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 test("el registro crea la cuenta y pide confirmación por correo", async ({ page }) => {
   test.skip(!process.env.E2E_NEW_USER_EMAIL, "Falta E2E_NEW_USER_EMAIL autorizado.")

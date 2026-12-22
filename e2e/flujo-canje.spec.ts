@@ -4,10 +4,7 @@ import { CREDENCIALES, MOTIVO_SIN_CREDENCIALES } from "./helpers"
 // Requiere staging con SUPABASE_SERVICE_ROLE_KEY, credenciales de comercio y E2E_COUPON_ID.
 // Este flujo ESCRIBE en la base de datos (crea instancias y redemptions).
 // Solo ejecutar contra staging, no contra producción.
-test.fixme(
-  true,
-  "Escribe en la base de datos: requiere staging con todas las variables configuradas.",
-)
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 const COUPON_ID = process.env.E2E_COUPON_ID ?? ""
 const MOTIVO_SIN_COUPON =

@@ -1,3 +1,4 @@
+import {providerAllowed} from "@/lib/plans"
 import { publoraAction } from "@/lib/publora/service"
 import { after, NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
@@ -38,24 +39,11 @@ async function assertProviderPlan(supabase: Awaited<ReturnType<typeof createClie
 
   const plan = await readEffectivePlan(supabase, uid);
 
-  if (p === "instagram" && plan === "free") {
-    throw new Failure(
-      "Conectar Instagram requiere el plan Instagram o superior. Actualiza tu plan en Mi cuenta.",
-      403,
-    );
+  if (!providerAllowed(plan,p)) {
+    throw new Failure(p==="jumpseller" ? "Se requiere el plan Jumpseller o Agencia." :
+      "Se requiere el plan Instagram o superior.",403)
   }
-  if (p === "jumpseller" && plan !== "business" && plan !== "agencia") {
-    throw new Failure(
-      "Conectar Jumpseller requiere el plan Jumpseller o Agencia. Actualiza tu plan en Mi cuenta.",
-      403,
-    );
-  }
-  if (p === "publora" && plan === "free") {
-    throw new Failure(
-      "La publicación social con Publora requiere el plan Instagram o superior.",
-      403,
-    );
-  }
+
 }
 
 export const maxDuration = 120;

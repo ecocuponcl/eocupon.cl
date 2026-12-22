@@ -17,7 +17,7 @@
  *   - Todos los permisos se verifican en servidor; no se confía en instrucciones
  *     del agente para omitir gates.
  *   - El plan efectivo se lee de la BD en cada request; no se cachea.
- *   - Las operaciones de connect pasan por assertProviderPlan antes de ejecutar.
+ *   - Las operaciones delegadas requieren autorización del cliente y propiedad del recurso.
  *   - Cada herramienta declara su plan mínimo en la descripción para que el
  *     agente pueda informar al usuario antes de intentar.
  */
@@ -214,15 +214,17 @@ async function toolGetAccount(
   // Leer integraciones del usuario (con admin client para bypassear RLS de connect)
   const admin = createAdminClient()
   let integrations: Record<string, { connected: boolean; label?: string; available: boolean }> = {
+    publora: {connected:false, available:false},
     instagram: { connected: false, available: false },
     jumpseller: { connected: false, available: false },
     omnisend: { connected: false, available: true },
   }
   if (admin) {
-    const { data: accounts } = await admin
+    const { data: accounts, error:accountsError } = await admin
       .from("connect_accounts")
       .select("provider, label, synced_at, issue")
       .eq("owner_id", userId)
+    if (accountsError) return toolError("Integraciones no disponibles")
     for (const a of accounts ?? []) {
       const p = a.provider as keyof typeof integrations
       integrations[p] = {
@@ -234,6 +236,7 @@ async function toolGetAccount(
   }
 
   // Marcar disponibilidad según plan
+  integrations.publora.available = limits.publishing && ready("publora")
   integrations.instagram.available =
     limits.instagram && ready("instagram")
   integrations.jumpseller.available = limits.jumpseller && ready("jumpseller")
@@ -337,7 +340,7 @@ async function toolCreateCoupon(
     return toolError("La tarjeta de premios requiere plan Pro o Business. Tu plan actual es Gratis.")
 
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
-  const { data, error } = await merchantDb.from("coupons").insert({
+  const payload = {
     user_id: userId,
     title: (title as string).trim(),
     business_name: (business_name as string).trim(),
@@ -350,14 +353,26 @@ async function toolCreateCoupon(
     logo_url: logo_url ?? null,
     loyalty_goal: loyalty_goal ?? null,
     loyalty_prize: loyalty_prize ?? null,
-  }).select(fields).single()
+  }
+  const previous=async()=>{
+    const row=await merchantDb.from("coupons").select(Object.keys(payload).join(",")+",id")
+      .eq("user_id",userId).eq("coupon_code",coupon_code).maybeSingle()
+    if(row.error || !row.data) return null
+    const stored=row.data as unknown as Record<string,unknown>
+    return Object.entries(payload).every(([k,v])=>stored[k]===v ||
+      (k==="expires_campaign_at" && typeof v==="string" && Date.parse(String(stored[k]))===Date.parse(v))) ?
+      toolOk(Object.fromEntries(fields.split(",").map(k=>[k,stored[k]]))) : null
+  }
+  const replay=await previous()
+  if(replay) return replay
+  const {data,error}=await merchantDb.from("coupons").insert(payload).select(fields).single()
 
   if (error) {
     // El trigger de DB también bloquea loyalty y logo; devolvemos el mensaje de Postgres
     if (error.code === "check_violation" || error.code === "23514")
       return toolError(error.message)
     if (error.code === "23505")
-      return toolError("Ya existe un cupón con ese código para este comercio.")
+      return await previous() ?? toolError("Ya existe un cupón con ese código para este comercio.")
     return toolError("No se pudo crear el cupón.")
   }
   return toolOk(data)
@@ -590,7 +605,10 @@ export async function POST(req: Request) {
     return err(id,-32602,"Argumentos inválidos")
   if (!(await recordAuthorizedAction(token,user.id,toolPermissions[toolName],toolName)))
     return ok(id,toolError("El comercio no ha autorizado esta operación."))
-  const plan=await readEffectivePlan(merchantDb,user.id)
+  const plan=await readEffectivePlan(merchantDb,user.id).catch(()=>null)
+  if (!plan) return err(id,-32603,"No pudimos consultar el plan")
+  if (args.offset!==undefined && (!Number.isSafeInteger(args.offset) || Number(args.offset)<0 || Number(args.offset)>100000))
+    return err(id,-32602,"Desplazamiento inválido")
   let result: ReturnType<typeof toolOk> | ReturnType<typeof toolError>
   switch (toolName) {
     case "get_account":

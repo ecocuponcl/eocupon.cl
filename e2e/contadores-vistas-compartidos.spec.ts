@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test"
 // compartir ejecuta increment_shares. Ambas escriben en las filas reales de
 // producción, y hoy están abiertas al rol anónimo sin límite (hallazgo de la
 // auditoría). Se ejecutan solo contra un cupón de prueba y con autorización.
-test.fixme(true, "Modifica contadores reales: requiere un cupón de prueba autorizado.")
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 test("abrir un cupón incrementa las vistas en 1", async ({ page }) => {
   test.skip(!process.env.E2E_COUPON_ID, "Falta E2E_COUPON_ID de un cupón de prueba.")

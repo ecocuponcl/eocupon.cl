@@ -157,7 +157,7 @@ export default async function DashboardPage() {
           <h1 className="text-2xl font-bold text-foreground">Mi panel</h1>
           <p className="text-muted-foreground">
             Plan <strong>{PLAN_LIMITS[plan].label}</strong>
-            {trialLeft > 0 && ` · ${trialLeft} días de prueba`}
+            {plan==="pro" && trialLeft > 0 && ` · ${trialLeft} días de prueba`}
             {planActive && paidUntil && ` · vigente hasta ${paidUntil.toLocaleDateString("es-CL", { day: "2-digit", month: "long" })}`}
           </p>
         </div>
@@ -192,13 +192,13 @@ export default async function DashboardPage() {
           {plan !== "agencia" && plan !== ("agencia" as PlanType) && (
             <div className="flex flex-wrap gap-3">
               {!planActive && plan === "pro" && profile?.rut && (
-                <SubscribeButton planKey="pro" label="Activar Instagram" price={FLOW_PLANS.pro.mensual!.amount} />
+                <SubscribeButton planKey="pro" label="Activar Instagram" />
               )}
               {plan === "free" && profile?.rut && (
-                <SubscribeButton planKey="pro" label={`Instagram · $${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes`} price={FLOW_PLANS.pro.mensual!.amount} />
+                <SubscribeButton planKey="pro" label={`Instagram · $${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes`} />
               )}
               {(plan === "free" || plan === "pro") && profile?.rut && (
-                <SubscribeButton planKey="business" label={`Jumpseller · $${FLOW_PLANS.business.mensual!.amount.toLocaleString("es-CL")}/mes`} price={FLOW_PLANS.business.mensual!.amount} />
+                <SubscribeButton planKey="business" label={`Jumpseller · $${FLOW_PLANS.business.mensual!.amount.toLocaleString("es-CL")}/mes`} />
               )}
               {!profile?.rut && (
                 <Link href="/dashboard/cuenta">
@@ -370,21 +370,8 @@ export default async function DashboardPage() {
   )
 }
 
-// ── Componente de botón de suscripción (client component embebido) ─────────────
-// Necesita ser client para hacer el fetch POST, pero lo declaramos aquí como
-// componente de servidor que renderiza el botón: el formulario hace un POST
-// directo al endpoint y redirige, sin necesidad de JS en el cliente.
-function SubscribeButton({ planKey, label, price: _price }: { planKey: "pro" | "business"; label: string; price: number }) {
-  return (
-    <form action="/api/flow/subscribe" method="POST" className="inline">
-      <input type="hidden" name="plan" value={planKey} />
-      <input type="hidden" name="period" value="mensual" />
-      {/* El endpoint espera JSON, no form-data: usamos el componente cliente */}
-      <Link href="/dashboard/cuenta">
-        <Button size="sm" variant={planKey === "pro" ? "outline" : "default"} type="button">
-          {label}
-        </Button>
-      </Link>
-    </form>
-  )
+function SubscribeButton({ planKey, label }: { planKey: "pro" | "business"; label: string }) {
+  return <Button asChild size="sm" variant={planKey === "pro" ? "outline" : "default"}>
+    <Link href="/dashboard/cuenta">{label}</Link>
+  </Button>
 }

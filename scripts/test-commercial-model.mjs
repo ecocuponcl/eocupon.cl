@@ -16,56 +16,8 @@ const assert = (label, cond, detail = "") => {
 }
 const section = (t) => console.log("\n── " + t)
 
-// ── lib/plans.ts (réplica de lógica pura) ─────────────────────────
-const PLAN_LIMITS = {
-  free:     { label: "Básica",     couponsPerMonth: 3,    logo: false, loyalty: false, instagram: false, jumpseller: false, publishing: false, agencyWorkspace: false },
-  pro:      { label: "Instagram",  couponsPerMonth: 50,   logo: true,  loyalty: true,  instagram: true,  jumpseller: false, publishing: true,  agencyWorkspace: false },
-  business: { label: "Jumpseller", couponsPerMonth: null, logo: true,  loyalty: true,  instagram: true,  jumpseller: true,  publishing: true,  agencyWorkspace: false },
-  agencia:  { label: "Agencia",    couponsPerMonth: null, logo: true,  loyalty: true,  instagram: true,  jumpseller: true,  publishing: true,  agencyWorkspace: false },
-}
-function normalizePlan(v) { return ['pro','business','agencia'].includes(v) ? v : 'free' }
-function effectivePlan(v, trialEndsAt, planEndsAt) {
-  const plan = normalizePlan(v)
-  // Trial primero: independiente del plan de pago
-  if (trialEndsAt) {
-    const end = new Date(trialEndsAt).getTime()
-    if (Number.isFinite(end) && end > Date.now()) return 'pro'
-  }
-  if (plan !== 'free' && planEndsAt) {
-    const end = new Date(planEndsAt).getTime()
-    if (Number.isFinite(end) && end <= Date.now()) return 'free'
-  }
-  return plan
-}
-function limitsFor(v) { return PLAN_LIMITS[normalizePlan(v)] }
-
-// ── Gates de proveedor ─────────────────────────────────────────────
-const RANK = { free: 0, pro: 1, business: 2, agencia: 3 }
-function providerAllowed(plan, provider) {
-  if (provider === 'omnisend') return true
-  if (['instagram','publora'].includes(provider) && plan === 'free') return false
-  if (provider === 'jumpseller' && plan !== 'business' && plan !== 'agencia') return false
-  return true
-}
-
-// ── Publora caps ───────────────────────────────────────────────────
-function checkCaps(input) {
-  const caps = { postsPerMonth: 15, scheduledMax: 3, horizonDays: 7, videoMB: 50 }
-  const now = input.now ?? new Date()
-  if (input.postsThisMonth >= caps.postsPerMonth) return { ok: false, reason: 'month_exhausted' }
-  const future = input.scheduledAt !== null && input.scheduledAt.getTime() > now.getTime()
-  if (future && input.scheduledNow >= caps.scheduledMax) return { ok: false, reason: 'scheduled_concurrency' }
-  if (input.scheduledAt !== null) {
-    const horizonMs = caps.horizonDays * 86400000
-    const at = input.scheduledAt.getTime()
-    if (!future || at - now.getTime() > horizonMs) return { ok: false, reason: 'horizon_invalid' }
-  }
-  if (typeof input.videoBytes === 'number' && input.videoBytes > caps.videoMB * 1024 * 1024)
-    return { ok: false, reason: 'video_too_large' }
-  return { ok: true, reason: '' }
-}
-
-// ══════════════════════════════════════════════════════════════════
+import {PLAN_LIMITS,normalizePlan,effectivePlan,limitsFor,providerAllowed,isPaidPlan} from "../lib/plans.ts"
+import {checkPubloraCaps as checkCaps} from "../lib/publora/limits.ts"
 section("Plan labels y límites")
 assert("free label = Básica", PLAN_LIMITS.free.label === "Básica")
 assert("pro label = Instagram", PLAN_LIMITS.pro.label === "Instagram")
@@ -147,13 +99,9 @@ assert("50 MB + 1 → video_too_large", checkCaps({ postsThisMonth: 1, scheduled
 
 section("Visibilidad de planes (Free no es oferta pública)")
 // Free sigue existiendo como estado interno; los planes visibles son los de pago
-const paidPlans = ['pro','business','agencia']
-assert("free no aparece en plans de pago", !paidPlans.includes('free'))
-assert("3 planes de pago definidos", paidPlans.length === 3)
-assert("plan pro = 9900", true) // validado en FLOW_PLANS
-assert("plan business = 29900", true)
-assert("plan agencia se contrata por WhatsApp", true)
-
+const paidPlans=Object.keys(PLAN_LIMITS).filter(isPaidPlan)
+assert("free no aparece en planes de pago", !paidPlans.includes("free"))
+assert("3 planes de pago definidos",paidPlans.length===3)
 console.log("\n" + "═".repeat(50))
 console.log(`RESULTADO: ${passed} pasaron, ${failed} fallaron`)
 if (failed > 0) process.exit(1)

@@ -62,12 +62,11 @@ Nunca escribas estas credenciales en un archivo versionado.
 `SUPABASE_SERVICE_ROLE_KEY` configurada. Ver `supabase/seed.staging.sql` para
 preparar los datos de prueba.
 
-## Pendientes marcados con `fixme`
+## Pruebas con escritura
 
 `registro-real.spec.ts`, `crear-cupon.spec.ts`, `compartir-enlace.spec.ts`,
 `contadores-vistas-compartidos.spec.ts`, `codigo-individual.spec.ts`,
 `flujo-canje.spec.ts`, `doble-canje.spec.ts` y `separacion-comercios.spec.ts`
 escriben en la base de datos (usuarios, cupones, instancias, canjes o
-contadores). Están escritos pero **no se ejecutan** hasta que exista un
-proyecto de staging configurado con `SUPABASE_SERVICE_ROLE_KEY` y los datos de
+contadores). Requieren `E2E_ISOLATED=1`, aplicación y Supabase locales, `SUPABASE_SERVICE_ROLE_KEY` y los datos de
 prueba del seed.

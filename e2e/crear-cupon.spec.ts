@@ -3,7 +3,7 @@ import { CREDENCIALES, MOTIVO_SIN_CREDENCIALES } from "./helpers"
 
 // PENDIENTE DE AUTORIZACIÓN para ejecutarse: crear un cupón escribe una fila en
 // public.coupons y sube un logo al bucket `logos` del proyecto de producción.
-test.fixme(true, "Escribe en la base de datos de producción: requiere autorización explícita.")
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 test("se crea un cupón y aparece en Mis Cupones", async ({ page }) => {
   test.skip(!CREDENCIALES.email || !CREDENCIALES.password, MOTIVO_SIN_CREDENCIALES)

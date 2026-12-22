@@ -3,11 +3,8 @@ import { CREDENCIALES, MOTIVO_SIN_CREDENCIALES } from "./helpers"
 
 // Requiere staging con SUPABASE_SERVICE_ROLE_KEY + E2E_COUPON_ID.
 // La activación necesita la service key (el handler /api/coupon-instance la exige).
-// Estos tests se marcan fixme en producción; en staging se ejecutan quitando el fixme.
-test.fixme(
-  true,
-  "Requiere staging con SUPABASE_SERVICE_ROLE_KEY y E2E_COUPON_ID configurados.",
-)
+// Solo se ejecutan en el proyecto local de pruebas.
+test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
 const COUPON_ID = process.env.E2E_COUPON_ID ?? ""
 const MOTIVO_SIN_COUPON = "Falta E2E_COUPON_ID: se necesita el UUID de un cupón de prueba en staging."

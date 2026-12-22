@@ -33,10 +33,7 @@ test("el login con Google completa el consentimiento y vuelve a /dashboard", asy
     !process.env.E2E_GOOGLE_EMAIL,
     "Falta E2E_GOOGLE_EMAIL: hace falta una cuenta de Google de prueba autorizada.",
   )
-  test.fixme(
-    true,
-    "Bloqueado por redirect_uri_mismatch: registrar https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/callback en Google Cloud Console.",
-  )
+  test.skip(process.env.E2E_ISOLATED !== "1", "Requiere un entorno E2E aislado con datos de prueba.")
 
   await page.goto("/auth/login")
   await page.getByRole("button", { name: "Continuar con Google" }).click()

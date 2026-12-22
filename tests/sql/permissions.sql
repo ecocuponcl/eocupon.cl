@@ -16,3 +16,8 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('client_id',client,'sub',a)::text,true);
  assert not exists(select from public.profiles where id=a);
 end $$;
+do $$ begin
+ assert public.check_rate_limit('test',1,60);
+ assert not public.check_rate_limit('test',1,60);
+ assert not has_function_privilege('anon','public.check_rate_limit(text,bigint,integer)','execute');
+end $$;
