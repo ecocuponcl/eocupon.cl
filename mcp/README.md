@@ -1,3 +1,5 @@
+> La versión actual requiere consentimiento persistido por cliente OAuth. Revisar [la guía del cierre](../docs/runbooks/cierre-local.md) antes de seguir las instrucciones de integración. Los permisos de stdio solo restringen la lista local. El servidor verifica cada operación.
+
 # Prueba local · 1.0.0-beta.1
 
 Ejecutar con Node 22 o superior. Desde el directorio mcp usar npm ci y node server.mjs --check para validar las 11 operaciones con un cliente MCP. Usar node server.mjs --demo como comando de servidor stdio para conversar con un agente. El modo demo ignora credenciales, genera un QR de prueba, simula los formatos, devuelve enlaces ficticios y borra el estado al salir. No contiene generación de IA real. No es una URL MCP remota.

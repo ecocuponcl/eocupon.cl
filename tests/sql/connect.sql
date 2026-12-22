@@ -23,3 +23,19 @@ begin
  perform public.redeem_coupon((v->>'id')::uuid,b,true,b,null);
  assert (select count(*) from public.marketing_events where kind='redeemed')=1;
 end $$;
+do $$
+declare a uuid:='10000000-0000-4000-8000-000000000001';
+ c uuid:='20000000-0000-4000-8000-000000000001';
+ account uuid:=gen_random_uuid(); version_at timestamptz;
+begin
+ insert into public.connect_accounts(id,owner_id,provider,external_id,label,secret)
+ values(account,a,'publora','fixture','Publora','fixture');
+ update public.coupons set is_public=true where id=c returning updated_at into version_at;
+ insert into public.publora_posts(owner_id,coupon_id,account_id,channel_key,offer_version,scheduled_at)
+ values(a,c,account,'channel',version_at,now()+interval '2 minutes');
+ begin
+  insert into public.publora_posts(owner_id,coupon_id,account_id,channel_key,offer_version,scheduled_at)
+  values(a,c,account,'channel',version_at,now()+interval '3 minutes');
+  raise exception 'duplicate post allowed';
+ exception when unique_violation then null; end;
+end $$;

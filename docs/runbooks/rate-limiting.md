@@ -32,11 +32,9 @@ localizado en `lib/rate-limit.ts`.
 - No hay clave por usuario: estas rutas son de visitante; las acciones de
   comercio autenticado viven en `/api/connect` y en el MCP privado.
 
-## Fail-open
+## Indisponibilidad
 
-Si la RPC falla (proveedor caído, service role sin configurar), la petición se
-acepta y queda el error en el log con prefijo `[rate-limit]`. No se bloquea un
-flujo legítimo de generación, consulta o canje por una falla del limitador.
+Si falla el limitador, el alta de una instancia devuelve 503. La consulta y la telemetría conservan continuidad con registro de error. Al alcanzar efectivamente el límite, el servidor devuelve 429.
 
 ## Ajustar topes sin tocar código
 
@@ -55,5 +53,5 @@ RATE_LIMIT_INSTANCE_GET_IP_PER_MIN=240
   (`rate_limit_hits` + RPC `check_rate_limit`, solo `service_role`).
 - Helper: `lib/rate-limit.ts` (`allowTrack`, `allowInstance`, `clientIp`).
 - Rutas: `app/api/track/route.ts`, `app/api/coupon-instance/route.ts`.
-- Pruebas: `scripts/test-rate-limit.mjs` (29 aserciones: IP, claves, topes,
-  ventana normal, límite alcanzado, expiración, fail-open).
+- `node scripts/test-rate-limit.mjs` usa el módulo del servidor con una RPC simulada.
+- `bash tests/database.sh` comprueba el contador y los permisos de la RPC en PostgreSQL.

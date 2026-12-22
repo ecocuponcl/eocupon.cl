@@ -11,13 +11,13 @@ Requisitos: deploy al día, `FLOW_*` en Production y la decisión de IVA tomada 
 | --- | --- | --- |
 | 1. Alta del comercio | Registro real en `/auth/registro` y confirmación de correo | Fila en `profiles`, correo confirmado |
 | 2. RUT | Guardarlo en `/dashboard/cuenta` | `profiles.rut` con formato `12345678-9` |
-| 3. Suscripción | Botón "Anual" o "Mensual" (abre Flow) | `POST /api/flow/subscribe` 200 con URL de Flow |
+| 3. Suscripción | Elegir Instagram o Jumpseller mensual | `POST /api/flow/subscribe` 200 con URL de Flow |
 | 4. Tarjeta | Inscribir la tarjeta en el formulario de Flow | Cliente con `pay_mode: auto` en Flow |
-| 5. Vuelta | Flow devuelve al comercio | `POST /api/flow/registro` responde **303** y cae en `/dashboard/cuenta?estado=activo` |
+| 5. Vuelta | Flow devuelve al comercio | `POST /api/flow/registro` responde **303** y vuelve al panel en estado activo o pendiente de conciliación |
 | 6. Cobro | Flow cobra el primer periodo al crear la suscripción | Pago por el monto del plan en el dashboard de Flow |
 | 7. Aviso | Flow notifica el cobro | Log `POST /api/flow/callback 200` y fila nueva en `flow_payments` |
-| 8. Plan | La app activa Pro | `profiles.plan_type = 'pro'`, `plan_ends_at` = fin del periodo |
-| 9. Verificación | Abrir `/dashboard/cuenta` | Dice "Pro, hasta el …" con la fecha correcta |
+| 8. Plan | La app activa el plan facturado |  El plan coincide con el contrato, `plan_ends_at` = fin del periodo |
+| 9. Verificación | Abrir `/dashboard/cuenta` | Muestra el plan y su fecha correcta |
 | 10. Conciliación | Comparar `flow_payments` con Flow | Mismo `flow_order`, mismo monto |
 
 Consultas útiles (service role, no ejecutar desde el navegador):

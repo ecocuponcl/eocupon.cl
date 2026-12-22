@@ -1,4 +1,10 @@
-# Activación de OAuth 2.1 MCP — procedimiento
+# OAuth para MCP
+
+Para la versión local seguir [el cierre técnico](cierre-local.md). Se requiere un cliente OAuth con audiencia específica, identidad verificada y consentimiento granular persistido. La ruta de consentimiento es `/oauth/consent`. Los alias anteriores remiten a ella. Los permisos se revocan desde Mi cuenta. El transporte stdio usa llamadas JSON-RPC para cupones y conserva la API de Creative.
+
+## Antecedentes históricos
+
+Los apartados siguientes corresponden a otra revisión. No prueban el estado de la versión local ni el del entorno alojado.
 
 **Estado:** código desplegado en producción · activación manual pendiente  
 **Commit:** `4995b66` (merge PR #4 `feat/mcp-oauth-discovery`)

@@ -2,23 +2,17 @@
 
 ## Estado actual
 
-- Los e2e **no** corren contra producción: `e2e/global-setup.ts` aborta la corrida
-  si `.env.local` o `NEXT_PUBLIC_SUPABASE_URL` apuntan al proyecto de producción,
-  salvo que se exporte `E2E_ALLOW_PROD=1`.
-- En CI el job `e2e` existe pero está desactivado: los secretos `STAGING_*` están
-  comentados en `.github/workflows/ci.yml`.
-- No hay proyecto Supabase de staging. Crear uno es una decisión de costo y
-  requiere autorización.
+La configuración global rechaza el proyecto productivo. Las suites con escrituras anteriormente bloqueadas requieren `E2E_ISOLATED=1` y tanto la aplicación como Supabase en localhost. Usar una copia sin secretos de producción y con datos ficticios. La comprobación SQL independiente está en `tests/database.sh`.
 
 ## Qué tests escriben datos
 
 | Spec | Escribe | Estado |
 | --- | --- | --- |
-| `registro-real.spec.ts` | Crea usuario real | Bloqueado con `test.fixme` |
+| `registro-real.spec.ts` | Crea usuario real | Requiere entorno aislado |
 | `crear-cupon.spec.ts` | Crea cupones | Requiere cuenta de prueba |
 | `separacion-comercios.spec.ts` | Crea comercios y cupones | Requiere cuenta de prueba |
 | `activacion-cupon.spec.ts` | Activa instancias | Salta sin credenciales |
-| `compartir-enlace.spec.ts` | Suma contadores | Bloqueado con `test.fixme` |
+| `compartir-enlace.spec.ts` | Suma contadores | Requiere entorno aislado |
 | `contadores-vistas-compartidos.spec.ts` | Suma contadores | Requiere cupón autorizado |
 | `acceso-login.spec.ts` | Solo lee | Seguro |
 | `codigo-individual.spec.ts` | Lee y valida | Requiere cupón |
@@ -90,4 +84,4 @@ staging y de Flow Sandbox. Si faltan, escribe un `warning` y termina sin ejecuta
 pruebas (no finge una corrida). Secretos: `STAGING_*`, `STAGING_E2E_USER_*`,
 `FLOW_E2E_API_KEY`, `FLOW_E2E_SECRET_KEY`.
 
-**No usar `E2E_ALLOW_PROD=1`**: la suite nunca debe correr contra producción.
+La suite nunca debe correr contra producción.
