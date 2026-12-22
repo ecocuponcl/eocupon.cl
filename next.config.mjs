@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-const SUPABASE_URL = "https://vwjdfyljacoxwabtfoco.supabase.co"
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin : ""
 
 // En desarrollo, React/Next (Turbopack) usa eval() para reconstruir stack traces
 // y otras devtools. El CSP estricto de producción lo bloquea y dispara el error
@@ -52,7 +52,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               `script-src 'self' 'unsafe-inline' https://va.vercel-analytics.com${CSP_SCRIPT_DEV}`,
               "font-src 'self' data:",
-              `connect-src 'self' ${SUPABASE_URL} ${SUPABASE_URL.replace("https://", "wss://")} https://va.vercel-analytics.com https://vitals.vercel-analytics.com`,
+              `connect-src 'self' ${SUPABASE_URL} ${SUPABASE_URL.replace(/^http/, "ws")} https://va.vercel-analytics.com https://vitals.vercel-analytics.com`,
               "frame-ancestors 'self'",
               "base-uri 'self'",
               "form-action 'self'",

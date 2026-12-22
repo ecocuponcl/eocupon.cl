@@ -178,6 +178,7 @@ async function handle(req: NextRequest, ctx: Context) {
         coupons().order("created_at", { ascending: false }),
       ]);
       return json({
+        showOmnisend:process.env.OMNISEND_VISIBLE==="true",
         plan: await readEffectivePlan(supabase, uid),
         accounts: providers.map((provider) => {
           const a = list.find((x) => x.provider === provider);
@@ -344,6 +345,7 @@ async function handle(req: NextRequest, ctx: Context) {
       );
       if (!coupon) throw new Failure("Cupón no disponible", 404);
       if (action === "publish") {
+        if(!coupon.is_public) throw new Failure("Aprueba un cupón público antes de publicar",409);
         if (!ready(p))
           throw new Failure("Publicación pendiente de autorización", 403);
         await publish(a, coupon);

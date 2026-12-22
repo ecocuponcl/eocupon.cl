@@ -37,32 +37,24 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null)
-  const plan = body?.plan ?? "pro"
-  const period = body?.period ?? "mensual"
+  const plan = body?.plan
+  const period = body?.period
   if (!isPaidPlan(plan) || !isBillingPeriod(period)) {
-    return NextResponse.json(
-      { error: "Elige un plan válido y su periodo." },
-      { status: 400 },
-    )
+    return NextResponse.json({ error: "Elige un plan válido y su periodo." }, { status: 400 })
   }
   if (!FLOW_PLANS[plan][period]) {
-    return NextResponse.json(
-      { error: "Ese plan se contrata solo con pago mensual." },
-      { status: 400 },
-    )
+    return NextResponse.json({ error: "Ese plan se contrata solo con pago mensual." }, { status: 400 })
   }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("rut, flow_customer_id")
     .eq("id", user.id)
     .single()
 
+  if (profileError) return NextResponse.json({ error: "No pudimos consultar tu perfil" }, { status: 503 })
   if (!profile?.rut) {
-    return NextResponse.json(
-      { error: "Guarda el RUT de tu comercio antes de suscribirte." },
-      { status: 400 },
-    )
+    return NextResponse.json({ error: "Guarda el RUT de tu comercio antes de suscribirte." }, { status: 400 })
   }
 
   try {
@@ -80,21 +72,31 @@ export async function POST(request: Request) {
     const intent = randomUUID()
     const register = await startCardRegister(customerId, intent)
     const target = new URL(register.url)
-    if (target.protocol !== "https:" || !/(^|\.)flow\.cl$/.test(target.hostname) || !register.token) throw new Error("Registro inválido")
+    if (target.protocol !== "https:" || !/(^|\.)flow\.cl$/.test(target.hostname) || !register.token)
+      throw new Error("Registro inválido")
     const { error } = await admin.from("flow_intents").insert({
-      id:intent, user_id:user.id, customer_id:customerId, period, plan,
-      plan_id:offer.planId, amount:offer.amount, token_hash:createHash("sha256").update(register.token).digest("hex"),
+      id: intent,
+      user_id: user.id,
+      customer_id: customerId,
+      period,
+      plan,
+      plan_id: offer.planId,
+      amount: offer.amount,
+      token_hash: createHash("sha256").update(register.token).digest("hex"),
     })
     if (error) throw new Error("Registro no disponible")
     target.searchParams.set("token", register.token)
-    return NextResponse.json({url:target.href})
+    return NextResponse.json({ url: target.href })
   } catch (error) {
     if (error instanceof FlowError && isFlowCommerceInactive(error)) {
       // No se generó un checkout ni se inició un cobro. Lo resuelve el titular
       // habilitando su comercio en Flow; no mostrar errores internos al cliente.
       console.error("[flow] comercio de cobros desactivado", { code: error.code })
       return NextResponse.json(
-        { code: "FLOW_COMMERCE_INACTIVE", error: "Los pagos no están disponibles por el momento. No se realizó ningún cobro." },
+        {
+          code: "FLOW_COMMERCE_INACTIVE",
+          error: "Los pagos no están disponibles por el momento. No se realizó ningún cobro.",
+        },
         { status: 503 },
       )
     }

@@ -2,7 +2,7 @@
  * Límites por plan. Fuente única para la interfaz y para el servidor.
  *
  * Modelo comercial 2026-12-21:
- *   Plan Instagram  → slug 'pro'     
+ *   Plan Instagram  → slug 'pro'
  *   Plan Jumpseller → slug 'business'
  *   Plan Agencia    → slug 'agencia'  (habilitación pendiente)
  *

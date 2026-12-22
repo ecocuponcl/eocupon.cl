@@ -24,6 +24,7 @@ type Account = {
   issue?: string;
 };
 type Data = {
+  showOmnisend:boolean;
   plan: PlanType;
   accounts: Account[];
   products: {
@@ -193,7 +194,7 @@ export default function Connect() {
     isLoading ? [] :
     isLoggedOut ? anonymous :
     data.accounts.filter(a =>
-      VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])
+      (a.provider==="omnisend" && data.showOmnisend) || VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])
     );
 
   return (

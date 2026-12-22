@@ -11,12 +11,20 @@ export function isBillingPeriod(value: unknown): value is BillingPeriod {
   return value === "mensual" || value === "anual"
 }
 
-export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
-  planId: string
-  name: string
-  amount: number
-  interval: 3 | 4
-}>>> = {
+export const FLOW_PLANS: Record<
+  PaidPlan,
+  Partial<
+    Record<
+      BillingPeriod,
+      {
+        planId: string
+        name: string
+        amount: number
+        interval: 3 | 4
+      }
+    >
+  >
+> = {
   pro: {
     mensual: {
       planId: process.env.FLOW_PLAN_ID_INSTAGRAM_MONTHLY ?? "ecocupon-pro-mensual",
@@ -40,7 +48,6 @@ export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
     },
   },
 }
-
 
 export function price(plan: PaidPlan | "agencia", period: BillingPeriod = "mensual") {
   const amount = plan === "agencia" ? 59900 : FLOW_PLANS[plan][period]?.amount

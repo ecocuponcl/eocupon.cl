@@ -80,7 +80,8 @@ async function catalog(a: Account, c: Credentials) {
     );
     if (!Array.isArray(rows))
       throw new Failure("Respuesta de catálogo inválida");
-    const values = products(rows, a.id, batch);
+    const mapped = products(rows, a.id, batch)
+    const values = Array.from(new Map(mapped.map(row=>[row.external_id+":"+row.variant,row])).values())
     if (values.length)
       checked(
         await db()
@@ -191,7 +192,7 @@ export async function disconnect(a: Account) {
   if (a.provider === "jumpseller") {
     try {
       const c = await token(a);
-      await Promise.allSettled(
+      const removed=await Promise.allSettled(
         (c.hooks || [])
           .filter((h) => h.id)
           .map((h) =>
@@ -204,6 +205,7 @@ export async function disconnect(a: Account) {
             ),
           ),
       );
+      if (removed.some(r=>r.status==="rejected")) console.warn("[connect] Webhooks pendientes de retiro")
     } catch { console.warn("[connect] No se pudieron retirar los webhooks remotos") }
   }
   checked(
