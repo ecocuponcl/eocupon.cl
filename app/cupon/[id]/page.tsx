@@ -79,7 +79,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   const { id } = await params
   const visit = crypto.randomUUID()
   const canal = (await searchParams).canal
-  const channel = typeof canal === 'string' && ['instagram','jumpseller','qr','whatsapp'].includes(canal) ? canal : 'direct'
+  const channel = typeof canal === 'string' && ['instagram','publora','jumpseller','qr','whatsapp'].includes(canal) ? canal : 'direct'
   const back = couponBackLink((await searchParams).desde)
   const supabase = await createClient()
 

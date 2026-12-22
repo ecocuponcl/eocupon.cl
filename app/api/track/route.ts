@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
 
   if (event === "visit") {
     const { visit, channel } = body
-    if (!visit || !UUID_RE.test(visit) || !channel || !["instagram","jumpseller","qr","whatsapp","direct"].includes(channel)) {
+    if (!visit || !UUID_RE.test(visit) || !channel || !["instagram","publora","jumpseller","qr","whatsapp","direct"].includes(channel)) {
       return NextResponse.json({ ok: false }, { status: 400 })
     }
     const result = await createAdminClient()?.from("connect_visits").upsert(

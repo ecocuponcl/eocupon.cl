@@ -149,7 +149,10 @@ export async function sync(a: Account) {
   let issue = null;
   let revoked = false;
   try {
-    if (a.provider === "omnisend") {
+    if (a.provider === "publora") {
+      const { syncPublora } = await import("../publora/service")
+      await syncPublora(current)
+    } else if (a.provider === "omnisend") {
       await verifyAccount(current);
     } else {
       const c = await token(current);
@@ -201,7 +204,7 @@ export async function disconnect(a: Account) {
             ),
           ),
       );
-    } catch {}
+    } catch { console.warn("[connect] No se pudieron retirar los webhooks remotos") }
   }
   checked(
     await db()

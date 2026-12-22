@@ -1,3 +1,4 @@
+import { publoraAction } from "@/lib/publora/service"
 import { after, NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
@@ -32,7 +33,7 @@ import { readEffectivePlan } from "@/lib/plan-gate";
 //   jumpseller → Business
 //   omnisend   → sin restricción de plan
 // ---------------------------------------------------------------------------
-async function assertProviderPlan(supabase: any, uid: string, p: Provider): Promise<void> {
+async function assertProviderPlan(supabase: Awaited<ReturnType<typeof createClient>>, uid: string, p: Provider): Promise<void> {
   if (p === "omnisend") return; // sin restricción de plan
 
   const plan = await readEffectivePlan(supabase, uid);
@@ -127,20 +128,18 @@ async function handle(req: NextRequest, ctx: Context) {
         (name === "jumpseller" && action === "uninstall"))
     )
       return await webhook(req, path);
-    const {
-      data: { user },
-    } = await (await createClient()).auth.getUser();
+    const supabase = await createClient();
+    const {data:{user}} = await supabase.auth.getUser();
     if (!user) return json({ error: "Inicia sesión" }, 401);
     const uid = user.id;
-    // Guardamos el cliente para reutilizarlo en assertProviderPlan
-    const supabase = await createClient();
+
     const accounts = () =>
       db().from("connect_accounts").select().eq("owner_id", uid);
     const coupons = () =>
       db()
         .from("coupons")
         .select(
-          "id,title,coupon_code,business_name,discount_percentage,expires_campaign_at",
+          "id,title,coupon_code,business_name,discount_percentage,expires_campaign_at,updated_at,is_public",
         )
         .eq("user_id", uid);
     if (get && name === "status") {
@@ -215,6 +214,12 @@ async function handle(req: NextRequest, ctx: Context) {
     if (!providers.includes(p)) return json({}, 404);
     if (!get && req.headers.get("origin") !== new URL(base).origin)
       return json({}, 403);
+    if (!get && p==="publora" && !["disconnect","sync"].includes(action)) {
+      await assertProviderPlan(supabase, uid, p)
+      const body = await req.json().catch(()=>null)
+      if (!body || typeof body!=="object") return json({error:"Datos inválidos"},400)
+      return json(await publoraAction(uid,action,body))
+    }
     if (!get && action === "start") {
       if (p === "omnisend")
         throw new Failure("Omnisend se conecta con una API key", 400);
@@ -305,7 +310,7 @@ async function handle(req: NextRequest, ctx: Context) {
       const secret = seal(c, uid + ":" + p + ":" + account.external_id);
       const existing = checked(await accounts().eq("provider", p).maybeSingle());
       if (existing && existing.external_id !== account.external_id) {
-        await disconnect(existing);
+        throw new Failure("Desconecta la cuenta anterior antes de cambiar de tienda o perfil",409);
       }
       const a =
         existing && existing.external_id === account.external_id
@@ -326,7 +331,7 @@ async function handle(req: NextRequest, ctx: Context) {
                 .single(),
             );
       after(async () => {
-        await sync(a).catch(() => {});
+        await sync(a).catch(() => console.warn("[connect] Sincronización inicial pendiente"));
       });
       return NextResponse.redirect(base + "/integraciones#comercios");
     }

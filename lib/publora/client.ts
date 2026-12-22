@@ -10,7 +10,7 @@ import "server-only"
  *   Estado:                GET /get-post/{postGroupId} → { posts: [{ status }] }
  *   Estados documentados: scheduled | published | failed
  *
- * La API key vive exclusivamente en el entorno del servidor (PUBLORA_API_KEY).
+ * La credencial se resuelve en el servidor para cada comercio.
  * Nunca se devuelve al cliente ni se registra; los errores se loguean sin clave.
  *
  * Superficie Agency (Company API): /company/contexts/v2, /company/connections,
@@ -70,9 +70,9 @@ function base(): string {
 async function call<T>(
   path: string,
   init: RequestInit & { idempotencyKey?: string; workspaceId?: string } = {},
+  key = process.env.PUBLORA_API_KEY,
 ): Promise<T> {
-  const key = process.env.PUBLORA_API_KEY
-  if (!publoraReady()) {
+  if (!isValidPubloraKey(key)) {
     throw new PubloraError("Publora no está configurado (falta PUBLORA_API_KEY válida)", 503)
   }
 
@@ -86,6 +86,7 @@ async function call<T>(
   const response = await fetch(`${base()}${path}`, {
     ...init,
     headers,
+    redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
   })
@@ -108,9 +109,11 @@ async function call<T>(
 }
 
 /** Cuentas sociales conectadas en Publora (plataforma). */
-export async function listConnections(): Promise<PubloraConnection[]> {
-  const data = await call<{ connections?: PubloraConnection[] }>("/platform-connections")
-  return Array.isArray(data.connections) ? data.connections : []
+export async function listConnections(key?:string): Promise<PubloraConnection[]> {
+  const data = await call<{ connections?: PubloraConnection[] }>("/platform-connections",{},key)
+  if (!Array.isArray(data.connections) || data.connections.some(c=>typeof c?.platformId!=="string" || !c.platformId))
+    throw new PubloraError("Conexiones inválidas",502)
+  return data.connections
 }
 
 /**
@@ -122,25 +125,29 @@ export async function createPost(input: {
   content: string
   platforms: string[]
   scheduledTime: string
-}): Promise<string> {
+  mediaUrls: string[]
+},key:string,requestId:string): Promise<string> {
   const data = await call<{ postGroupId?: string }>("/create-post", {
     method: "POST",
+    idempotencyKey: requestId,
     body: JSON.stringify({
       content: input.content,
       platforms: input.platforms,
       scheduledTime: input.scheduledTime,
+      mediaUrls:input.mediaUrls, expectedMediaType:"image",
     }),
-  })
-  if (!data.postGroupId) throw new PubloraError("Publora no devolvió postGroupId", 502)
+  },key)
+  if (typeof data.postGroupId!=="string" || !data.postGroupId) throw new PubloraError("Publora no devolvió postGroupId", 502)
   return data.postGroupId
 }
 
 /** Estado por objetivo de la publicación (scheduled | published | failed). */
-export async function getPost(postGroupId: string): Promise<PubloraPostTarget[]> {
+export async function getPost(postGroupId: string,key:string): Promise<PubloraPostTarget[]> {
   const data = await call<{ posts?: PubloraPostTarget[] }>(
-    `/get-post/${encodeURIComponent(postGroupId)}`,
+    `/get-post/${encodeURIComponent(postGroupId)}`,{},key,
   )
-  return Array.isArray(data.posts) ? data.posts : []
+  if (!Array.isArray(data.posts) || data.posts.length!==1) throw new PubloraError("Estado no confirmado",502)
+  return data.posts
 }
 
 /** Contextos Company (Agency). Solo con PUBLORA_AGENCY_ENABLED; no se expone en UI. */

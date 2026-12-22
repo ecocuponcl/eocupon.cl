@@ -4,10 +4,11 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import s from "./connect.module.css";
 import { SITE_URL } from "@/lib/site-url";
-import type { PlanType } from "@/lib/plans";
+import { PLAN_RANK, type PlanType } from "@/lib/plans";
 
 const channels = {
   instagram: "Instagram",
+  publora:"Publora",
   jumpseller: "Jumpseller",
   qr: "QR físico",
   whatsapp: "WhatsApp",
@@ -38,7 +39,7 @@ type Data = {
     permalink?: string | null;
   }[];
   count: number;
-  coupons: { id: string; title: string; coupon_code: string }[];
+  coupons: { id: string; title: string; coupon_code: string; updated_at:string; is_public:boolean }[];
   offers: { coupon_id: string; product_id: string; connect_products: { title: string } }[];
   posts: {
     coupon_id: string;
@@ -67,7 +68,7 @@ const PROVIDER_PLAN_REQUIRED: Record<string, PlanType | null> = {
   publora: "pro",
   omnisend: null,
 };
-const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 };
+
 const PLAN_DISPLAY: Record<PlanType, string> = {
   free: "Básica",
   pro: "Instagram",
@@ -92,6 +93,9 @@ export default function Connect() {
   const [coupon, choose] = useState("");
   const [channel, setChannel] = useState<Channel>("direct");
   const [productSearch, setProductSearch] = useState("");
+  const [publoraKey,setPubloraKey]=useState("")
+  const [destination,setDestination]=useState("")
+  const [social,setSocial]=useState<{channels:{id:string;name:string}[];posts:{coupon_id:string;channel_key:string;delivery:string}[]}>()
   const [omnisendKey, setOmnisendKey] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
@@ -142,7 +146,8 @@ export default function Connect() {
         : "Se borrarán las credenciales, los productos importados y el historial local de publicaciones de esta conexión. Tus cupones se conservarán. Para revocar el permiso externo, elimina también la app en el proveedor.",
     )) return;
     if (path.endsWith("/publish") && !confirm(
-      "¿Publicar ahora esta promoción en Instagram? El código y el enlace serán públicos.",
+      path.startsWith("publora/") ? "¿Aprobar el cupón seleccionado y programarlo en dos minutos en " + destination + "?" :
+        "¿Publicar ahora esta promoción en Instagram? El código y el enlace serán públicos.",
     )) return;
     setBusy(true);
     setNotice("");
@@ -150,7 +155,7 @@ export default function Connect() {
       const r = await fetch("/api/connect/" + path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ coupon, product, apiKey }),
+        body: JSON.stringify({ coupon, product, apiKey, channel:destination, approved:path==="publora/publish", version:data?.coupons.find(c=>c.id===coupon)?.updated_at }),
       });
       const result = await r.json();
       if (!r.ok) throw Error(result.error);
@@ -160,6 +165,9 @@ export default function Connect() {
           ? "Conexión eliminada en Ecocupon. Puedes retirar el permiso en el proveedor."
           : "Cambios guardados.",
       );
+      if (path === "publora/connect") setPubloraKey("")
+      if (path==="publora/channels") setSocial(result)
+      else if (path.startsWith("publora/")) {setSocial(undefined);setDestination("")}
       if (path === "omnisend/connect") setOmnisendKey("");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Intenta nuevamente");
@@ -355,16 +363,16 @@ export default function Connect() {
                     id="publora-key"
                     type="password"
                     autoComplete="new-password"
-                    value={omnisendKey}
-                    onChange={(event) => setOmnisendKey(event.target.value)}
+                    value={publoraKey}
+                    onChange={(event) => setPubloraKey(event.target.value)}
                     placeholder="Pega la API key desde publora.com → API"
                   />
                   <small>Se cifra en el servidor. Genera tu clave en publora.com → API y pégala aquí.</small>
                   <button
-                    disabled={busy || omnisendKey.trim().length < 16}
-                    onClick={() => run("publora/connect", undefined, omnisendKey.trim())}
+                    disabled={busy || (!!publoraKey && publoraKey.trim().length < 16)}
+                    onClick={() => run("publora/connect", undefined, publoraKey.trim())}
                   >
-                    Guardar conexión
+                    Usar canales autorizados
                   </button>
                 </div>
 
@@ -444,6 +452,20 @@ export default function Connect() {
             </select>
             <Link href="/dashboard/crear">Crear cupón</Link>
           </div>
+          {data.accounts.some(a=>a.provider==="publora" && a.label) && (
+            <div className={s.row}>
+              <button disabled={busy} onClick={()=>run("publora/channels")}>Consultar canales y estados de Publora</button>
+              {social && <>
+                <select aria-label="Destino Publora" value={destination} onChange={e=>setDestination(e.target.value)}>
+                  <option value="">Selecciona la cuenta social</option>
+                  {social.channels.map(c=><option key={c.id} value={c.id}>{c.name} · {c.id}</option>)}
+                </select>
+                <button disabled={busy || !destination || !data.coupons.some(c=>c.id===coupon && c.is_public)}
+                  onClick={()=>run("publora/publish")}>Aprobar y publicar cupón público</button>
+                {social.posts.filter(p=>p.coupon_id===coupon).map((p,index)=><p key={index}>{p.channel_key} · {p.delivery}</p>)}
+              </>}
+            </div>
+          )}
           {coupon && (
             <>
               {offer && <p>Producto asociado · {offer.connect_products.title}</p>}

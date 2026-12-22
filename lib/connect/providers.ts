@@ -80,7 +80,7 @@ export class Failure extends Error {
   }
 }
 export function ready(p: Provider) {
-  if (p === "publora") return !!(env.CONNECT_KEY && env.PUBLORA_API_KEY)
+  if (p === "publora") return !!env.CONNECT_KEY
   return !!(
     env.CONNECT_KEY &&
     (p === "omnisend"
@@ -270,7 +270,7 @@ export function products(
     );
     const productImage = httpsUrl(sortedImages[0]?.url);
     const description = plainDescription(p.description);
-    const permalink = p.permalink ? String(p.permalink).trim().slice(0, 300) : null;
+    const permalink = httpsUrl(p.permalink);
     return (p.variants?.length ? p.variants : [p]).map((v) => {
       if (!v.id) throw new Failure("Variante sin identificar");
       const discountPrice = v.discount_price ?? p.discount_price ?? null;
@@ -279,13 +279,13 @@ export function products(
         external_id: String(p.id),
         variant: v === p ? "" : String(v.id),
         title: p.name,
-        sku: v.sku ?? null,
+        sku: (v.sku ?? p.sku)?.trim() || null,
         price: v.price ?? p.price ?? null,
         discount_price:
           typeof discountPrice === "number" && discountPrice > 0
             ? discountPrice
             : null,
-        stock: v.stock_unlimited ? null : (v.stock ?? null),
+        stock: (v.stock_unlimited ?? p.stock_unlimited) ? null : (v.stock ?? p.stock ?? null),
         image_url: httpsUrl(v.image?.url) || productImage,
         description,
         permalink,
