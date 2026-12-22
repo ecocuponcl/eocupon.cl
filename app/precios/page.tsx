@@ -1,3 +1,4 @@
+import { monthlySuffix, price } from "@/lib/pricing"
 import Link from "next/link"
 import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
@@ -23,8 +24,8 @@ const plans = [
   {
     name: "Instagram",
     description: "Crea promociones y publícalas en redes",
-    price: "$9.000",
-    suffix: "/mes + IVA",
+    price: price("pro"),
+    suffix: monthlySuffix,
     note: "7 días de prueba al registrarte, sin tarjeta",
     features: [
       "Creación de contenido promocional",
@@ -41,8 +42,8 @@ const plans = [
   {
     name: "Jumpseller",
     description: "Tu ecommerce conectado a la promoción",
-    price: "$29.900",
-    suffix: "/mes + IVA",
+    price: price("business"),
+    suffix: monthlySuffix,
     note: "",
     features: [
       "Todo lo del plan Instagram",
@@ -60,8 +61,8 @@ const plans = [
   {
     name: "Agencia",
     description: "Gestión promocional para varios comercios",
-    price: "$59.900",
-    suffix: "/mes + IVA",
+    price: price("agencia"),
+    suffix: monthlySuffix,
     note: "",
     features: [
       "Todo lo del plan Jumpseller",

@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto"
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    await ensurePlan(plan, period)
+    const offer = await ensurePlan(plan, period)
     const customerId = await ensureCustomer(user, profile.flow_customer_id)
 
     if (customerId !== profile.flow_customer_id) {
@@ -76,16 +77,17 @@ export async function POST(request: Request) {
       if (error) throw new Error(`No se pudo guardar el cliente de Flow: ${error.message}`)
     }
 
-    // El plan objetivo queda guardado: registro y callback lo usan para otorgar
-    // instagram (pro) o jumpseller (business) según lo contratado.
-    const { error: planError } = await admin
-      .from("profiles")
-      .update({ flow_plan: plan })
-      .eq("id", user.id)
-    if (planError) throw new Error(`No se pudo guardar el plan elegido: ${planError.message}`)
-
-    const url = await startCardRegister(customerId, plan, period)
-    return NextResponse.json({ url })
+    const intent = randomUUID()
+    const register = await startCardRegister(customerId, intent)
+    const target = new URL(register.url)
+    if (target.protocol !== "https:" || !/(^|\.)flow\.cl$/.test(target.hostname) || !register.token) throw new Error("Registro inválido")
+    const { error } = await admin.from("flow_intents").insert({
+      id:intent, user_id:user.id, customer_id:customerId, period, plan,
+      plan_id:offer.planId, amount:offer.amount, token_hash:createHash("sha256").update(register.token).digest("hex"),
+    })
+    if (error) throw new Error("Registro no disponible")
+    target.searchParams.set("token", register.token)
+    return NextResponse.json({url:target.href})
   } catch (error) {
     if (error instanceof FlowError && isFlowCommerceInactive(error)) {
       // No se generó un checkout ni se inició un cobro. Lo resuelve el titular
@@ -98,16 +100,10 @@ export async function POST(request: Request) {
     }
     console.error("[flow] no se pudo iniciar la suscripción", {
       providerCode: error instanceof FlowError ? error.code : undefined,
-      providerMessage: error instanceof FlowError ? error.message : undefined,
       errorType: error instanceof Error ? error.name : "UnknownError",
       plan,
       period,
     })
-    // Mostrar el error real de Flow si es informativo (no técnico)
-    const userMessage =
-      error instanceof FlowError && error.code < 500
-        ? `Flow rechazó el cobro: ${error.message}`
-        : "No pudimos abrir el pago. Inténtalo más tarde."
-    return NextResponse.json({ error: userMessage }, { status: 502 })
+    return NextResponse.json({ error: "No pudimos abrir el pago. Inténtalo más tarde." }, { status: 502 })
   }
 }

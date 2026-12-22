@@ -2,9 +2,9 @@
  * Límites por plan. Fuente única para la interfaz y para el servidor.
  *
  * Modelo comercial 2026-12-21:
- *   Plan Instagram  → slug 'pro'      · $9.900/mes
- *   Plan Jumpseller → slug 'business' · $29.900/mes
- *   Plan Agencia    → slug 'agencia'  · $59.900/mes (habilitación pendiente)
+ *   Plan Instagram  → slug 'pro'     
+ *   Plan Jumpseller → slug 'business'
+ *   Plan Agencia    → slug 'agencia'  (habilitación pendiente)
  *
  * 'free' deja de ser una oferta pública. Permanece como estado interno de una
  * cuenta sin suscripción vigente (o con la prueba vencida) y conserva sus topes
@@ -101,23 +101,11 @@ export function effectivePlan(
 ): PlanType {
   const plan = normalizePlan(value)
 
-  // Trial de onboarding: se evalúa primero porque es independiente del plan de
-  // pago. Un comercio que tenía plan de pago, lo dejó vencer, y aún tiene días
-  // de trial, debe poder usarlos (el trial no es una extensión del plan pagado).
-  if (trialEndsAt) {
-    const end = new Date(trialEndsAt).getTime()
-    if (Number.isFinite(end) && end > Date.now()) return "pro"
-  }
-
-  // Los planes de pago vencen a 'free' interno aunque el plan guardado siga
-  // escrito (la misma regla vive en el trigger y en effective_plan_for).
-  if (plan !== "free" && planEndsAt) {
-    const end = new Date(planEndsAt).getTime()
-    if (Number.isFinite(end) && end <= Date.now()) return "free"
-  }
-
-  return plan
+  if (plan !== "free" && (!planEndsAt || Date.parse(planEndsAt) > Date.now())) return plan
+  return trialEndsAt && Date.parse(trialEndsAt) > Date.now() ? "pro" : "free"
 }
+
+export const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
 
 export function limitsFor(value: string | null | undefined): PlanLimits {
   return PLAN_LIMITS[normalizePlan(value)]

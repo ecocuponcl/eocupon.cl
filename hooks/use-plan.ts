@@ -20,6 +20,7 @@ import {
 export function usePlan() {
   const [plan, setPlan] = useState<PlanType>("free")
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null)
+  const [planEndsAt, setPlanEndsAt] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -47,6 +48,7 @@ export function usePlan() {
 
       if (!active) return
       setPlan(normalizePlan(data?.plan_type))
+      setPlanEndsAt(data?.plan_ends_at ?? null)
       setTrialEndsAt(data?.trial_ends_at ?? null)
       setLoading(false)
     }
@@ -57,7 +59,7 @@ export function usePlan() {
     }
   }, [])
 
-  const effective: PlanType = effectivePlan(plan, trialEndsAt)
+  const effective: PlanType = effectivePlan(plan, trialEndsAt, planEndsAt)
   const limits: PlanLimits = limitsFor(effective)
 
   return { plan, effective, limits, loading, trialDays: trialDaysLeft(trialEndsAt) }

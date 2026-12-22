@@ -88,7 +88,7 @@ const INTEGRATIONS: Array<{
   },
 ]
 
-const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
+import { PLAN_RANK } from "@/lib/plans"
 function planCovers(user: PlanType, required: PlanType) {
   return PLAN_RANK[user] >= PLAN_RANK[required]
 }

@@ -1,12 +1,11 @@
+import { createHash } from "node:crypto"
+import { reconcile } from "@/lib/flow-reconciliation"
 import { NextResponse } from "next/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import {
-  FLOW_PLANS,
   FlowError,
   flowCall,
   flowDate,
-  isBillingPeriod,
-  isPaidPlan,
   type FlowCardStatus,
   type FlowSubscription,
 } from "@/lib/flow"
@@ -33,7 +32,7 @@ import {
 
 /** Cancelada o terminada: ya no sirve y hay que crear otra. */
 function isFinished(subscription: FlowSubscription): boolean {
-  return subscription.status === 4 || Boolean(subscription.cancel_at)
+  return subscription.status === 4 && !hasPaidPeriod(subscription)
 }
 
 /** El periodo en curso está pagado y sigue vigente. */
@@ -68,79 +67,43 @@ async function handle(request: Request) {
     token = form?.get("token")?.toString() || token
   }
 
-  const period = url.searchParams.get("periodo")
-  const plan = url.searchParams.get("plan") ?? "pro"
-  if (!token || !isBillingPeriod(period) || !isPaidPlan(plan)) {
-    return NextResponse.redirect(new URL("/dashboard/cuenta?estado=error", url), 303)
-  }
-  if (!FLOW_PLANS[plan][period]) {
-    return NextResponse.redirect(new URL("/dashboard/cuenta?estado=error", url), 303)
-  }
-
+  const intentId = url.searchParams.get("intent")
+  const go = (estado: string) => NextResponse.redirect(new URL("/dashboard/cuenta?estado=" + estado, url),303)
   const admin = createAdminClient()
-  if (!admin) {
-    return NextResponse.redirect(new URL("/dashboard/cuenta?estado=error", url), 303)
-  }
-
+  if (!token || !admin || !intentId) return go("error")
   try {
-    const card = await flowCall<FlowCardStatus>("customer/getRegisterStatus", { token })
-    if (card.status !== "1") {
-      return NextResponse.redirect(new URL("/dashboard/cuenta?estado=tarjeta", url), 303)
-    }
-
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("id, flow_subscription_id, flow_plan")
-      .eq("flow_customer_id", card.customerId)
-      .maybeSingle()
-
-    if (!profile) {
-      console.warn("[flow] tarjeta enrolada para un cliente sin perfil", { customerId: card.customerId })
-      return NextResponse.redirect(new URL("/dashboard/cuenta?estado=error", url), 303)
-    }
-
+    const {data:intent,error} = await admin.from("flow_intents").select("*").eq("id",intentId)
+      .eq("token_hash",createHash("sha256").update(token).digest("hex")).single()
+    if (error || !intent) return go("error")
+    if (intent.state !== "pending") return go("pendiente")
+    if (Date.parse(intent.created_at) < Date.now()-3600000) return go("error")
+    const card = await flowCall<FlowCardStatus>("customer/getRegisterStatus",{token})
+    if (String(card.status)!=="1" || card.customerId!==intent.customer_id) return go("tarjeta")
+    const {data:profile,error:readError} = await admin.from("profiles").select("flow_subscription_id")
+      .eq("id",intent.user_id).eq("flow_customer_id",card.customerId).single()
+    if (readError || !profile) return go("error")
     const current = await currentSubscription(profile.flow_subscription_id)
-
-    if (current && !isFinished(current)) {
-      const estado = hasPaidPeriod(current) ? "activo" : "pendiente"
-      return NextResponse.redirect(new URL(`/dashboard/cuenta?estado=${estado}`, url), 303)
-    }
-
-    const subscription = await flowCall<FlowSubscription>(
-      "subscription/create",
-      { planId: FLOW_PLANS[plan]![period]!.planId, customerId: card.customerId },
-      "POST",
-    )
-
-    // El id y el plan contratado se guardan siempre: el callback los necesita
-    // para resolver al comercio y para otorgar el plan correcto en cada cobro.
-    const { error: saveError } = await admin
-      .from("profiles")
-      .update({ billing_period: period, flow_plan: plan, flow_subscription_id: subscription.subscriptionId })
-      .eq("id", profile.id)
-
-    if (saveError) throw new Error(saveError.message)
-
-    // Sin primera factura pagada no se otorga el plan: el periodo lo confirmará
-    // el callback cuando Flow cobre, o quedará en prueba/interno si la tarjeta falla.
-    const end = subscription.period_end || subscription.next_invoice_date
-    const paidUntil = subscription.invoices?.[0]?.status === 1 && end ? flowDate(end) : null
-
-    if (!paidUntil || paidUntil <= new Date()) {
-      return NextResponse.redirect(new URL("/dashboard/cuenta?estado=pendiente", url), 303)
-    }
-
-    const { error: planError } = await admin
-      .from("profiles")
-      .update({ plan_type: plan, plan_ends_at: paidUntil.toISOString() })
-      .eq("id", profile.id)
-
-    if (planError) throw new Error(planError.message)
-
-    return NextResponse.redirect(new URL("/dashboard/cuenta?estado=activo", url), 303)
-  } catch (error) {
-    console.error("[flow] no se pudo activar la suscripción", error)
-    return NextResponse.redirect(new URL("/dashboard/cuenta?estado=error", url), 303)
+    if (current && !isFinished(current)) return go(hasPaidPeriod(current) ? "activo" : "pendiente")
+    const claim = await admin.rpc("claim_flow_intent",{p_id:intentId,p_previous:profile.flow_subscription_id})
+    if (claim.error || !claim.data) return go("pendiente")
+    // Un timeout de creación exige conciliación antes de volver a crear.
+    const subscription = await flowCall<FlowSubscription>("subscription/create", {
+      planId:intent.plan_id, customerId:card.customerId, external_subscription_id:intentId,
+    },"POST")
+    if (!subscription.subscriptionId || subscription.customerId!==card.customerId || subscription.planId!==intent.plan_id)
+      throw new Error("Contrato inválido")
+    const linked = await admin.rpc("link_flow_contract",{
+      p_intent:intentId,p_subscription:subscription.subscriptionId,p_previous:profile.flow_subscription_id,
+    })
+    if (linked.error) throw new Error("Contrato pendiente")
+    const invoice = subscription.invoices?.find(i=>i.status===1 && i.payment?.status===2)
+    if (!invoice?.payment) return go("pendiente")
+    const outcome = await reconcile(admin,invoice.payment,subscription)
+    return go(outcome==="historical" ? "pendiente" : "activo")
+  } catch {
+    const review = await admin.from("flow_intents").update({state:"review"}).eq("id",intentId).eq("state","creating")
+    console.error("[flow] registro pendiente de revisión",review.error?.code ?? "provider")
+    return go("error")
   }
 }
 

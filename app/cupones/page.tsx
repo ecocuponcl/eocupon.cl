@@ -1,3 +1,4 @@
+import { monthlySuffix, price } from "@/lib/pricing"
 import Link from "next/link"
 import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
@@ -49,7 +50,7 @@ const plans = [
     audience: "Para probar la plataforma",
     price: "$0",
     suffix: "/mes",
-    note: "7 días de Pro al registrarte, sin tarjeta",
+    note: "7 días de Instagram al registrarte, sin tarjeta",
     features: ["3 cupones por mes", "Imagen con código QR", "Compartir por WhatsApp", "Cuponera pública"],
     cta: "Comenzar gratis",
     href: "/auth/registro",
@@ -57,11 +58,11 @@ const plans = [
     featured: false,
   },
   {
-    name: "Pro",
+    name: "Instagram",
     audience: "Para negocios en crecimiento",
-    price: "$9.000",
-    suffix: "/mes + IVA",
-    note: "o $80.000 al año + IVA (2 meses gratis)",
+    price: price("pro"),
+    suffix: monthlySuffix,
+    note: "o " + price("pro", "anual") + " al año · precio final",
     features: ["50 cupones por mes", "Logo de tu negocio en el cupón", "Soporte por WhatsApp"],
     cta: "Suscribirse",
     href: "/dashboard/cuenta",
@@ -69,10 +70,10 @@ const plans = [
     featured: true,
   },
   {
-    name: "Business",
+    name: "Jumpseller",
     audience: "Para empresas y agencias",
-    price: "$29.990",
-    suffix: "/mes + IVA",
+    price: price("business"),
+    suffix: monthlySuffix,
     note: "",
     features: [
       "Cupones ilimitados",
@@ -95,7 +96,7 @@ const faq = [
   },
   {
     q: "¿Necesito tarjeta para la prueba?",
-    a: "No. Al registrarte tienes 7 días de Pro sin tarjeta, y al terminar sigues en el plan Gratis.",
+    a: "No. Al registrarte tienes 7 días de Instagram sin tarjeta, y al terminar sigues en el plan Gratis.",
   },
   {
     q: "¿Cómo comparto el cupón?",
@@ -137,7 +138,7 @@ export default function LandingPage() {
                   Ver demostración
                 </Link>
               </div>
-              <p className="eco-small">Gratis para empezar. 7 días de Pro al registrarte, sin tarjeta.</p>
+              <p className="eco-small">Gratis para empezar. 7 días de Instagram al registrarte, sin tarjeta.</p>
             </div>
 
             <figure className="eco-tray">

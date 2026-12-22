@@ -8,9 +8,9 @@
  */
 import "server-only"
 
-type AnySupabaseClient = { from: (table: string) => any }
+import type { SupabaseClient as AnySupabaseClient } from "@supabase/supabase-js"
 
-import { effectivePlan, type PlanType } from "@/lib/plans"
+import { PLAN_RANK as RANK, effectivePlan, type PlanType } from "@/lib/plans"
 
 /**
  * Lee los campos de plan del perfil del usuario y devuelve el plan efectivo.
@@ -20,11 +20,12 @@ export async function readEffectivePlan(
   supabase: AnySupabaseClient,
   userId: string,
 ): Promise<PlanType> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select("plan_type, trial_ends_at, plan_ends_at")
     .eq("id", userId)
     .single()
+  if (error || !data) throw Object.assign(new Error("Plan no disponible"), {status: 503})
   return effectivePlan(data?.plan_type, data?.trial_ends_at, data?.plan_ends_at)
 }
 
@@ -32,7 +33,7 @@ export async function readEffectivePlan(
  * Lanza si el plan efectivo no cumple el mínimo requerido.
  * Jerarquía: free < pro < business
  */
-const RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
+
 
 export async function requirePlan(
   supabase: AnySupabaseClient,
