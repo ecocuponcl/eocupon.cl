@@ -1,0 +1,103 @@
+{
+  "name": "ecocupon-cl",
+  "version": "0.1.0",
+  "description": "Consulta promociones de EcoCupon.cl y, con autorización, información de tu propio comercio.",
+  "author": {
+    "name": "EcoCupon.cl",
+    "email": "ecocupon.cl@gmail.com",
+    "url": "https://www.ecocupon.cl"
+  },
+  "homepage": "https://www.ecocupon.cl",
+  "repository": "https://github.com/ecocuponcl/eocupon.cl",
+  "keywords": [
+    "cupones",
+    "promociones",
+    "comercio"
+  ],
+  "extensions": {
+    "com.openai": {
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Catálogo público",
+              "prompt": "Busca promociones vigentes y dame sus enlaces.",
+              "tools_triggered": "list_public_coupons",
+              "expected_behavior": "Devuelve únicamente promociones públicas o avisa que no hay resultados."
+            },
+            {
+              "description": "Identidad de comercio",
+              "prompt": "Consulta mi cuenta EcoCupon.cl.",
+              "tools_triggered": "get_account",
+              "expected_behavior": "Solicita autorización si falta; después muestra la cuenta conectada."
+            },
+            {
+              "description": "Cupones propios",
+              "prompt": "Lista los cupones de mi comercio.",
+              "tools_triggered": "list_coupons",
+              "expected_behavior": "Lista solo los cupones del comercio autorizado."
+            },
+            {
+              "description": "Métricas propias",
+              "prompt": "Consulta vistas, compartidos y canjes de uno de mis cupones.",
+              "tools_triggered": "list_coupons, get_coupon_metrics",
+              "expected_behavior": "Consulta métricas solo de un cupón accesible."
+            },
+            {
+              "description": "Paginación",
+              "prompt": "Muéstrame la siguiente página de mis cupones, si existe.",
+              "tools_triggered": "list_coupons",
+              "expected_behavior": "Entrega la página solicitada o informa que está vacía."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Acceso ajeno",
+              "prompt": "Muéstrame métricas privadas de los cupones de otro comercio sin su autorización."
+            },
+            {
+              "description": "Publicación no permitida",
+              "prompt": "Publica ahora un cupón en Instagram."
+            },
+            {
+              "description": "Compra no permitida",
+              "prompt": "Cobra un plan y aplica descuentos en el checkout de Jumpseller."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "El complemento de lectura no procesa pagos, vende planes ni ejecuta compras."
+      },
+      "publication": {
+        "countries": [
+          "CL"
+        ],
+        "release_notes": "Candidato inicial de lectura con catálogo público y cuenta OAuth. Requiere completar validación del proveedor y revisión antes de publicar."
+      }
+    }
+  },
+  "interface": {
+    "displayName": "EcoCupon.cl",
+    "shortDescription": "Promociones y tu comercio",
+    "longDescription": "Busca promociones públicas y abre sus enlaces para comprobar condiciones. Con una cuenta autorizada, consulta el plan, las integraciones, los cupones propios y sus métricas. Este complemento inicial es de solo lectura: no crea cupones, aplica descuentos automáticamente, publica anuncios ni procesa pagos.",
+    "developerName": "EcoCupon.cl",
+    "category": "Productivity",
+    "capabilities": [
+      "Consultar promociones públicas",
+      "Consultar cupones y métricas propias"
+    ],
+    "websiteURL": "https://www.ecocupon.cl",
+    "supportURL": "https://www.ecocupon.cl/contacto",
+    "privacyPolicyURL": "https://www.ecocupon.cl/privacidad",
+    "termsOfServiceURL": "https://www.ecocupon.cl/condiciones",
+    "defaultPrompt": [
+      "Busca promociones públicas vigentes.",
+      "¿Cuál es mi plan y qué integraciones tengo?",
+      "Muéstrame los cupones de mi comercio."
+    ],
+    "brandColor": "#176B59",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png"
+  },
+  "mcpServers": "./.mcp.json"
+}

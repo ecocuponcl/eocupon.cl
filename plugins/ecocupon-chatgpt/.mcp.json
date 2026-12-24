@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "ecocupon": {
+      "url": "https://www.ecocupon.cl/api/mcp/chatgpt",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "mixed",
+            "authorizationUrl": "https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/authorize",
+            "tokenUrl": "https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/token",
+            "registrationUrl": "https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/clients/register",
+            "client": {
+              "mode": "dcr"
+            },
+            "baseScopes": [
+              "openid",
+              "email",
+              "offline_access"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -54,7 +54,7 @@ export default async function Integrations(){
           <Copy value={url}/>
           <p>Al abrirla en el navegador volverás aquí. Para conectar tu asistente, pega la dirección que termina en <code>/api/mcp</code> en la configuración de tu herramienta.</p>
           <h2>2. Elige tu herramienta</h2>
-          <p>Solo necesitas seguir una guía. Si tu cuenta pertenece a una organización, el administrador puede limitar los conectores personalizados.</p>
+          <p>Solo necesitas seguir una guía. En ChatGPT web la conexión MCP personalizada requiere un espacio Business, Enterprise o Edu con permisos para conectarla. El catálogo público también se puede consultar desde esta página sin cuenta.</p>
           <details open id="chatgpt"><summary>ChatGPT en la web</summary>
             <ol><li>En ChatGPT abre <strong>Plugins</strong>, pulsa + y elige <strong>Add custom MCP server</strong>.</li>
             <li>Escribe Ecocupon como nombre. En Connection, selecciona Server URL y pega la dirección.</li>
@@ -97,6 +97,13 @@ export default async function Integrations(){
         </details>
         <section>
           <h2>¿Tienes un comercio?</h2>
+          <p>El MCP privado de EcoCupon.cl requiere autorización OAuth y opera con tu cuenta y los permisos de tu plan. Es un servidor distinto del catálogo público y no da acceso a otros comercios.</p>
+          <Copy value="https://www.ecocupon.cl/api/mcp/coupons"/>
+          <p>Para una CLI compatible, puedes registrar el servidor y completar el flujo de inicio de sesión OAuth en tu cliente.</p>
+          <Copy value="codex mcp add ecocupon-comercio --url https://www.ecocupon.cl/api/mcp/coupons"/>
+          <Copy value="codex mcp login ecocupon-comercio"/>
+          <p>El complemento instalable de ChatGPT está en preparación: no está publicado en el directorio. No se debe confundir el acceso al panel web o un consentimiento incompleto con una conexión MCP autenticada.</p>
+          <a href="https://help.openai.com/es-419/articles/12584461-connecting-custom-mcp-servers-in-chatgpt">Disponibilidad de conexiones personalizadas en ChatGPT ↗</a>
           <p>Entra al panel para crear y gestionar tus cupones. El acceso al catálogo público seguirá disponible sin iniciar sesión.</p>
           <div className={s.actions}><Link className="eco-btn eco-btn--primary" href="/auth/login">Iniciar sesión</Link><Link href="/auth/registro">Registrar mi comercio →</Link></div>
         </section>
