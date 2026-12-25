@@ -3,6 +3,15 @@
     "supabase": {
       "type": "http",
       "url": "https://mcp.supabase.com/mcp?project_ref=vwjdfyljacoxwabtfoco"
+    },
+    "flow-cl": {
+      "command": "npx",
+      "args": ["-y", "@codespar/mcp-flow-cl"],
+      "env": {
+        "FLOW_API_KEY": "${FLOW_API_KEY}",
+        "FLOW_SECRET_KEY": "${FLOW_SECRET_KEY}",
+        "FLOW_ENV": "sandbox"
+      }
     }
   }
 }
