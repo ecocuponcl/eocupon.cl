@@ -25,24 +25,26 @@ export async function POST(req:Request) {
   const id=msg?.id ?? null
   const error=(code:number,message:string)=>Response.json({jsonrpc:"2.0",id,error:{code,message}})
   const reply=(result:unknown)=>Response.json({jsonrpc:"2.0",id,result})
-  if(msg?.jsonrpc!=="2.0" || typeof msg.method!=="string") return error(-32600,"Invalid request")
+  if(msg?.jsonrpc!=="2.0" || typeof msg.method!=="string") return error(-32600,"Solicitud no válida")
   if(id===null) return new Response(null,{status:202})
-  if(typeof id!=="string" && !Number.isSafeInteger(id)) return error(-32600,"Invalid ID")
+  if(typeof id!=="string" && !Number.isSafeInteger(id)) return error(-32600,"Identificador no válido")
   if(msg.method==="initialize") return reply({
     protocolVersion:versions.includes(msg.params?.protocolVersion)?msg.params.protocolVersion:versions[0],
     serverInfo:{name:"ecocupon-public",version:"1.0.0"},capabilities:{tools:{}},
-    instructions:"Bienvenido a EcoCupon.cl. Usa get_onboarding_status para explicar las opciones iniciales. Este servidor público solo permite consultar promociones; no crea cupones ni publicidad."
+    instructions:"Responde siempre en español. Presenta una bienvenida breve y ofrece consultar promociones públicas o abrir la plataforma para crear publicidad. No solicites configuración técnica ni prometas operaciones que este servidor no admite."
   })
   if(msg.method==="ping") return reply({})
   if(msg.method==="tools/list") return reply({tools:[tool,onboardingTool]})
-  if(msg.method!=="tools/call") return error(-32601,"Method not found")
+  if(msg.method!=="tools/call") return error(-32601,"Método no encontrado")
   if(msg.params?.name===onboardingTool.name) {
     const args=msg.params.arguments??{}
-    if(typeof args!=="object" || Array.isArray(args) || Object.keys(args).length) return error(-32602,"Invalid arguments")
+    if(typeof args!=="object" || Array.isArray(args) || Object.keys(args).length) return error(-32602,"Argumentos no válidos")
     const status={
       mode:"public_demo",
       accountStatus:"not_checked",
-      welcome:"Bienvenido a EcoCupon.cl",
+      welcome:"¡Bienvenido a EcoCupon.cl! ¿Qué quieres promocionar?",
+      nextStep:"Para crear publicidad, abre la plataforma y elige un producto, una foto o un servicio.",
+      platformUrl:SITE_URL,
       availableActions:[{name:"list_public_coupons",label:"Ver promociones públicas"}],
       commercialActions:["Promocionar un producto","Crear publicidad desde una foto","Crear un video promocional","Administrar mis cupones"],
       commercialActionsAvailableViaMcp:false,
@@ -50,7 +52,7 @@ export async function POST(req:Request) {
     }
     return reply({structuredContent:status,content:[{type:"text",text:JSON.stringify(status)}]})
   }
-  if(msg.params?.name!==tool.name || Object.keys(msg.params.arguments??{}).length) return error(-32602,"Invalid tool or arguments")
+  if(msg.params?.name!==tool.name || Object.keys(msg.params.arguments??{}).length) return error(-32602,"Herramienta o argumentos no válidos")
 
   // Always use the anonymous role, even when the caller has a dashboard session.
   const db=createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
