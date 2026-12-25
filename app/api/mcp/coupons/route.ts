@@ -259,6 +259,15 @@ async function toolGetAccount(
       omnisend: true,
     },
     integrations,
+    creative: {
+      image_dashboard_available: process.env.CREATIVE_ENABLED === "true" &&
+        Number(process.env.CREATIVE_MONTHLY_LIMIT) > 0 &&
+        (process.env.CREATIVE_PROVIDER === "demo" || !!(process.env.CREATIVE_PROVIDER_URL && process.env.CREATIVE_PROVIDER_KEY)),
+      video_dashboard_available: process.env.VIDEO_ENABLED === "true" &&
+        !!process.env.VIDEO_WORKER_KEY && Number(process.env.VIDEO_MONTHLY_LIMIT) > 0,
+      generation_via_mcp: false,
+      dashboard_url: "https://www.ecocupon.cl/dashboard",
+    },
     plan_labels: Object.fromEntries(
       Object.entries(PLAN_LIMITS).map(([k, v]) => [k, v.label]),
     ),
@@ -491,10 +500,10 @@ export async function POST(req: Request) {
   const id = msg?.id ?? null
 
   if (msg?.jsonrpc !== "2.0" || typeof msg.method !== "string")
-    return err(id, -32600, "Invalid request")
+    return err(id, -32600, "Solicitud no válida")
   if (id === null) return new Response(null, { status: 202 })
   if (typeof id !== "string" && !Number.isSafeInteger(id))
-    return err(id, -32600, "Invalid ID")
+    return err(id, -32600, "Identificador no válido")
 
   // Handshake
   if (msg.method === "initialize")
@@ -504,10 +513,11 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y ofrece ver cupones, crear una promoción o revisar resultados según sus permisos. No solicites configuración técnica. La creación de imágenes y videos todavía no está expuesta como herramienta de este servidor; no prometas generarlos aquí.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
-  if (msg.method !== "tools/call") return err(id, -32601, "Method not found")
+  if (msg.method !== "tools/call") return err(id, -32601, "Método no encontrado")
 
   // ── Autenticación OAuth 2.1 ──────────────────────────────────────────────
   // La spec MCP 2025-06-18 (RFC 9728) exige:

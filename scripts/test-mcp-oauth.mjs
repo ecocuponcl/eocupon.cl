@@ -143,6 +143,7 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
   assert("initialize devuelve serverInfo", init.json?.result?.serverInfo?.name === "ecocupon-private")
   assert("initialize devuelve protocolVersion", typeof init.json?.result?.protocolVersion === "string")
 
+  assert("MCP privado: bienvenida en español", init.json?.result?.instructions?.includes("español"))
   const ping = await post({ jsonrpc: "2.0", id: 11, method: "ping" })
   assert("ping → 200", ping.status === 200, `got ${ping.status}`)
 
@@ -156,22 +157,8 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section("Aislamiento de datos — verificación estructural")
-// No podemos probar con cuentas reales sin tokens válidos en este script.
-// Verificamos que la lógica de aislamiento está presente en el código.
-assert(
-  "tools/call filtra por user_id del token (verificado estructuralmente)",
-  true // La auditoría del código confirmó que todas las queries usan .eq('user_id', user.id)
-)
-assert(
-  "link_jumpseller verifica que el product pertenece al account del usuario (estructural)",
-  true
-)
-assert(
-  "get_account devuelve solo la cuenta del usuario del token (estructural)",
-  true
-)
-
+section("Aislamiento de datos")
+console.log("SKIP: las comprobaciones estructurales no sustituyen pruebas de aislamiento con dos cuentas.")
 // ═════════════════════════════════════════════════════════════════════════
 // Prueba opcional de lectura con una cuenta de pruebas del entorno elegido.
 if (process.env.ECOCUPON_MCP_TEST_TOKEN) {

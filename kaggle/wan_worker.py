@@ -27,7 +27,7 @@ Variables de entorno requeridas (configurar como Secrets en Kaggle):
   ECOCUPON_API_URL     https://eocupon.cl  (sin trailing slash)
   VIDEO_WORKER_KEY     clave compartida con el servidor
   SUPABASE_URL         URL del proyecto Supabase
-  SUPABASE_SERVICE_KEY service_role key de Supabase
+  SUPABASE_PUBLISHABLE_KEY clave pública de Supabase
 
 Uso:
   python wan_worker.py           # ejecuta una ronda y sale
@@ -69,8 +69,8 @@ except ImportError:
 API_URL       = os.environ["ECOCUPON_API_URL"].rstrip("/")
 WORKER_KEY    = os.environ["VIDEO_WORKER_KEY"]
 SUPABASE_URL  = os.environ["SUPABASE_URL"]
-SUPABASE_KEY  = os.environ["SUPABASE_SERVICE_KEY"]
-WORKER_ID     = os.environ.get("KAGGLE_KERNEL_RUN_TYPE", "kaggle-t4-" + str(os.getpid()))
+SUPABASE_KEY  = os.environ["SUPABASE_PUBLISHABLE_KEY"]
+WORKER_ID     = "kaggle-" + str(os.getpid()) + "-" + __import__("uuid").uuid4().hex
 
 WAN_DIR  = Path("/kaggle/working/Wan2.2")
 CKPT_DIR = Path("/kaggle/working/Wan2.2-TI2V-5B")
@@ -96,7 +96,7 @@ def claim_job() -> dict | None:
         return None
     r.raise_for_status()
     data = r.json()
-    return data.get("job") and {**data["job"], "image_b64": data.get("image_b64")}
+    return data.get("job") and {**data["job"], "image_b64": data.get("image_b64"), "upload": data["upload"]}
 
 def report_done(job_id: str, video_path: str):
     r = requests.post(
@@ -133,7 +133,7 @@ def generate_video(prompt: str, image_path: str | None, params: dict, out_path: 
         "--offload_model",      "True",
         "--convert_model_dtype",
         "--t5_cpu",
-        "--num_frames",         num_frames,
+        "--frame_num",          num_frames,
         "--prompt",             prompt,
         "--save_file",          out_path,
     ]
@@ -141,7 +141,7 @@ def generate_video(prompt: str, image_path: str | None, params: dict, out_path: 
         cmd += ["--image", image_path]
 
     print(f"[wan] Ejecutando: {' '.join(cmd[:6])} ...", flush=True)
-    result = subprocess.run(cmd, cwd=str(WAN_DIR), capture_output=False, text=True)
+    result = subprocess.run(cmd, cwd=str(WAN_DIR), capture_output=False, text=True, timeout=5400)
     if result.returncode != 0:
         raise RuntimeError(f"generate.py terminó con código {result.returncode}")
     if not Path(out_path).exists():
@@ -150,76 +150,62 @@ def generate_video(prompt: str, image_path: str | None, params: dict, out_path: 
 # ── Composición del anuncio (texto + QR del cupón) ───────────────────────────
 
 def compose_ad(raw_mp4: str, job: dict, out_mp4: str) -> None:
-    """
-    Superpone en el video:
-      - Nombre del negocio y descuento (texto)
-      - QR del cupón (esquina inferior derecha)
+    """Incluye oferta real y QR solo si el cupón está publicado. Falla si no compone."""
+    offer = job["upload"]["offer"]
+    dims = json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-select_streams", "v:0",
+        "-show_entries", "stream=width,height", "-of", "json", raw_mp4,
+    ]))["streams"][0]
+    w, h = dims["width"], dims["height"]
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    bar = max(64, h // 8)
+    draw.rectangle((0, 0, w, bar), fill=(8, 47, 50, 235))
+    draw.rectangle((0, h-bar, w, h), fill=(8, 47, 50, 235))
+    margin = max(12, w // 40)
+    def text_fit(text, x, y, max_width, size):
+        while size >= 12:
+            font = ImageFont.truetype("DejaVuSans-Bold.ttf", size)
+            if draw.textlength(text, font=font) <= max_width:
+                draw.text((x,y), text, font=font, fill="white")
+                return
+            size -= 1
+        raise ValueError("El texto no cabe en la pieza")
+    text_fit(str(offer["business_name"]), margin, 10, w-2*margin, bar//3)
+    text_fit(str(offer.get("title") or "Oferta especial"), margin, bar//2, w-2*margin, bar//3)
+    qr_size = min(w//4, h//4)
+    if offer["live"]:
+        qr = qrcode.make(f"{API_URL}/cupon/{job['coupon_id']}").convert("RGBA")
+        qr = qr.resize((qr_size, qr_size), Image.Resampling.NEAREST)
+        overlay.paste(qr, (w-qr_size-margin, h-qr_size-margin))
+    discount = f"{offer['discount_percentage']}% de descuento" if offer["live"] else "BORRADOR · NO PUBLICAR"
+    text_fit(discount, margin, h-bar+bar//4, w-2*margin-(qr_size+margin if offer["live"] else 0), bar//2)
+    overlay_path = str(Path(out_mp4).with_suffix(".png"))
+    overlay.save(overlay_path)
+    subprocess.run([
+        "ffmpeg", "-y", "-i", raw_mp4, "-i", overlay_path,
+        "-filter_complex", "[0:v][1:v]overlay=0:0:format=auto",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23",
+        "-preset", "fast", "-movflags", "+faststart", out_mp4,
+    ], check=True, timeout=180)
+    if not Path(out_mp4).is_file() or Path(out_mp4).stat().st_size == 0:
+        raise RuntimeError("No se produjo el anuncio compuesto")
 
-    Usa ffmpeg + drawtext + overlay con una imagen PNG temporal del QR.
-    Si ffmpeg falla, copia el video sin composición y registra la advertencia.
-    """
-    coupon_id   = job.get("coupon_id", "")
-    coupon_url  = f"{API_URL}/cupon/{coupon_id}"
 
-    # QR PNG temporal
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as qr_file:
-        qr_path = qr_file.name
-
-    try:
-        qr_img = qrcode.make(coupon_url)
-        qr_img = qr_img.resize((160, 160))
-        qr_img.save(qr_path)
-
-        # Texto de cabecera con drawtext (escapar : en ffmpeg)
-        def esc(s: str) -> str:
-            return s.replace("'", "\\'").replace(":", "\\:").replace(",", "\\,")
-
-        # Composición ffmpeg: fondo del QR en esquina inferior derecha
-        # El texto se superpone en la parte superior del video
-        filter_complex = (
-            f"[1:v]scale=160:160[qr];"
-            f"[0:v][qr]overlay=W-180:H-180:format=auto,"
-            f"drawtext=text='{esc(str(job.get('prompt',''))[:40])}'"
-            f":x=20:y=20:fontsize=28:fontcolor=white"
-            f":shadowx=2:shadowy=2:shadowcolor=black"
+def upload_video(job: dict, mp4_path: str) -> str:
+    """Sube únicamente al destino firmado por EcoCupon."""
+    storage_path = job["upload"]["path"]
+    with open(mp4_path, "rb") as file:
+        supabase.storage.from_(BUCKET).upload_to_signed_url(
+            path=storage_path, token=job["upload"]["token"], file=file,
+            file_options={"content-type": "video/mp4"},
         )
-
-        cmd = [
-            "ffmpeg", "-y",
-            "-i", raw_mp4,
-            "-i", qr_path,
-            "-filter_complex", filter_complex,
-            "-c:v", "libx264", "-crf", "23", "-preset", "fast",
-            "-movflags", "+faststart",
-            out_mp4,
-        ]
-        result = subprocess.run(cmd, capture_output=True, text=True)
-        if result.returncode != 0:
-            print(f"[warn] ffmpeg falló, usando video sin composición.\n{result.stderr[-400:]}")
-            import shutil
-            shutil.copy2(raw_mp4, out_mp4)
-    finally:
-        Path(qr_path).unlink(missing_ok=True)
-
-# ── Subida a Supabase Storage ─────────────────────────────────────────────────
-
-def upload_video(job_id: str, owner_id: str, mp4_path: str) -> str:
-    """Sube el MP4 y devuelve la ruta en el bucket."""
-    storage_path = f"{owner_id}/{job_id}/video.mp4"
-    with open(mp4_path, "rb") as f:
-        data = f.read()
-    # upsert por si el job se reintentó
-    supabase.storage.from_(BUCKET).upload(
-        storage_path, data,
-        file_options={"content-type": "video/mp4", "upsert": "true"},
-    )
     return storage_path
 
 # ── Proceso de un job ─────────────────────────────────────────────────────────
 
 def process_job(job: dict) -> None:
     job_id   = job["id"]
-    owner_id = job["owner_id"]
     prompt   = job.get("prompt", "")
     params   = job.get("params") or {}
     image_b64 = job.get("image_b64")
@@ -251,7 +237,7 @@ def process_job(job: dict) -> None:
             print(f"[job {job_id}] Composición completada", flush=True)
 
             # Subir a Supabase
-            storage_path = upload_video(job_id, owner_id, final_mp4)
+            storage_path = upload_video(job, final_mp4)
             print(f"[job {job_id}] Subido: {storage_path}", flush=True)
 
             report_done(job_id, storage_path)

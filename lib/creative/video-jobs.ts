@@ -15,7 +15,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin"
 import { offerFields } from "./offer"
-import { randomUUID } from "node:crypto"
+import { timingSafeEqual } from "node:crypto"
 
 export const VIDEO_MAX_IMAGE_BYTES = 10 * 1024 * 1024
 export const VIDEO_BUCKET = "creative-private"
@@ -57,7 +57,10 @@ function fail(status: number, error = "Recurso no disponible"): never {
 export function verifyWorkerKey(req: Request) {
   const auth = req.headers.get("authorization")
   const key = process.env.VIDEO_WORKER_KEY
-  if (!key || !auth || auth !== "Bearer " + key) fail(401)
+  if (!key || !auth) fail(401)
+  const expected = Buffer.from("Bearer " + key)
+  const actual = Buffer.from(auth)
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) fail(401)
 }
 
 /**
@@ -83,44 +86,25 @@ export async function createVideoJob(
     .maybeSingle()
   if (!coupon) fail(404)
 
-  // Rechaza si ya hay un job activo para este cupón
-  const { data: active } = await db
-    .from("video_jobs")
-    .select("id, status")
-    .eq("owner_id", ownerId)
-    .eq("coupon_id", couponId)
-    .in("status", ["queued", "running"])
-    .maybeSingle()
-  if (active) {
-    throw Response.json(
-      { error: "Ya hay un trabajo en curso para este cupón", jobId: active.id },
-      { status: 409 }
-    )
-  }
+  // Limitar parámetros a la configuración comprobada del worker.
+  if (!params || typeof params !== "object" || Array.isArray(params)) fail(400, "Parámetros inválidos")
+  if (params.size !== undefined && params.size !== "1280*704") fail(400, "Resolución no admitida")
+  if (params.num_frames !== undefined && ![65, 97].includes(params.num_frames)) fail(400, "Cantidad de fotogramas no admitida")
+  if (params.fps !== undefined && params.fps !== 24) fail(400, "FPS no admitidos")
+  const cap = Number(process.env.VIDEO_MONTHLY_LIMIT)
+  if (!Number.isSafeInteger(cap) || cap < 1 || cap > 10) fail(503, "Cuota de video sin configurar")
 
-  const jobId = randomUUID()
-  const image_b64 = imageBuffer ? imageBuffer.toString("base64") : null
-
-  const { data: job, error } = await db
-    .from("video_jobs")
-    .insert({
-      id: jobId,
-      owner_id: ownerId,
-      coupon_id: couponId,
-      prompt: prompt.slice(0, 500),
-      image_b64,
-      params: {
-        size: params.size ?? "1280*704",
-        num_frames: params.num_frames ?? 65,
-        fps: params.fps ?? 24,
-      },
-      status: "queued",
-    })
-    .select()
-    .single()
-
-  if (error || !job) fail(503)
-  return job as VideoJob
+  const { data: result, error } = await db.rpc("reserve_video_job_v1", {
+    p_owner: ownerId, p_coupon: couponId, p_prompt: prompt,
+    p_image: imageBuffer ? imageBuffer.toString("base64") : null,
+    p_params: { size: "1280*704", num_frames: params.num_frames ?? 65, fps: 24 },
+    p_cap: cap,
+  })
+  if (error || !result) fail(503)
+  if (result.error === 409) fail(409, "Ya hay un trabajo de video en curso")
+  if (result.error === 429) fail(429, "Cuota mensual de video agotada")
+  if (result.error) fail(404)
+  return result.job as VideoJob
 }
 
 /**
@@ -165,7 +149,14 @@ export async function completeVideoJob(
   const db = createAdminClient()
   if (!db) fail(503)
 
-  const { error } = await db
+  const { data: job } = await db.from("video_jobs").select("owner_id").eq("id", jobId)
+    .eq("worker_id", workerId).eq("status", "running").maybeSingle()
+  if (!job || videoPath !== `${job.owner_id}/${jobId}/video.mp4`) fail(404)
+  const { data: files, error: storageError } = await db.storage.from(VIDEO_BUCKET)
+    .list(`${job.owner_id}/${jobId}`, { search: "video.mp4" })
+  if (storageError || !files?.some(file => file.name === "video.mp4")) fail(409, "El video no está almacenado")
+
+  const { data: completed, error } = await db
     .from("video_jobs")
     .update({
       status: "done",
@@ -175,8 +166,10 @@ export async function completeVideoJob(
     .eq("id", jobId)
     .eq("worker_id", workerId)
     .eq("status", "running")
+    .select("id").maybeSingle()
 
   if (error) fail(503)
+  if (!completed) fail(409, "El trabajo ya no está activo")
 }
 
 /**
@@ -190,7 +183,7 @@ export async function failVideoJob(
   const db = createAdminClient()
   if (!db) fail(503)
 
-  await db
+  const { data: failed, error } = await db
     .from("video_jobs")
     .update({
       status: "failed",
@@ -199,7 +192,9 @@ export async function failVideoJob(
     })
     .eq("id", jobId)
     .eq("worker_id", workerId)
-    .eq("status", "running")
+    .eq("status", "running").select("id").maybeSingle()
+  if (error) fail(503)
+  if (!failed) fail(409, "El trabajo ya no está activo")
 }
 
 /**
@@ -237,4 +232,19 @@ export async function getVideoSignedUrl(jobId: string, ownerId: string): Promise
 
   if (error || !data?.signedUrl) fail(503)
   return data.signedUrl
+}
+
+// El worker solo obtiene permiso de subida para la ruta del job que acaba de tomar.
+export async function prepareVideoUpload(job: VideoJob) {
+  const db = createAdminClient()
+  if (!db) fail(503)
+  const path = `${job.owner_id}/${job.id}/video.mp4`
+  const { data, error } = await db.storage.from(VIDEO_BUCKET).createSignedUploadUrl(path)
+  if (error || !data?.token) fail(503, "No se pudo autorizar la subida del video")
+  const { data: offer } = await db.from("coupons")
+    .select("business_name,title,discount_percentage,is_public,expires_campaign_at")
+    .eq("id", job.coupon_id).eq("user_id", job.owner_id).maybeSingle()
+  if (!offer) fail(404)
+  const live = offer.is_public && (!offer.expires_campaign_at || Date.parse(offer.expires_campaign_at) > Date.now())
+  return { path, token: data.token, offer: { business_name: offer.business_name, title: offer.title, discount_percentage: offer.discount_percentage, live } }
 }
