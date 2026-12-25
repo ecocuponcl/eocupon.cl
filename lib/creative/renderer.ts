@@ -61,7 +61,7 @@ export async function render(offer:Offer, photo:Buffer, base:Buffer, height:numb
     <g font-family="sans-serif" font-weight="bold" fill="#fff">
     ${label(offer.business_name,78,48)}
     ${label(offer.title || "Oferta especial",157,64)}
-    ${label(offer.discount_percentage+"% OFF",height-114,132)}
+    ${label(offer.discount_percentage+"% de descuento",height-114,132)}
     ${label(live ? "Ver condiciones en el QR" : "BORRADOR · NO PUBLICAR",height-50,36)}
     </g></svg>`)
   return sharp(base).resize(1080,height).composite([
