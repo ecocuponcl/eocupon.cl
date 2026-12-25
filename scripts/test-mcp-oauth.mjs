@@ -155,6 +155,50 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
   assert("list_catalog presente", list.json?.result?.tools?.some(t => t.name === "list_catalog"))
   assert("7 herramientas disponibles", list.json?.result?.tools?.length === 7,
     `tools: ${list.json?.result?.tools?.length}`)
+  const expectedAnnotations = {
+    "get_account": [
+      true,
+      false,
+      false
+    ],
+    "list_coupons": [
+      true,
+      false,
+      false
+    ],
+    "get_coupon_metrics": [
+      true,
+      false,
+      false
+    ],
+    "create_coupon": [
+      false,
+      false,
+      true
+    ],
+    "publish_to_instagram": [
+      false,
+      true,
+      true
+    ],
+    "link_jumpseller_product": [
+      false,
+      true,
+      false
+    ],
+    "list_catalog": [
+      true,
+      false,
+      false
+    ]
+  }
+  for (const [name, [readOnlyHint, destructiveHint, openWorldHint]] of Object.entries(expectedAnnotations)) {
+    const annotations = list.json?.result?.tools?.find(t => t.name === name)?.annotations
+    assert(`MCP directorio: anotaciones explícitas de ${name}`,
+      annotations?.readOnlyHint === readOnlyHint &&
+      annotations?.destructiveHint === destructiveHint &&
+      annotations?.openWorldHint === openWorldHint)
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════
