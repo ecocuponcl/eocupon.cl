@@ -152,7 +152,8 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
   assert("tools/list devuelve herramientas", Array.isArray(list.json?.result?.tools))
   assert("get_account presente", list.json?.result?.tools?.some(t => t.name === "get_account"))
   assert("list_coupons presente", list.json?.result?.tools?.some(t => t.name === "list_coupons"))
-  assert("6 herramientas disponibles", list.json?.result?.tools?.length === 6,
+  assert("list_catalog presente", list.json?.result?.tools?.some(t => t.name === "list_catalog"))
+  assert("7 herramientas disponibles", list.json?.result?.tools?.length === 7,
     `tools: ${list.json?.result?.tools?.length}`)
 }
 
@@ -160,7 +161,7 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
 section("Aislamiento de datos")
 console.log("SKIP: las comprobaciones estructurales no sustituyen pruebas de aislamiento con dos cuentas.")
 // ═════════════════════════════════════════════════════════════════════════
-// Prueba opcional de lectura con una cuenta de pruebas del entorno elegido.
+// Pruebas opcionales con una cuenta de pruebas del entorno elegido.
 if (process.env.ECOCUPON_MCP_TEST_TOKEN) {
   section("list_coupons — contrato MCP autenticado")
   const res = await post({
@@ -175,6 +176,21 @@ if (process.env.ECOCUPON_MCP_TEST_TOKEN) {
   assert("texto y datos coinciden", !!payload && result?.content?.[0]?.text === JSON.stringify(payload))
 } else {
   console.log("SKIP list_coupons autenticado: falta ECOCUPON_MCP_TEST_TOKEN")
+}
+
+if (process.env.ECOCUPON_MCP_OAUTH_TOKEN) {
+  section("list_catalog — catálogo Jumpseller vía MCP (token OAuth)")
+  const res = await post({
+    jsonrpc: "2.0", id: 22, method: "tools/call",
+    params: { name: "list_catalog", arguments: { search: "" } },
+  }, { Authorization: "Bearer " + process.env.ECOCUPON_MCP_OAUTH_TOKEN })
+  const result = res.json?.result
+  const payload = result?.structuredContent
+  assert("list_catalog respondió sin error", res.status === 200 && !!result && !result.isError)
+  assert("connected true", payload?.connected === true)
+  assert("products es array", Array.isArray(payload?.products))
+} else {
+  console.log("SKIP list_catalog vía OAuth: falta ECOCUPON_MCP_OAUTH_TOKEN")
 }
 
 section("MCP público — independencia verificada")

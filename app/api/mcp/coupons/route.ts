@@ -187,6 +187,31 @@ const tools = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
+  {
+    name: "list_catalog",
+    description:
+      "Consulta el catálogo de productos sincronizados desde Jumpseller del comercio. " +
+      "Devuelve id, título, SKU, precio, stock, imagen y enlace de cada producto. " +
+      "Usa esto antes de create_coupon para elegir el producto a promocionar. " +
+      "Acepta un término de búsqueda opcional (ej: 'motul', 'aceite', 'pastillas').",
+    inputSchema: {
+      type: "object",
+      properties: {
+        search: {
+          type: "string",
+          description: "Término de búsqueda en título o SKU. Opcional.",
+          maxLength: 100,
+        },
+        offset: {
+          type: "integer",
+          description: "Número de productos a saltar (default 0).",
+          minimum: 0,
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false },
+  },
 ]
 
 // ---------------------------------------------------------------------------
@@ -327,12 +352,13 @@ async function toolCreateCoupon(
   plan: PlanType,
   args: Record<string, unknown>,
   anonDb: any,
+  oauthClient: boolean,
 ) {
   const { title, business_name, discount_percentage, coupon_code,
     description, is_public, redemption_period, expires_campaign_at,
     logo_url, loyalty_goal, loyalty_prize } = args
 
-  // Validación básica
+  // Validación básica (en ambos paths)
   if (typeof title !== "string" || !title.trim() || title.length > 100)
     return toolError("El campo title es obligatorio y tiene máximo 100 caracteres.")
   if (typeof business_name !== "string" || !business_name.trim() || business_name.length > 100)
@@ -352,6 +378,37 @@ async function toolCreateCoupon(
   // Gate de plan: loyalty
   if ((loyalty_goal !== undefined && loyalty_goal !== null) && !limits.loyalty)
     return toolError("La tarjeta de premios requiere plan Pro o Business. Tu plan actual es Gratis.")
+
+  // Tokens OAuth (client_id en JWT) usan la RPC security-definer que salta
+  // la policy dashboard_session_only. Los gates de plan los aplica el trigger.
+  if (oauthClient) {
+    const { data, error } = await anonDb.rpc("mcp_oauth_write_v1", {
+      p_operation: "create_coupon",
+      p_params: {
+        title: (title as string).trim(),
+        business_name: (business_name as string).trim(),
+        discount_percentage,
+        coupon_code: (coupon_code as string).toUpperCase(),
+        description: description ?? null,
+        is_public: is_public === true,
+        redemption_period: loyalty_goal ? "unlimited" : (redemption_period ?? "once"),
+        expires_campaign_at: expires_campaign_at ?? null,
+        logo_url: logo_url ?? null,
+        loyalty_goal: loyalty_goal ?? null,
+        loyalty_prize: loyalty_prize ?? null,
+      },
+    })
+    if (error) {
+      if (error.code === "check_violation" || error.code === "23514" || error.code === "P0001")
+        return toolError(error.message)
+      if (error.code === "23505")
+        return toolError("Ya existe un cupón con ese código para este comercio.")
+      if (error.code === "PGRST116" || error.message?.includes("invalid_parameter_value"))
+        return toolError(error.message)
+      return toolError("No se pudo crear el cupón: " + error.message)
+    }
+    return toolOk(data)
+  }
 
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
   const { data, error } = await anonDb.from("coupons").insert({
@@ -484,6 +541,25 @@ async function toolLinkJumpsellerProduct(
   return toolOk({ ok: true, coupon_id: couponId, product_id: productId })
 }
 
+async function toolListCatalog(
+  _userId: string,
+  search: string | null,
+  offset: number,
+  anonDb: any,
+) {
+  if (!Number.isSafeInteger(offset) || offset < 0)
+    return toolError("offset inválido.")
+  const pageSize = 20
+  const { data, error } = await anonDb.rpc("mcp_oauth_catalog_v1", {
+    p_provider: "jumpseller",
+    p_search: search || null,
+    p_offset: offset,
+    p_size: pageSize,
+  })
+  if (error) return toolError("No se pudo consultar el catálogo: " + error.message)
+  return toolOk(data)
+}
+
 // ---------------------------------------------------------------------------
 // Handler principal
 // ---------------------------------------------------------------------------
@@ -593,8 +669,12 @@ export async function POST(req: Request) {
 
   // ── Fin de autenticación ─────────────────────────────────────────────────
 
-  // Supabase verified this token. The RPC also checks the active session and grant.
+  // Lecturas con client_id del conector ChatGPT usan la RPC con scope estricto.
   const chatGPT = tokenPayload?.client_id === "b708dc2a-b80f-4844-9475-f882802c9efa"
+
+  // Cualquier token con client_id OAuth va por RPCs que validan consent activo.
+  // Esto cubre Kiro, Codex, ChatGPT y clientes registrados dinámicamente.
+  const oauthClient = typeof tokenPayload?.client_id === "string" && tokenPayload.client_id.length > 0
 
   const toolName: string = msg.params?.name
   const args: Record<string, unknown> = msg.params?.arguments ?? {}
@@ -609,14 +689,22 @@ export async function POST(req: Request) {
       return ok(id, await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb, chatGPT))
     case "get_coupon_metrics":
       return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, chatGPT))
+    case "list_catalog":
+      return ok(id, await toolListCatalog(
+        user.id,
+        typeof args.search === "string" ? args.search.slice(0, 100) : null,
+        Number(args.offset ?? 0),
+        anonDb,
+      ))
   }
 
-  // Writes keep their existing plan checks and RLS context.
+  // Writes: tokens OAuth usan la RPC security-definer (salta dashboard_session_only).
+  // Los gates de plan se aplican tanto en el route como en el trigger de BD.
   const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
   let result: ReturnType<typeof toolOk | typeof toolError>
   switch (toolName) {
     case "create_coupon":
-      result = await toolCreateCoupon(user.id, plan, args, anonDb)
+      result = await toolCreateCoupon(user.id, plan, args, anonDb, oauthClient)
       break
     case "publish_to_instagram":
       result = await toolPublishToInstagram(
