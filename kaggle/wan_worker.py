@@ -165,7 +165,10 @@ def compose_ad(raw_mp4: str, job: dict, out_mp4: str) -> None:
     margin = max(12, w // 40)
     def text_fit(text, x, y, max_width, size):
         while size >= 12:
-            font = ImageFont.truetype("DejaVuSans-Bold.ttf", size)
+            try:
+                font = ImageFont.truetype("DejaVuSans-Bold.ttf", size)
+            except OSError:
+                font = ImageFont.load_default(size=max(size, 16))
             if draw.textlength(text, font=font) <= max_width:
                 draw.text((x,y), text, font=font, fill="white")
                 return
