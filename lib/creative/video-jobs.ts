@@ -233,3 +233,18 @@ export async function getVideoSignedUrl(jobId: string, ownerId: string): Promise
   if (error || !data?.signedUrl) fail(503)
   return data.signedUrl
 }
+
+// El worker solo obtiene permiso de subida para la ruta del job que acaba de tomar.
+export async function prepareVideoUpload(job: VideoJob) {
+  const db = createAdminClient()
+  if (!db) fail(503)
+  const path = `${job.owner_id}/${job.id}/video.mp4`
+  const { data, error } = await db.storage.from(VIDEO_BUCKET).createSignedUploadUrl(path)
+  if (error || !data?.token) fail(503, "No se pudo autorizar la subida del video")
+  const { data: offer } = await db.from("coupons")
+    .select("business_name,title,discount_percentage,is_public,expires_campaign_at")
+    .eq("id", job.coupon_id).eq("user_id", job.owner_id).maybeSingle()
+  if (!offer) fail(404)
+  const live = offer.is_public && (!offer.expires_campaign_at || Date.parse(offer.expires_campaign_at) > Date.now())
+  return { path, token: data.token, offer: { business_name: offer.business_name, title: offer.title, discount_percentage: offer.discount_percentage, live } }
+}
