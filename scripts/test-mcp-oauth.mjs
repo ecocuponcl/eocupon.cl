@@ -9,6 +9,8 @@
  *   - tools/call con token inválido → 401
  *   - tools/call con token de issuer equivocado → 401
  *   - Aislamiento (prueba estructural: consultas filtran por user_id)
+ *   - MCP público: initialize/tools/list/get_onboarding_status/list_public_coupons
+ *   - MCP público: rechaza herramientas privadas
  *
  * Para pruebas contra producción: BASE_URL=https://www.ecocupon.cl node scripts/test-mcp-oauth.mjs
  * Para pruebas locales: node scripts/test-mcp-oauth.mjs  (requiere pnpm dev corriendo)
@@ -191,18 +193,70 @@ if (process.env.ECOCUPON_MCP_TEST_TOKEN) {
 section("MCP público — independencia verificada")
 {
   const pubUrl = `${BASE_URL}/api/mcp`
-  try {
-    const r = await fetch(pubUrl, {
+  async function pub(body, extraHeaders = {}) {
+    const res = await fetch(pubUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 20, method: "ping" }),
+      headers: { "Content-Type": "application/json", "Origin": BASE_URL, ...extraHeaders },
+      body: JSON.stringify(body),
     })
-    assert("MCP público responde", r.status === 200 || r.status === 403,
-      `got ${r.status}`)
-    // 403 es esperado si el Origin check falla desde localhost; no es error del MCP
-  } catch (e) {
-    assert("MCP público accesible", false, e.message)
+    const text = await res.text()
+    let json = null; try { json = JSON.parse(text) } catch {}
+    return { status: res.status, json }
   }
+
+  // ping
+  const ping = await pub({ jsonrpc: "2.0", id: 20, method: "ping" })
+  assert("MCP público ping → 200", ping.status === 200, `got ${ping.status}`)
+
+  // initialize con instrucciones en español
+  const init = await pub({ jsonrpc: "2.0", id: 21, method: "initialize", params: { protocolVersion: "2025-06-18" } })
+  assert("MCP público initialize → 200", init.status === 200, `got ${init.status}`)
+  assert("serverInfo name = ecocupon-public", init.json?.result?.serverInfo?.name === "ecocupon-public",
+    `name: ${init.json?.result?.serverInfo?.name}`)
+  assert("initialize tiene instructions en español", typeof init.json?.result?.instructions === "string" &&
+    init.json.result.instructions.includes("español"), `instructions: ${init.json?.result?.instructions}`)
+
+  // tools/list incluye ambas herramientas públicas
+  const list = await pub({ jsonrpc: "2.0", id: 22, method: "tools/list" })
+  assert("MCP público tools/list → 200", list.status === 200, `got ${list.status}`)
+  const pubTools = list.json?.result?.tools ?? []
+  assert("list_public_coupons presente", pubTools.some(t => t.name === "list_public_coupons"),
+    `tools: ${pubTools.map(t=>t.name).join(", ")}`)
+  assert("get_onboarding_status presente", pubTools.some(t => t.name === "get_onboarding_status"),
+    `tools: ${pubTools.map(t=>t.name).join(", ")}`)
+
+  // get_onboarding_status
+  const ob = await pub({ jsonrpc: "2.0", id: 23, method: "tools/call",
+    params: { name: "get_onboarding_status", arguments: {} } })
+  assert("get_onboarding_status → 200", ob.status === 200, `got ${ob.status}`)
+  assert("sin isError", !ob.json?.result?.isError, `result: ${JSON.stringify(ob.json?.result)}`)
+  const sc = ob.json?.result?.structuredContent
+  assert("mode = public_demo", sc?.mode === "public_demo", `mode: ${sc?.mode}`)
+  assert("welcome en español", typeof sc?.welcome === "string" && sc.welcome.length > 0, `welcome: ${sc?.welcome}`)
+  assert("platformUrl presente", typeof sc?.platformUrl === "string" && sc.platformUrl.startsWith("http"),
+    `platformUrl: ${sc?.platformUrl}`)
+  assert("commercialActions es array", Array.isArray(sc?.commercialActions),
+    `commercialActions: ${JSON.stringify(sc?.commercialActions)}`)
+  assert("commercialActionsAvailableViaMcp false", sc?.commercialActionsAvailableViaMcp === false,
+    `flag: ${sc?.commercialActionsAvailableViaMcp}`)
+  assert("content[0].text coincide con structuredContent",
+    ob.json?.result?.content?.[0]?.text === JSON.stringify(sc),
+    `content.text !== JSON(structuredContent)`)
+
+  // list_public_coupons
+  const coupons = await pub({ jsonrpc: "2.0", id: 24, method: "tools/call",
+    params: { name: "list_public_coupons", arguments: {} } })
+  assert("list_public_coupons → 200", coupons.status === 200, `got ${coupons.status}`)
+  assert("list_public_coupons sin isError", !coupons.json?.result?.isError)
+  assert("structuredContent.coupons es array",
+    Array.isArray(coupons.json?.result?.structuredContent?.coupons))
+  assert("máximo 12 cupones", (coupons.json?.result?.structuredContent?.coupons?.length ?? 0) <= 12)
+
+  // No acepta herramientas privadas
+  const forbidden = await pub({ jsonrpc: "2.0", id: 25, method: "tools/call",
+    params: { name: "create_coupon", arguments: {} } })
+  assert("MCP público rechaza herramienta privada", !!forbidden.json?.error,
+    `got result instead: ${JSON.stringify(forbidden.json?.result)}`)
 }
 
 console.log("\n" + "═".repeat(50))
