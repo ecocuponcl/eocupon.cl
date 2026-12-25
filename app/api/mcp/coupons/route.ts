@@ -272,7 +272,7 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any) {
     .order("id")
     .range(start, start + 24)
   if (error) return toolError("No se pudieron leer los cupones.")
-  return toolOk(data)
+  return toolOk({ coupons: data ?? [] })
 }
 
 async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any) {
