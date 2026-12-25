@@ -22,6 +22,7 @@ import {
   getVideoJob,
   getVideoSignedUrl,
   verifyWorkerKey,
+  prepareVideoUpload,
   type VideoParams,
 } from "@/lib/creative/video-jobs"
 
@@ -60,7 +61,13 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
     if (!job) return new Response(null, { status: 204 })
     // Nunca devuelve image_b64 vacío — lo suprimimos si es null para ahorrar payload
     const { image_b64, ...rest } = job
-    return Response.json({ job: rest, image_b64: image_b64 ?? null })
+    try {
+      const upload = await prepareVideoUpload(job)
+      return Response.json({ job: rest, image_b64: image_b64 ?? null, upload }, { headers: { "Cache-Control": "no-store" } })
+    } catch (error) {
+      await failVideoJob(job.id, workerId, "No se pudo preparar la subida")
+      throw error
+    }
   }
 
   // POST /api/creative/video/:id/done
