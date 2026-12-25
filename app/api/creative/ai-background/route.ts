@@ -57,7 +57,6 @@ export async function POST(req: Request) {
       prompt,
       n: 1,
       size,
-      response_format: "b64_json",
     }),
     signal: AbortSignal.timeout(55000),
   })
@@ -68,13 +67,31 @@ export async function POST(req: Request) {
     return Response.json({ error: "proveedor", detail: err.slice(0, 200) }, { status: 502 })
   }
 
-  const json = await openaiRes.json() as { data?: Array<{ b64_json?: string }> }
-  const b64 = json.data?.[0]?.b64_json
-  if (!b64) {
-    return Response.json({ error: "sin imagen en respuesta" }, { status: 502 })
+  const json = await openaiRes.json() as {
+    data?: Array<{ b64_json?: string; url?: string }>
   }
 
-  const pngBytes = Buffer.from(b64, "base64")
+  // Soporta b64_json (dall-e-3 legacy) y url (dall-e-3 / gpt-image-1)
+  const b64 = json.data?.[0]?.b64_json
+  if (b64) {
+    const pngBytes = Buffer.from(b64, "base64")
+    return new Response(pngBytes, {
+      status: 200,
+      headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
+    })
+  }
+
+  const imgUrl = json.data?.[0]?.url
+  if (!imgUrl) {
+    return Response.json({ error: "sin imagen en respuesta", raw: JSON.stringify(json).slice(0,200) }, { status: 502 })
+  }
+
+  // Descargar desde la URL temporal de OpenAI y retornar como PNG
+  const imgRes = await fetch(imgUrl, { signal: AbortSignal.timeout(30000) })
+  if (!imgRes.ok) {
+    return Response.json({ error: "descarga de imagen falló", status: imgRes.status }, { status: 502 })
+  }
+  const pngBytes = Buffer.from(await imgRes.arrayBuffer())
   return new Response(pngBytes, {
     status: 200,
     headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
