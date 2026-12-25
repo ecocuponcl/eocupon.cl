@@ -171,6 +171,23 @@ assert(
 )
 
 // ═════════════════════════════════════════════════════════════════════════
+// Prueba opcional de lectura con una cuenta de pruebas del entorno elegido.
+if (process.env.ECOCUPON_MCP_TEST_TOKEN) {
+  section("list_coupons — contrato MCP autenticado")
+  const res = await post({
+    jsonrpc: "2.0", id: 21, method: "tools/call",
+    params: { name: "list_coupons", arguments: { offset: 0 } },
+  }, { Authorization: "Bearer " + process.env.ECOCUPON_MCP_TEST_TOKEN })
+  const result = res.json?.result
+  const payload = result?.structuredContent
+  assert("list_coupons respondió sin error", res.status === 200 && !!result && !result.isError)
+  assert("structuredContent es un objeto con coupons", !Array.isArray(payload) && Array.isArray(payload?.coupons))
+  assert("página de hasta 25 cupones", payload?.coupons?.length <= 25)
+  assert("texto y datos coinciden", !!payload && result?.content?.[0]?.text === JSON.stringify(payload))
+} else {
+  console.log("SKIP list_coupons autenticado: falta ECOCUPON_MCP_TEST_TOKEN")
+}
+
 section("MCP público — independencia verificada")
 {
   const pubUrl = `${BASE_URL}/api/mcp`
