@@ -195,16 +195,20 @@ const tools = [
 
 async function toolGetAccount(
   userId: string,
-  plan: PlanType,
   anonDb: any,
+  chatGPT: boolean,
 ) {
-  const { data: profile } = await anonDb
+  const { data: profile, error } = chatGPT
+    ? await anonDb.rpc("mcp_chatgpt_read_v1", { operation: "get_account" })
+    : await anonDb
     .from("profiles")
     .select("plan_type, trial_ends_at, plan_ends_at, email, business_name")
     .eq("id", userId)
     .single()
 
-  const storedPlan = profile?.plan_type ?? "free"
+  if (error || !profile) return toolError("No se pudo consultar el perfil autorizado.")
+  const storedPlan = profile.plan_type
+  const plan = effectivePlan(storedPlan, profile.trial_ends_at, profile.plan_ends_at)
   const trialLeft = trialDaysLeft(profile?.trial_ends_at)
   const limits = limitsFor(plan)
 
@@ -261,7 +265,16 @@ async function toolGetAccount(
   })
 }
 
-async function toolListCoupons(userId: string, offset: number, anonDb: any) {
+async function toolListCoupons(userId: string, offset: number, anonDb: any, chatGPT: boolean) {
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647)
+    return toolError("Offset inválido.")
+  if (chatGPT) {
+    const { data, error } = await anonDb.rpc("mcp_chatgpt_read_v1", {
+      operation: "list_coupons", page_offset: offset,
+    })
+    if (error || !Array.isArray(data)) return toolError("No se pudieron leer los cupones autorizados.")
+    return toolOk({ coupons: data })
+  }
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
   const start = Math.max(0, offset)
   const { data, error } = await anonDb
@@ -275,8 +288,15 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any) {
   return toolOk({ coupons: data ?? [] })
 }
 
-async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any) {
+async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any, chatGPT: boolean) {
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
+  if (chatGPT) {
+    const { data, error } = await anonDb.rpc("mcp_chatgpt_read_v1", {
+      operation: "get_coupon_metrics", requested_coupon: couponId,
+    })
+    if (error) return toolError("No se pudieron consultar las métricas autorizadas.")
+    return data ? toolOk(data) : toolError("Cupón no encontrado.")
+  }
   const { data, error } = await anonDb
     .from("coupons")
     .select("id,views,shares_count")
@@ -563,8 +583,8 @@ export async function POST(req: Request) {
 
   // ── Fin de autenticación ─────────────────────────────────────────────────
 
-  // Plan efectivo (leído fresco en cada request)
-  const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
+  // Supabase verified this token. The RPC also checks the active session and grant.
+  const chatGPT = tokenPayload?.client_id === "b708dc2a-b80f-4844-9475-f882802c9efa"
 
   const toolName: string = msg.params?.name
   const args: Record<string, unknown> = msg.params?.arguments ?? {}
@@ -572,17 +592,19 @@ export async function POST(req: Request) {
   const tool = tools.find((t) => t.name === toolName)
   if (!tool) return err(id, -32602, `Herramienta desconocida: ${toolName}`)
 
-  let result: ReturnType<typeof toolOk | typeof toolError>
   switch (toolName) {
     case "get_account":
-      result = await toolGetAccount(user.id, plan, anonDb)
-      break
+      return ok(id, await toolGetAccount(user.id, anonDb, chatGPT))
     case "list_coupons":
-      result = await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb)
-      break
+      return ok(id, await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb, chatGPT))
     case "get_coupon_metrics":
-      result = await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb)
-      break
+      return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, chatGPT))
+  }
+
+  // Writes keep their existing plan checks and RLS context.
+  const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
+  let result: ReturnType<typeof toolOk | typeof toolError>
+  switch (toolName) {
     case "create_coupon":
       result = await toolCreateCoupon(user.id, plan, args, anonDb)
       break
