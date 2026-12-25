@@ -9,6 +9,13 @@ const tool = {
   annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:true}
 }
 
+const onboardingTool = {
+  name: "get_onboarding_status",
+  description: "Presenta las opciones iniciales de EcoCupon.cl y explica cómo acceder a las funciones comerciales. No consulta datos privados.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false }
+}
+
 export async function POST(req:Request) {
   const origin=req.headers.get("origin")
   if(origin && origin!==new URL(req.url).origin && origin!==SITE_URL) return new Response(null,{status:403})
@@ -23,11 +30,26 @@ export async function POST(req:Request) {
   if(typeof id!=="string" && !Number.isSafeInteger(id)) return error(-32600,"Invalid ID")
   if(msg.method==="initialize") return reply({
     protocolVersion:versions.includes(msg.params?.protocolVersion)?msg.params.protocolVersion:versions[0],
-    serverInfo:{name:"ecocupon-public",version:"1.0.0"},capabilities:{tools:{}}
+    serverInfo:{name:"ecocupon-public",version:"1.0.0"},capabilities:{tools:{}},
+    instructions:"Bienvenido a EcoCupon.cl. Usa get_onboarding_status para explicar las opciones iniciales. Este servidor público solo permite consultar promociones; no crea cupones ni publicidad."
   })
   if(msg.method==="ping") return reply({})
-  if(msg.method==="tools/list") return reply({tools:[tool]})
+  if(msg.method==="tools/list") return reply({tools:[tool,onboardingTool]})
   if(msg.method!=="tools/call") return error(-32601,"Method not found")
+  if(msg.params?.name===onboardingTool.name) {
+    const args=msg.params.arguments??{}
+    if(typeof args!=="object" || Array.isArray(args) || Object.keys(args).length) return error(-32602,"Invalid arguments")
+    const status={
+      mode:"public_demo",
+      accountStatus:"not_checked",
+      welcome:"Bienvenido a EcoCupon.cl",
+      availableActions:[{name:"list_public_coupons",label:"Ver promociones públicas"}],
+      commercialActions:["Promocionar un producto","Crear publicidad desde una foto","Crear un video promocional","Administrar mis cupones"],
+      commercialActionsAvailableViaMcp:false,
+      integrationsUrl:SITE_URL+"/integraciones"
+    }
+    return reply({structuredContent:status,content:[{type:"text",text:JSON.stringify(status)}]})
+  }
   if(msg.params?.name!==tool.name || Object.keys(msg.params.arguments??{}).length) return error(-32602,"Invalid tool or arguments")
 
   // Always use the anonymous role, even when the caller has a dashboard session.
