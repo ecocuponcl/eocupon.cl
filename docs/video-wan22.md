@@ -42,10 +42,11 @@ Usuario → GET /api/creative/video/:id/stream
 
 ### 1. Aplicar la migración SQL
 
-Ejecutar en Supabase SQL Editor (entorno de pruebas primero):
+Aplicar mediante el flujo habitual de migraciones (entorno de pruebas primero):
 
 ```sql
 -- supabase/migrations/20261222100000_video_jobs.sql
+-- supabase/migrations/20261225123000_video_reservations.sql
 ```
 
 ### 2. Generar la `VIDEO_WORKER_KEY`
@@ -59,12 +60,13 @@ Copiarla en:
 - Variables de entorno de Vercel (producción) → `VIDEO_WORKER_KEY=<valor>`
 - Secretos de Kaggle → nombre: `VIDEO_WORKER_KEY`, valor: `<valor>`
 
-### 3. Activar el feature flag
+### 3. Activar el feature flag solo tras aplicar ambas migraciones y verificar el worker
 
 ```bash
 # .env.local y Vercel env vars
 VIDEO_ENABLED=true
 NEXT_PUBLIC_VIDEO_ENABLED=true
+VIDEO_MONTHLY_LIMIT=1
 ```
 
 ### 4. Configurar secretos en Kaggle
@@ -74,10 +76,10 @@ Ir a Settings > Secrets y añadir:
 
 | Nombre | Valor |
 |---|---|
-| `ECOCUPON_API_URL` | `https://eocupon.cl` |
+| `ECOCUPON_API_URL` | `https://www.ecocupon.cl` |
 | `VIDEO_WORKER_KEY` | (igual que el servidor) |
 | `SUPABASE_URL` | (igual que `NEXT_PUBLIC_SUPABASE_URL`) |
-| `SUPABASE_SERVICE_KEY` | (igual que `SUPABASE_SERVICE_ROLE_KEY`) |
+| `SUPABASE_PUBLISHABLE_KEY` | (igual que `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) |
 
 ### 5. Añadir la celda del worker al notebook
 
@@ -137,3 +139,5 @@ El notebook usa T4×2 (30 GB VRAM total). Con `--offload_model True --t5_cpu`:
 - Tablas de base de datos existentes: sin cambios
 - Planes, precios, integraciones: sin cambios
 - El notebook de Kaggle: solo se añade una celda; las celdas de instalación y generación existentes no se modifican
+
+El notebook usa un token de subida de duración limitada al archivo del trabajo; no necesita `service_role`. La cuota mensual debe ser entre 1 y 10 por comercio. El worker debe estar activo y contar con GPU y pesos antes de habilitar video. No se ha probado la generación Wan en producción con este cambio.
