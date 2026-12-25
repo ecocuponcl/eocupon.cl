@@ -39,6 +39,7 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
 
   // ── Feature flag ──────────────────────────────────────────────────────────
   if (process.env.VIDEO_ENABLED !== "true") fail(404)
+  if (!process.env.VIDEO_WORKER_KEY || !Number.isSafeInteger(Number(process.env.VIDEO_MONTHLY_LIMIT)) || Number(process.env.VIDEO_MONTHLY_LIMIT) < 1) fail(503, "El servicio de video todavía no está configurado")
 
   // ── CSRF básico para todas las rutas de sesión ─────────────────────────────
   const isWorkerRoute =
@@ -53,9 +54,10 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
   // GET /api/creative/video/next
   if (get && seg0 === "next") {
     verifyWorkerKey(req)
-    const workerId = req.headers.get("x-worker-id") ?? "unknown"
+    const workerId = req.headers.get("x-worker-id")
+    if (!workerId || workerId.length > 128) fail(400, "Identificador de trabajador inválido")
     const job = await claimNextVideoJob(workerId)
-    if (!job) return Response.json({ job: null }, { status: 204 })
+    if (!job) return new Response(null, { status: 204 })
     // Nunca devuelve image_b64 vacío — lo suprimimos si es null para ahorrar payload
     const { image_b64, ...rest } = job
     return Response.json({ job: rest, image_b64: image_b64 ?? null })
@@ -64,7 +66,8 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
   // POST /api/creative/video/:id/done
   if (post && seg0 && seg1 === "done") {
     verifyWorkerKey(req)
-    const workerId = req.headers.get("x-worker-id") ?? "unknown"
+    const workerId = req.headers.get("x-worker-id")
+    if (!workerId || workerId.length > 128) fail(400, "Identificador de trabajador inválido")
     const { videoPath } = await req.json()
     if (!videoPath || typeof videoPath !== "string") fail(400)
     await completeVideoJob(seg0, workerId, videoPath)
@@ -74,7 +77,8 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
   // POST /api/creative/video/:id/fail
   if (post && seg0 && seg1 === "fail") {
     verifyWorkerKey(req)
-    const workerId = req.headers.get("x-worker-id") ?? "unknown"
+    const workerId = req.headers.get("x-worker-id")
+    if (!workerId || workerId.length > 128) fail(400, "Identificador de trabajador inválido")
     const { error: errorMsg } = await req.json()
     await failVideoJob(seg0, workerId, String(errorMsg ?? "unknown error"))
     return Response.json({ ok: true })
@@ -101,7 +105,7 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
       prompt = String(form.get("prompt") ?? "")
       couponId = String(form.get("couponId") ?? "")
       const raw = form.get("params")
-      if (raw) params = JSON.parse(String(raw))
+      if (raw) { try { params = JSON.parse(String(raw)) } catch { fail(400, "Parámetros inválidos") } }
       const file = form.get("image") as File | null
       if (file) {
         if (file.size > VIDEO_MAX_IMAGE_BYTES) fail(413)
@@ -109,7 +113,8 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
       }
     } else {
       // JSON con imagen opcional en base64
-      const body = await req.json()
+      const body = await req.json().catch(() => null)
+      if (!body || typeof body !== "object" || Array.isArray(body)) fail(400)
       prompt = String(body.prompt ?? "")
       couponId = String(body.couponId ?? "")
       params = body.params ?? {}
@@ -121,7 +126,8 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
     }
 
     if (!prompt?.trim()) fail(400, "El prompt es obligatorio")
-    if (!couponId?.trim()) fail(400, "couponId es obligatorio")
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(couponId)) fail(400, "Selecciona un cupón válido")
+    if (prompt.length > 500) fail(400, "El texto debe tener hasta 500 caracteres")
 
     const job = await createVideoJob(ownerId, couponId, prompt, imageBuffer, params)
     return Response.json({ jobId: job.id, status: job.status }, { status: 201 })
