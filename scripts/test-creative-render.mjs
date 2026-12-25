@@ -1,0 +1,4 @@
+import assert from 'node:assert/strict'; import sharp from 'sharp'; import {formats,render,background,normalize} from '../lib/creative/renderer.ts';
+process.env.CREATIVE_PROVIDER='demo';
+const photo=await normalize(await sharp({create:{width:900,height:600,channels:3,background:'#657688'}}).png().toBuffer(),'image/png'); const base=await background('test');
+for(const is_public of [true,false]) for(const [name,height] of Object.entries(formats)) {const output=await render({id:'00000000-0000-0000-0000-000000000001',business_name:'Taller de prueba',title:'Pastillas de freno',discount_percentage:20,is_public,expires_campaign_at:null},photo,base,height,'https://www.ecocupon.cl');const meta=await sharp(output).metadata();assert.equal(meta.width,1080);assert.equal(meta.height,height);assert.equal(meta.format,'png');console.log('PASS',is_public?'public':'draft',name,meta.width,meta.height,output.length)}
