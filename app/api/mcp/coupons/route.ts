@@ -69,7 +69,7 @@ const tools = [
       "e integraciones disponibles. Llama esto primero para saber qué herramientas " +
       "puedes usar con este usuario.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true, destructiveHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "list_coupons",
@@ -87,7 +87,7 @@ const tools = [
       },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, destructiveHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "get_coupon_metrics",
@@ -101,7 +101,7 @@ const tools = [
       required: ["coupon_id"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, destructiveHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
     name: "create_coupon",
@@ -152,7 +152,7 @@ const tools = [
       required: ["title", "business_name", "discount_percentage", "coupon_code"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   },
   {
     name: "publish_to_instagram",
@@ -168,7 +168,7 @@ const tools = [
       required: ["coupon_id"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   },
   {
     name: "link_jumpseller_product",
@@ -185,7 +185,7 @@ const tools = [
       required: ["coupon_id", "product_id"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
   },
   {
     name: "list_catalog",
@@ -210,7 +210,7 @@ const tools = [
       },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, destructiveHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
 ]
 
