@@ -8,11 +8,12 @@
  *
  * Retorna PNG binario.
  *
- * Adapta la API de OpenAI Images (que retorna JSON con b64_json) al
- * contrato binario que espera renderer.ts.
+ * Soporta gpt-image-1 (retorna b64_json) y dall-e-3 (retorna url).
  *
- * Para usar: CREATIVE_PROVIDER_URL=https://www.ecocupon.cl/api/creative/ai-background
- *            CREATIVE_PROVIDER_KEY=<la misma OPENAI_API_KEY>
+ * Para usar:
+ *   CREATIVE_PROVIDER_URL=https://www.ecocupon.cl/api/creative/ai-background
+ *   CREATIVE_PROVIDER_KEY=<la misma OPENAI_API_KEY>
+ *   OPENAI_API_KEY=sk-proj-...
  */
 
 export const dynamic = "force-dynamic"
@@ -21,7 +22,6 @@ export const maxDuration = 60
 const ALLOWED_KEY = process.env.CREATIVE_PROVIDER_KEY
 
 export async function POST(req: Request) {
-  // Autenticación: misma clave que el renderer pasa en Authorization
   const auth = req.headers.get("authorization")
   if (!auth?.startsWith("Bearer ") || !ALLOWED_KEY) {
     return new Response(null, { status: 401 })
@@ -42,10 +42,11 @@ export async function POST(req: Request) {
     return new Response(null, { status: 400 })
   }
 
-  const prompt = (body.prompt ?? "Abstract emerald studio backdrop, subtle light rays, no objects, text or logos").slice(0, 1000)
-  const size = body.size === "1024x1024" ? "1024x1024" : "1024x1024"
+  const prompt = (body.prompt ?? "Abstract emerald studio backdrop, subtle light rays, no objects, no text").slice(0, 1000)
+  const size = "1024x1024"
 
-  // Llama a OpenAI Images con response_format b64_json
+  // gpt-image-1 (nueva API de EcoCupon) devuelve b64_json.
+  // dall-e-3 (anterior) devuelve url. El proxy soporta ambos.
   const openaiRes = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: {
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
       Authorization: `Bearer ${openaiKey}`,
     },
     body: JSON.stringify({
-      model: "dall-e-3",
+      model: "gpt-image-1",
       prompt,
       n: 1,
       size,
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
     data?: Array<{ b64_json?: string; url?: string }>
   }
 
-  // Soporta b64_json (dall-e-3 legacy) y url (dall-e-3 / gpt-image-1)
+  // gpt-image-1 retorna b64_json
   const b64 = json.data?.[0]?.b64_json
   if (b64) {
     const pngBytes = Buffer.from(b64, "base64")
@@ -81,15 +82,15 @@ export async function POST(req: Request) {
     })
   }
 
+  // dall-e-3 retorna url temporal
   const imgUrl = json.data?.[0]?.url
   if (!imgUrl) {
-    return Response.json({ error: "sin imagen en respuesta", raw: JSON.stringify(json).slice(0,200) }, { status: 502 })
+    return Response.json({ error: "sin imagen en respuesta", raw: JSON.stringify(json).slice(0, 200) }, { status: 502 })
   }
 
-  // Descargar desde la URL temporal de OpenAI y retornar como PNG
   const imgRes = await fetch(imgUrl, { signal: AbortSignal.timeout(30000) })
   if (!imgRes.ok) {
-    return Response.json({ error: "descarga de imagen falló", status: imgRes.status }, { status: 502 })
+    return Response.json({ error: "descarga falló", status: imgRes.status }, { status: 502 })
   }
   const pngBytes = Buffer.from(await imgRes.arrayBuffer())
   return new Response(pngBytes, {
