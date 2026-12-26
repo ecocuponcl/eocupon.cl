@@ -19,6 +19,7 @@ import {
   message,
   publish,
   sync,
+  verifyPubloraConnection,
 } from "@/lib/connect/service";
 import { webhook } from "@/lib/connect/hooks";
 import { verifyApiKey } from "@/lib/connect/omnisend";
@@ -80,10 +81,13 @@ async function image(id: string) {
   const c = checked(
     await db()
       .from("coupons")
-      .select("id,title,coupon_code,business_name,discount_percentage")
+      .select("id,title,coupon_code,business_name,discount_percentage,expires_campaign_at")
       .eq("id", post.coupon_id)
-      .single(),
+      .eq("is_public", true)
+      .maybeSingle(),
   );
+  if (!c || (c.expires_campaign_at && Date.parse(c.expires_campaign_at) <= Date.now()))
+    return new Response(null, { status: 404 });
   const query = new URLSearchParams({
     title: c.title || "Cupón",
     business: c.business_name,
@@ -140,7 +144,7 @@ async function handle(req: NextRequest, ctx: Context) {
       db()
         .from("coupons")
         .select(
-          "id,title,coupon_code,business_name,discount_percentage,expires_campaign_at",
+          "id,title,coupon_code,business_name,discount_percentage,expires_campaign_at,is_public",
         )
         .eq("user_id", uid);
     if (get && name === "status") {
@@ -209,15 +213,15 @@ async function handle(req: NextRequest, ctx: Context) {
         posts: checked(posts),
         offers: checked(offers),
         metrics: checked(metrics),
-        coupons: checked(cs),
+        coupons: checked(cs).map((coupon) => ({ ...coupon, publishable: coupon.is_public && (!coupon.expires_campaign_at || Date.parse(coupon.expires_campaign_at) > Date.now()) })),
       });
     }
     if (!providers.includes(p)) return json({}, 404);
     if (!get && req.headers.get("origin") !== new URL(base).origin)
       return json({}, 403);
     if (!get && action === "start") {
-      if (p === "omnisend")
-        throw new Failure("Omnisend se conecta con una API key", 400);
+      if (p === "omnisend" || p === "publora")
+        throw new Failure("Este proveedor se conecta con una API key", 400);
       // Gate de plan: instagram→Pro+, jumpseller→Business
       await assertProviderPlan(supabase, uid, p);
       if (!ready(p)) throw new Failure("Pendiente de configuración", 503);
@@ -236,6 +240,27 @@ async function handle(req: NextRequest, ctx: Context) {
         path: "/api/connect/" + p,
       });
       return response;
+    }
+    if (!get && p === "publora" && action === "connect") {
+      await assertProviderPlan(supabase, uid, p);
+      if (!ready(p)) throw new Failure("Conexión Publora deshabilitada", 503);
+      const body = await req.json().catch(() => ({}));
+      const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+      const { count } = await verifyPubloraConnection(apiKey);
+      const externalId = "key:" + hash(apiKey);
+      const secret = seal({ token: apiKey }, uid + ":publora:" + externalId);
+      const existing = checked(await accounts().eq("provider", p).maybeSingle());
+      const values = { external_id: externalId, secret, issue: null,
+        label: "Publora · " + count + " cuentas", synced_at: new Date().toISOString() };
+      if (existing) {
+        checked(await db().from("connect_accounts").update(values)
+          .eq("id", existing.id).eq("owner_id", uid));
+      } else {
+        checked(await db().from("connect_accounts").insert({
+          ...values, owner_id: uid, provider: p,
+        }));
+      }
+      return json({ ok: true });
     }
     if (!get && p === "omnisend" && action === "connect") {
       if (!ready(p)) throw new Failure("Servicio no configurado", 503);

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifyAccount } from "./omnisend";
+import { PubloraConnectionError, verifyPublora } from "@/lib/publora/connection";
 import {
   Account,
   api,
@@ -10,9 +11,17 @@ import {
   Failure,
   open,
   products,
+  ready,
   seal,
 } from "./providers";
 
+export async function verifyPubloraConnection(apiKey: string) {
+  try { return await verifyPublora(apiKey); }
+  catch (error) {
+    if (error instanceof PubloraConnectionError) throw new Failure(error.message, error.status);
+    throw error;
+  }
+}
 export function db() {
   const client = createAdminClient();
   if (!client) throw new Failure("Servicio no configurado", 503);
@@ -151,6 +160,9 @@ export async function sync(a: Account) {
   try {
     if (a.provider === "omnisend") {
       await verifyAccount(current);
+    } else if (a.provider === "publora") {
+      if (!ready("publora")) throw new Failure("Conexión Publora deshabilitada", 503);
+      await verifyPubloraConnection(open(current).token);
     } else {
       const c = await token(current);
       if (a.provider === "jumpseller") await catalog(a, c);
@@ -230,11 +242,14 @@ export async function publish(
     expires_campaign_at: string | null;
   },
 ) {
-  if (
-    coupon.expires_campaign_at &&
-    Date.parse(coupon.expires_campaign_at) <= Date.now()
-  )
-    throw new Failure("La promoción venció");
+  if (a.provider !== "instagram") throw new Failure("Proveedor no admitido", 400);
+  const current = checked(await db().from("coupons")
+    .select("id,title,business_name,discount_percentage,expires_campaign_at")
+    .eq("id", coupon.id).eq("user_id", a.owner_id).eq("is_public", true).maybeSingle());
+  if (!current) throw new Failure("La promoción debe ser pública", 409);
+  if (current.expires_campaign_at && Date.parse(current.expires_campaign_at) <= Date.now())
+    throw new Failure("La promoción venció", 409);
+  coupon = current;
   const c = await token(a);
   const record = { account_id: a.id, coupon_id: coupon.id };
   const post = checked(
