@@ -49,6 +49,10 @@ export default async function Integrations(){
             <p>Sube una foto propia o crea una oferta general con tu identidad comercial. Define condiciones y vigencia. Comparte la imagen y el enlace: el cliente abre el cupón en EcoCupon y el comercio valida el canje. No necesitas ecommerce.</p>
             <Link href={start}>Crear mi primera promoción →</Link>
           </details>
+          <details><summary>Gestiono campañas para distintos comercios</summary>
+            <p>El Plan Agencia está en preparación para profesionales y equipos de marketing. El objetivo es coordinar promociones de clientes, investigación y análisis con herramientas autorizadas, sin compartir credenciales entre comercios.</p>
+            <a href="#agencia">Conocer el onboarding de Agencia →</a>
+          </details>
           <p>La composición publicitaria utiliza los datos reales de tu cupón. Revisa y descarga la pieza en Creative desde el panel; comparte la imagen junto con el enlace. La generación está sujeta al plan, disponibilidad y saldo.</p>
         </section>
       </div>
@@ -93,6 +97,18 @@ export default async function Integrations(){
             <Copy value={merchantPrompt}/>
             <p>Comprueba que el comercio corresponde a tu cuenta. Para generar y revisar una pieza publicitaria, continúa en <Link href={user ? "/dashboard" : "/auth/login"}>tu panel</Link>. No se anuncia aún la generación Creative por MCP.</p>
           </section>
+        </section>
+        <section id="agencia">
+          <h2>Agencia: coordina herramientas desde tu asistente</h2>
+          <p><strong>En preparación.</strong> El recorrido previsto aprovecha servidores MCP independientes sin convertir cada proveedor en una integración nativa de EcoCupon.</p>
+          <ol>
+            <li>Identifica el comercio autorizado y consulta su catálogo o define una oferta propia.</li>
+            <li>Conecta, por separado, las herramientas de investigación, Search Console o Analytics que tu asistente admita. Autoriza únicamente las propiedades de ese comercio, inicialmente en modo lectura.</li>
+            <li>Usa EcoCupon para preparar la promoción, revisar Creative y compartir su enlace.</li>
+            <li>Compara visitas y canjes con datos de visibilidad y tráfico cuando estén disponibles; conserva sus fuentes y períodos.</li>
+          </ol>
+          <p>No requiere instalar todos los conectores. Cada conexión externa tiene sus propios permisos, condiciones y posibles costes. El espacio multicomercio y los informes integrados se habilitarán solo cuando estén certificados.</p>
+          <Link href="/precios#agencia" className="eco-btn eco-btn--primary">Consultar Plan Agencia →</Link>
         </section>
         <section id="probar">
           <h2>¿Buscas un descuento como consumidor?</h2>
