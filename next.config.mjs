@@ -1,12 +1,15 @@
 /** @type {import('next').NextConfig} */
 const SUPABASE_URL = "https://vwjdfyljacoxwabtfoco.supabase.co"
 
-// En desarrollo, React/Next (Turbopack) usa eval() para reconstruir stack traces
-// y otras devtools. El CSP estricto de producción lo bloquea y dispara el error
-// de consola "eval() is not supported in this environment". En producción NO
-// añadimos unsafe-eval porque React en modo producción nunca usa eval().
+// En desarrollo, React/Next (Turbopack) usa eval() para stack traces y devtools.
+// El CSP estricto de producción lo bloquea → "eval() is not supported".
+// En producción NO añadimos unsafe-eval.
 const isDev = process.env.NODE_ENV !== "production"
 const CSP_SCRIPT_DEV = isDev ? " 'unsafe-eval'" : ""
+
+// HMR de Turbopack/webpack-dev-server requiere WebSocket a localhost.
+// Solo se inyecta en desarrollo para no relajar la política de producción.
+const CSP_CONNECT_DEV = isDev ? " ws://localhost:* ws://127.0.0.1:*" : ""
 
 const nextConfig = {
   outputFileTracingIncludes: {
@@ -55,7 +58,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               `script-src 'self' 'unsafe-inline' https://va.vercel-analytics.com${CSP_SCRIPT_DEV}`,
               "font-src 'self' data:",
-              `connect-src 'self' ${SUPABASE_URL} ${SUPABASE_URL.replace("https://", "wss://")} https://va.vercel-analytics.com https://vitals.vercel-analytics.com`,
+              `connect-src 'self' ${SUPABASE_URL} ${SUPABASE_URL.replace("https://", "wss://")} https://va.vercel-analytics.com https://vitals.vercel-analytics.com${CSP_CONNECT_DEV}`,
               "frame-ancestors 'self'",
               "base-uri 'self'",
               "form-action 'self'",

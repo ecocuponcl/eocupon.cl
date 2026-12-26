@@ -72,8 +72,12 @@ SUPABASE_URL  = os.environ["SUPABASE_URL"]
 SUPABASE_KEY  = os.environ["SUPABASE_PUBLISHABLE_KEY"]
 WORKER_ID     = "kaggle-" + str(os.getpid()) + "-" + __import__("uuid").uuid4().hex
 
+# Rutas del notebook oficial (generate.py + checkpoint)
 WAN_DIR  = Path("/kaggle/working/Wan2.2")
 CKPT_DIR = Path("/kaggle/working/Wan2.2-TI2V-5B")
+
+# Rutas del notebook Wan2GP (wgp.py + modelo descargado en el primer uso)
+WAN2GP_DIR = Path("/kaggle/working/Wan2GP")
 
 # ── Supabase ───────────────────────────────────────────────────────────────────
 
@@ -140,32 +144,108 @@ def report_fail(job_id: str, error: str):
 
 # ── Generación de video ────────────────────────────────────────────────────────
 
-def generate_video(prompt: str, image_path: str | None, params: dict, out_path: str) -> None:
-    """Llama a generate.py del notebook existente. No instala ni modifica nada."""
-    size       = params.get("size", "1280*704")
-    num_frames = str(params.get("num_frames", 65))
+# El worker soporta dos motores según el notebook disponible:
+#   MOTOR 1 — generate.py (Wan2.2 oficial, notebook T4×2 original)
+#     Requiere: WAN_DIR/generate.py + pesos en CKPT_DIR
+#   MOTOR 2 — wgp.py --process (Wan2GP headless, notebook P100 trackeado)
+#     Requiere: WAN2GP_DIR/wgp.py + modelo descargado en el primer uso
+#
+# Se selecciona automáticamente según qué directorio existe en el entorno.
 
-    cmd = [
-        sys.executable, "generate.py",
-        "--task",               "ti2v-5B",
-        "--size",               size,
-        "--ckpt_dir",           str(CKPT_DIR),
-        "--offload_model",      "True",
-        "--convert_model_dtype",
-        "--t5_cpu",
-        "--frame_num",          num_frames,
-        "--prompt",             prompt,
-        "--save_file",          out_path,
-    ]
+def _detect_engine() -> str:
+    """Devuelve 'wgp' si está el repo Wan2GP, 'wan' si está el generate.py oficial."""
+    if (WAN2GP_DIR / "wgp.py").exists():
+        return "wgp"
+    if (WAN_DIR / "generate.py").exists():
+        return "wan"
+    raise RuntimeError(
+        "No se encontró ningún motor de video. "
+        f"Esperado Wan2GP en {WAN2GP_DIR} o generate.py en {WAN_DIR}. "
+        "Ejecuta primero las celdas de instalación del notebook."
+    )
+
+
+def _build_wgp_queue_json(prompt: str, image_path: str | None, params: dict, out_dir: str) -> str:
+    """Genera el JSON de cola que wgp.py --process entiende para TI2V-5B."""
+    size = params.get("size", "1280x704")
+    # wgp usa 'x' como separador; el worker puede recibir '*' del campo params
+    size = size.replace("*", "x")
+    video_length = params.get("num_frames", 65)
+
+    task: dict = {
+        "params": {
+            "model_type": "ti2v_2_2",
+            "prompt": prompt,
+            "resolution": size,
+            "video_length": video_length,
+            "num_inference_steps": params.get("num_inference_steps", 30),
+            "guidance_scale": params.get("guidance_scale", 5.0),
+        }
+    }
     if image_path:
-        cmd += ["--image", image_path]
+        task["params"]["image_start"] = image_path
 
-    print(f"[wan] Ejecutando: {' '.join(cmd[:6])} ...", flush=True)
-    result = subprocess.run(cmd, cwd=str(WAN_DIR), capture_output=False, text=True, timeout=5400)
-    if result.returncode != 0:
-        raise RuntimeError(f"generate.py terminó con código {result.returncode}")
+    queue_path = os.path.join(out_dir, "job_queue.json")
+    with open(queue_path, "w") as f:
+        import json as _json
+        _json.dump([task], f)
+    return queue_path
+
+
+def generate_video(prompt: str, image_path: str | None, params: dict, out_path: str) -> None:
+    """Genera el video usando el motor disponible en el entorno del notebook."""
+    engine = _detect_engine()
+
+    if engine == "wan":
+        # Motor original: generate.py (notebook T4×2)
+        size       = params.get("size", "1280*704")
+        num_frames = str(params.get("num_frames", 65))
+        cmd = [
+            sys.executable, "generate.py",
+            "--task",                "ti2v-5B",
+            "--size",                size,
+            "--ckpt_dir",            str(CKPT_DIR),
+            "--offload_model",       "True",
+            "--convert_model_dtype",
+            "--t5_cpu",
+            "--frame_num",           num_frames,
+            "--prompt",              prompt,
+            "--save_file",           out_path,
+        ]
+        if image_path:
+            cmd += ["--image", image_path]
+        print(f"[wan] Ejecutando generate.py ...", flush=True)
+        result = subprocess.run(cmd, cwd=str(WAN_DIR), capture_output=False, text=True, timeout=5400)
+        if result.returncode != 0:
+            raise RuntimeError(f"generate.py terminó con código {result.returncode}")
+
+    else:
+        # Motor Wan2GP: wgp.py --process <queue.json> (notebook P100 trackeado)
+        out_dir = str(Path(out_path).parent)
+        queue_path = _build_wgp_queue_json(prompt, image_path, params, out_dir)
+        cmd = [
+            sys.executable, "wgp.py",
+            "--process",    queue_path,
+            "--output-dir", out_dir,
+            "--profile",    "4",
+            "--attention",  "sdpa",
+            "--quantize-transformer", "True",
+        ]
+        print(f"[wgp] Ejecutando wgp.py --process {queue_path} ...", flush=True)
+        result = subprocess.run(cmd, cwd=str(WAN2GP_DIR), capture_output=False, text=True, timeout=5400)
+        if result.returncode != 0:
+            raise RuntimeError(f"wgp.py --process terminó con código {result.returncode}")
+
+        # wgp.py guarda el video en out_dir con nombre autogenerado; renombramos al path esperado.
+        candidates = sorted(Path(out_dir).glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+        candidates = [c for c in candidates if c.resolve() != Path(out_path).resolve()]
+        if not candidates:
+            raise RuntimeError(f"wgp.py no produjo ningún MP4 en {out_dir}")
+        Path(candidates[0]).rename(out_path)
+        print(f"[wgp] Video guardado como {out_path}", flush=True)
+
     if not Path(out_path).exists():
-        raise RuntimeError(f"generate.py no produjo el archivo: {out_path}")
+        raise RuntimeError(f"El motor de video no produjo el archivo esperado: {out_path}")
 
 # ── Composición del anuncio (texto + QR del cupón) ───────────────────────────
 
@@ -280,18 +360,17 @@ def main():
 
     print(f"[worker] Worker ID: {WORKER_ID}", flush=True)
     print(f"[worker] API: {API_URL}", flush=True)
-    print(f"[worker] Wan dir: {WAN_DIR}", flush=True)
 
     # El servidor solo acepta trabajos mientras reciba latidos de este worker.
     start_heartbeat_thread()
     send_heartbeat()
 
-    if not WAN_DIR.exists():
-        print(f"[error] No se encontró el repo Wan2.2 en {WAN_DIR}. Ejecuta primero las celdas de instalación.")
-        sys.exit(1)
-    if not CKPT_DIR.exists():
-        print(f"[error] No se encontraron los pesos en {CKPT_DIR}. Ejecuta primero la celda de descarga.")
-        sys.exit(1)
+    engine = _detect_engine()
+    print(f"[worker] Motor detectado: {engine}", flush=True)
+    if engine == "wan":
+        print(f"[worker] Wan dir: {WAN_DIR}", flush=True)
+    else:
+        print(f"[worker] Wan2GP dir: {WAN2GP_DIR}", flush=True)
 
     rounds = 0
     while True:
