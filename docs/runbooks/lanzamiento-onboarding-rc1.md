@@ -46,3 +46,10 @@ El endpoint público https://www.ecocupon.cl/api/mcp es lectura de promociones p
 - https://code.claude.com/docs/en/mcp
 
 La revisión comercial y los tests autenticados reales siguen siendo puertas de release, no resultados declarados.
+
+
+## Comercialización de Agencia (P2)
+- Los planes públicos actuales son Instagram y Jumpseller, con cobro mediante Flow, y Agencia, por consulta con habilitación pendiente. `free` es un estado interno sin suscripción, no una oferta pública. La prueba es temporal.
+- No cambiar montos, IDs, periodicidad, credenciales ni suscripciones de Flow. Precios de Instagram y Jumpseller en /precios deben usar los mismos importes configurados en FLOW_PLANS que /dashboard/cuenta. Valores por defecto: CLP 9.000 y 29.900 mensuales; Agencia CLP 59.900/mes de referencia, no disponible para cobro automático. Confirmar total real en Flow y tratamiento tributario antes del release (ver docs/runbooks/precios-iva.md); no cambiar IVA ni cobros sin decisión del propietario.
+- Página de precios, portada e integraciones presentan Agencia como evolución en preparación: multiempresa con seguridad, coordinación de MCP independientes, investigación, Search Console, Analytics e informes. No se promete disponibilidad ni costes de terceros incluidos; no se agregan permisos ni se habilita contratación automática.
+- Agencia sigue P2 y no bloquea RC1. El titular autoriza cada propiedad externa por separado; usar lectura mínima y no reenviar credenciales ni confundir ventas con visitas o canjes.
