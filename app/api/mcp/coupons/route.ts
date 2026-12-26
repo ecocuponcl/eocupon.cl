@@ -259,10 +259,11 @@ async function toolGetAccount(
     }
   }
 
-  // Marcar disponibilidad según plan
+  // Marcar disponibilidad según plan (agencia incluye todos los permisos de business)
   integrations.instagram.available =
-    (plan === "pro" || plan === "business") && ready("instagram")
-  integrations.jumpseller.available = plan === "business" && ready("jumpseller")
+    (plan === "pro" || plan === "business" || plan === "agencia") && ready("instagram")
+  integrations.jumpseller.available =
+    (plan === "business" || plan === "agencia") && ready("jumpseller")
   integrations.omnisend.available = ready("omnisend")
 
   return toolOk({
@@ -279,8 +280,8 @@ async function toolGetAccount(
       loyalty: limits.loyalty,
     },
     plan_features: {
-      instagram: plan === "pro" || plan === "business",
-      jumpseller: plan === "business",
+      instagram: plan === "pro" || plan === "business" || plan === "agencia",
+      jumpseller: plan === "business" || plan === "agencia",
       omnisend: true,
     },
     integrations,
