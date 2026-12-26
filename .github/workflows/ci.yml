@@ -40,8 +40,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    # Solo se ejecuta si hay secretos de staging configurados en el repo.
-    # En forks y PRs externos, los secretos no están disponibles y el job se salta.
+    # Los PR internos y main requieren staging para validar el lanzamiento.
+    # En forks y PRs externos, el job se omite porque no hay secretos.
     # Configurar en GitHub → Settings → Secrets and variables → Actions:
     #   STAGING_NEXT_PUBLIC_SUPABASE_URL
     #   STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -68,21 +68,28 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
-      # Si no hay secretos de staging, la suite no puede correr: se omite en vez
-      # de fallar (varios tests necesitan Supabase real). Configura los secretos
-      # STAGING_* para activarla.
+      # Fallar explícitamente si no existe configuración completa de staging.
+      # La prueba autenticada no puede contabilizarse como aprobada si se omite.
       - name: Comprobar secretos de staging
         id: staging
         env:
           STAGING_URL: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_URL }}
           STAGING_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          STAGING_SERVICE: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          STAGING_USER: ${{ secrets.STAGING_E2E_USER_EMAIL }}
+          STAGING_PASSWORD: ${{ secrets.STAGING_E2E_USER_PASSWORD }}
         run: |
-          if [ -n "$STAGING_URL" ] && [ -n "$STAGING_KEY" ]; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
+          if [ -z "$STAGING_URL" ] || [ -z "$STAGING_KEY" ] || [ -z "$STAGING_SERVICE" ] || [ -z "$STAGING_USER" ] || [ -z "$STAGING_PASSWORD" ]; then
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Sin secretos STAGING_*; se omite la suite E2E."
+            echo "### E2E: NO EJECUTADO — faltan secretos STAGING_*" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Falta configuración completa de staging; E2E no ejecutado."
+            exit 1
           fi
+          if [[ "$STAGING_URL" == *vwjdfyljacoxwabtfoco* ]]; then
+            echo "::error::Staging apunta a producción; ejecución prohibida."
+            exit 1
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
 
       - name: Instalar Playwright Chromium
         if: steps.staging.outputs.ok == 'true'
@@ -96,7 +103,8 @@ jobs:
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
         run: pnpm build
 
-      - name: Ejecutar suite E2E (sin credenciales)
+      - name: Ejecutar suite E2E (incluye sesión de prueba)
+        id: pruebas
         if: steps.staging.outputs.ok == 'true'
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_URL }}
@@ -111,16 +119,20 @@ jobs:
           # Levantar el servidor Next.js apuntando al staging
           pnpm start &
           SERVER_PID=$!
-          sleep 5
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/ > /dev/null && break
+            sleep 2
+          done
 
           # Verificar que el servidor levantó
           curl -sf http://localhost:3000/ > /dev/null || (echo "Server failed to start" && exit 1)
 
-          # Ejecutar los tests (fixtures sin credenciales siempre pasan;
-          # fixtures con credenciales se saltan si las variables no están)
+          # Ejecutar los tests contra staging con credenciales de prueba.
           PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test \
             e2e/acceso-login.spec.ts \
             e2e/login-invalido.spec.ts \
+            e2e/login-sin-fuga.spec.ts \
             e2e/validacion-registro.spec.ts \
             e2e/cuponera-publica.spec.ts \
             e2e/cupon-publico.spec.ts \
@@ -129,12 +141,14 @@ jobs:
             e2e/google-oauth.spec.ts \
             e2e/recuperacion-correo-inexistente.spec.ts \
             e2e/confirmacion-correo.spec.ts \
-            --reporter=list
+            --reporter=list,html
 
-          kill $SERVER_PID || true
+      - name: Resumen E2E
+        if: always() && steps.staging.outputs.ok == 'true'
+        run: echo "### E2E (staging) — ${{ steps.pruebas.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Subir reporte de Playwright
-        if: failure() && steps.staging.outputs.ok == 'true'
+        if: always() && steps.staging.outputs.ok == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
@@ -143,14 +157,17 @@ jobs:
 
   e2e-pagos:
     runs-on: ubuntu-latest
-    # E2E de suscripciones contra Flow Sandbox y Supabase staging. Sin esos
-    # secretos el job no ejecuta pruebas: avisa y termina en verde.
+    # E2E de suscripciones contra Flow Sandbox y Supabase staging.
+    # Sin secretos completos falla el preflight y no se ejecutan pruebas.
     # Secretos necesarios:
     #   STAGING_NEXT_PUBLIC_SUPABASE_URL
     #   STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY
     #   STAGING_SUPABASE_SERVICE_ROLE_KEY
     #   STAGING_E2E_USER_EMAIL / STAGING_E2E_USER_PASSWORD
     #   FLOW_E2E_API_KEY / FLOW_E2E_SECRET_KEY  (llaves de Sandbox)
+    if: >
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     needs: verify
     steps:
       - uses: actions/checkout@v4
@@ -176,14 +193,20 @@ jobs:
           FLOW_KEY: ${{ secrets.FLOW_E2E_API_KEY }}
           FLOW_SECRET: ${{ secrets.FLOW_E2E_SECRET_KEY }}
           E2E_USER: ${{ secrets.STAGING_E2E_USER_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.STAGING_E2E_USER_PASSWORD }}
         run: |
           if [ -z "$URL_STAGING" ] || [ -z "$ANON_STAGING" ] || [ -z "$SR_STAGING" ] \
-             || [ -z "$FLOW_KEY" ] || [ -z "$FLOW_SECRET" ] || [ -z "$E2E_USER" ]; then
+             || [ -z "$FLOW_KEY" ] || [ -z "$FLOW_SECRET" ] || [ -z "$E2E_USER" ] || [ -z "$E2E_PASSWORD" ]; then
             echo "listo=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Suite de pagos omitida: faltan secretos de staging o de Flow Sandbox."
-          else
-            echo "listo=true" >> "$GITHUB_OUTPUT"
+            echo "### Pagos: NO EJECUTADO — faltan secretos de staging o Flow Sandbox" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Falta configuración completa; suite de pagos no ejecutada."
+            exit 1
           fi
+          if [[ "$URL_STAGING" == *vwjdfyljacoxwabtfoco* ]]; then
+            echo "::error::Staging apunta a producción; ejecución prohibida."
+            exit 1
+          fi
+          echo "listo=true" >> "$GITHUB_OUTPUT"
 
       - name: Instalar Playwright Chromium
         if: steps.entorno.outputs.listo == 'true'
@@ -198,6 +221,7 @@ jobs:
         run: pnpm build
 
       - name: Ejecutar E2E de pagos
+        id: pruebas
         if: steps.entorno.outputs.listo == 'true'
         env:
           E2E_STAGING: "1"
@@ -218,19 +242,21 @@ jobs:
         run: |
           pnpm start > /tmp/app.log 2>&1 &
           SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do
             curl -sf http://localhost:3000/ > /dev/null && break
             sleep 2
           done
           curl -sf http://localhost:3000/ > /dev/null || (echo "El servidor no levantó" && exit 1)
 
-          npx playwright test e2e/pago-suscripcion.spec.ts --reporter=list
-          EXIT=$?
-          kill $SERVER_PID || true
-          exit $EXIT
+          npx playwright test e2e/pago-suscripcion.spec.ts --reporter=list,html
+
+      - name: Resumen pagos
+        if: always() && steps.entorno.outputs.listo == 'true'
+        run: echo "### E2E pagos (Sandbox) — ${{ steps.pruebas.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Subir reporte de Playwright
-        if: failure() && steps.entorno.outputs.listo == 'true'
+        if: always() && steps.entorno.outputs.listo == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-pagos
