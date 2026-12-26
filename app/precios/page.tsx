@@ -3,6 +3,7 @@ import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { JsonLd } from "@/components/json-ld"
+import { FLOW_PLANS } from "@/lib/flow"
 import { trialCampaignLimit, trialPilotRestricted } from "@/lib/trial/config"
 import { trialPath } from "@/lib/trial/navigation"
 import {
@@ -19,13 +20,15 @@ export const metadata = pageMetadata({
   path: "/precios",
 })
 
+const formatClp = (amount: number) => "$" + amount.toLocaleString("es-CL")
+
 const plans = [
   {
     name: "Instagram",
     description: "Crea promociones y compártelas en redes",
-    price: "$9.000",
-    suffix: "/mes + IVA",
-    note: "7 días de prueba al registrarte, sin tarjeta",
+    price: formatClp(FLOW_PLANS.pro.mensual!.amount),
+    suffix: "/mes",
+    note: "Prueba temporal sin tarjeta según disponibilidad.",
     features: [
       "Creación de contenido promocional",
       "Piezas gráficas y cupones con QR",
@@ -42,8 +45,8 @@ const plans = [
   {
     name: "Jumpseller",
     description: "Tu ecommerce conectado a la promoción",
-    price: "$29.900",
-    suffix: "/mes + IVA",
+    price: formatClp(FLOW_PLANS.business.mensual!.amount),
+    suffix: "/mes",
     note: "",
     features: [
       "Todo lo del plan Instagram",
@@ -63,7 +66,7 @@ const plans = [
     name: "Agencia",
     description: "Marketing asistido por IA para agencias y varios comercios",
     price: "$59.900",
-    suffix: "/mes + IVA",
+    suffix: "/mes (referencia)",
     note: "Precio de referencia. Plan en preparación, sujeto a certificación del espacio multicomercio.",
     features: [
       "Base promocional del plan Jumpseller",
@@ -125,7 +128,7 @@ export default function PreciosPage() {
                 Planes y precios
               </h1>
               <p className="eco-lead">
-                Elige el plan para tu negocio. Todos incluyen cupones con imagen, código y QR.
+                Elige Instagram o Jumpseller según tu negocio. Agencia está en preparación. No ofrecemos un plan gratuito permanente.
               </p>
             </div>
 
@@ -178,6 +181,8 @@ export default function PreciosPage() {
                 </div>
               ))}
             </div>
+
+            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Instagram y Jumpseller corresponden a la configuración de suscripción mensual. Confirma el total y su tratamiento tributario antes de contratar. Agencia es una referencia comercial sin cobro automático habilitado.</p>
 
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">Uso con asistentes externos</h2>
