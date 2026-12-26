@@ -80,7 +80,7 @@ export class Failure extends Error {
   }
 }
 export function ready(p: Provider) {
-  if (p === "publora") return !!(env.CONNECT_KEY && env.PUBLORA_API_KEY)
+  if (p === "publora") return !!(env.CONNECT_KEY && env.PUBLORA_CONNECT_ENABLED === "true");
   return !!(
     env.CONNECT_KEY &&
     (p === "omnisend"
@@ -102,7 +102,7 @@ function params(p: Provider) {
   };
 }
 export function authorize(p: Provider, state: string) {
-  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
+  if (p === "omnisend" || p === "publora") throw new Failure("Este proveedor usa conexión por API key");
   const q = new URLSearchParams({ ...params(p), state, response_type: "code" });
   if (p === "jumpseller") {
     q.set("scope", "read_store read_products read_hooks write_hooks");
@@ -143,8 +143,8 @@ export function api(
   body?: Record<string, unknown>,
   method = body ? "POST" : "GET",
 ) {
-  if (p === "omnisend")
-    throw new Failure("Usa la API oficial de Omnisend");
+  if (p === "omnisend" || p === "publora")
+    throw new Failure("Usa la API oficial del proveedor");
   return request((p === "jumpseller" ? js : graph) + path, {
     method,
     headers: {
@@ -159,7 +159,7 @@ export async function exchange(
   code: string,
   refresh = false,
 ): Promise<Credentials> {
-  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
+  if (p === "omnisend" || p === "publora") throw new Failure("Este proveedor usa conexión por API key");
   const q = new URLSearchParams({
     ...params(p),
     client_secret: (p === "jumpseller"
@@ -188,7 +188,7 @@ export async function exchange(
   };
 }
 export async function identity(p: Provider, c: Credentials) {
-  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
+  if (p === "omnisend" || p === "publora") throw new Failure("Este proveedor usa conexión por API key");
   if (p === "jumpseller") {
     const { store } = await api(p, c.token, "store/info.json");
     if (!store?.code) throw new Failure("Tienda sin identificar");

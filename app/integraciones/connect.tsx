@@ -38,7 +38,7 @@ type Data = {
     permalink?: string | null;
   }[];
   count: number;
-  coupons: { id: string; title: string; coupon_code: string }[];
+  coupons: { id: string; title: string; coupon_code: string; is_public: boolean; expires_campaign_at: string | null }[];
   offers: { coupon_id: string; product_id: string; connect_products: { title: string } }[];
   posts: {
     coupon_id: string;
@@ -93,6 +93,7 @@ export default function Connect() {
   const [channel, setChannel] = useState<Channel>("direct");
   const [productSearch, setProductSearch] = useState("");
   const [omnisendKey, setOmnisendKey] = useState("");
+  const [publoraKey, setPubloraKey] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
 
@@ -161,6 +162,7 @@ export default function Connect() {
           : "Cambios guardados.",
       );
       if (path === "omnisend/connect") setOmnisendKey("");
+      if (path === "publora/connect") setPubloraKey("");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Intenta nuevamente");
     } finally {
@@ -172,6 +174,8 @@ export default function Connect() {
   const userPlan: PlanType = data?.plan ?? "free";
   const account = data?.accounts.find((a) => a.provider === "instagram");
   const post = data?.posts.find((x) => x.coupon_id === coupon);
+  const selectedCoupon = data?.coupons.find((x) => x.id === coupon);
+  const publicCoupon = !!selectedCoupon?.is_public && (!selectedCoupon.expires_campaign_at || Date.parse(selectedCoupon.expires_campaign_at) > Date.now());
   const url = SITE_URL + "/cupon/" + coupon + "?canal=" + channel;
   const offer = data?.offers.find((x) => x.coupon_id === coupon);
   const products = data?.products ?? [];
@@ -273,7 +277,7 @@ export default function Connect() {
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
                   : pub
-                    ? "Publica tus cupones en Instagram y otras redes desde Ecocupon, sin salir del panel."
+                    ? "Verifica tu cuenta de Publora. La publicación automatizada está pendiente de certificación."
                     : omn
                       ? "Envía eventos de activación y canje a tu cuenta Omnisend respetando el consentimiento."
                       : "Vincula tu cuenta profesional para publicar cupones y consultar el alcance."}
@@ -348,21 +352,21 @@ export default function Connect() {
                 </button>
 
               ) : pub && a.enabled ? (
-                /* Publora: conexión por API key (igual que Omnisend en backend) */
+                /* Publora: verificación de conexión; publicación P1 */
                 <div className={s.search}>
                   <label htmlFor="publora-key">API key de Publora</label>
                   <input
                     id="publora-key"
                     type="password"
                     autoComplete="new-password"
-                    value={omnisendKey}
-                    onChange={(event) => setOmnisendKey(event.target.value)}
+                    value={publoraKey}
+                    onChange={(event) => setPubloraKey(event.target.value)}
                     placeholder="Pega la API key desde publora.com → API"
                   />
-                  <small>Se cifra en el servidor. Genera tu clave en publora.com → API y pégala aquí.</small>
+                  <small>Se cifra en el servidor. Conecta los canales y genera tu clave en Publora. La publicación desde Ecocupon aún no está habilitada.</small>
                   <button
-                    disabled={busy || omnisendKey.trim().length < 16}
-                    onClick={() => run("publora/connect", undefined, omnisendKey.trim())}
+                    disabled={busy || publoraKey.trim().length < 16}
+                    onClick={() => run("publora/connect", undefined, publoraKey.trim())}
                   >
                     Guardar conexión
                   </button>
@@ -448,7 +452,7 @@ export default function Connect() {
             <>
               {offer && <p>Producto asociado · {offer.connect_products.title}</p>}
               <div className={s.row}>
-                <Link href={"/cupon/" + coupon}>Ver promoción</Link>
+                {publicCoupon ? <Link href={"/cupon/" + coupon}>Ver promoción</Link> : <span>Promoción privada o vencida · no publicar</span>}
                 {post ? (
                   <span>
                     {post.status === "published"
@@ -461,7 +465,7 @@ export default function Connect() {
                         : "Preparando imagen"}
                   </span>
                 ) : (
-                  account?.label && account.enabled && planAllows(userPlan, "pro") ? (
+                  publicCoupon && account?.label && account.enabled && planAllows(userPlan, "pro") ? (
                     <button disabled={busy} onClick={() => run("instagram/publish")}>
                       Publicar imagen en Instagram
                     </button>
@@ -473,7 +477,7 @@ export default function Connect() {
                   ) : null
                 )}
               </div>
-              <div className={s.row}>
+              {publicCoupon && <div className={s.row}>
                 <select
                   aria-label="Canal de difusión"
                   value={channel}
@@ -496,7 +500,7 @@ export default function Connect() {
                 <a download="ecocupon.png" href={"/api/qr?data=" + encodeURIComponent(url)}>
                   Descargar QR
                 </a>
-              </div>
+              </div>}
               <h3>Resultados por enlace</h3>
               <table>
                 <thead>
