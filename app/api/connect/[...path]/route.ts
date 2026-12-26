@@ -213,7 +213,7 @@ async function handle(req: NextRequest, ctx: Context) {
         posts: checked(posts),
         offers: checked(offers),
         metrics: checked(metrics),
-        coupons: checked(cs),
+        coupons: checked(cs).map((coupon) => ({ ...coupon, publishable: coupon.is_public && (!coupon.expires_campaign_at || Date.parse(coupon.expires_campaign_at) > Date.now()) })),
       });
     }
     if (!providers.includes(p)) return json({}, 404);
