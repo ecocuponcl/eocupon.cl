@@ -40,7 +40,7 @@ const withoutEcommerce = [
 const uses = [
   ["Vitrinas", "Ofrece un descuento de bienvenida a quien pasa frente a tu tienda.", "/stickers"],
   ["Despachos", "Incluye un incentivo para la próxima compra en cada pedido.", "/stickers"],
-  ["Productos", "Acompaña cada artículo con una promoción en el próximo complemento.", "/cuponera"],
+  ["Productos", "Promociona tus artículos y facilita la próxima compra.", "/cuponera"],
   ["Servicios", "Entrega un beneficio a los asistentes para su próxima reserva.", "/stickers"],
   ["Fidelización", "Premia las visitas frecuentes con una tarjeta digital de sellos.", "/planes"],
   ["Reciclaje", "Recompensa la entrega de materiales en los puntos de tu programa.", "/reciclaje"],
@@ -202,8 +202,8 @@ export default function HomePage() {
             <h2>Llega a tus clientes donde estén</h2>
             <p>
               Publica directamente en Instagram, comparte por WhatsApp o imprime
-              un sticker QR para tu local. Cada canal registra sus propias
-              métricas de visualización y canje.
+              un sticker QR para tu local. Consulta las visualizaciones y los canjes
+              registrados por cada cupón.
             </p>
             <div className={styles.actions}>
               <Link className="eco-btn eco-btn--primary" href="/auth/registro">
@@ -217,7 +217,7 @@ export default function HomePage() {
           <ul className={styles.channelList}>
             {[
               { label: "Instagram", detail: "Publicación directa con imagen del cupón", icon: "📸" },
-              { label: "WhatsApp", detail: "Mensaje con imagen y enlace al cupón", icon: "💬" },
+              { label: "WhatsApp", detail: "Enlace al cupón para compartir", icon: "💬" },
               { label: "Sticker QR", detail: "Imprimible para vitrinas y embalajes", icon: "🏷️" },
               { label: "Omnisend", detail: "Email marketing con eventos de canje", icon: "📧" },
             ].map(({ label, detail, icon }) => (
