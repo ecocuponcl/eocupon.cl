@@ -52,9 +52,9 @@ test("la cuponera pública incluye el cupón QA", async ({ page }) => {
   test.skip(SKIP_COUPON, "Falta E2E_COUPON_ID.")
   await page.goto("/cuponera")
   await expect(page).not.toHaveURL(/auth\/login/)
-  // Verifica que algún cupón aparece (hay al menos el cupón QA)
-  await expect(page.locator("article, [data-testid='coupon'], .coupon-card, a[href*='/cupon/']")
-    .first()).toBeVisible({ timeout: 10_000 })
+  // Verifica que algún cupón aparece (hay al menos el cupón QA).
+  // Usa el enlace a la página de cupón como locator estable; evita selectores CSS frágiles.
+  await expect(page.locator("a[href*='/cupon/']").first()).toBeVisible({ timeout: 10_000 })
 })
 
 test("formulario de activación del cupón real acepta un nombre válido", async ({ page }) => {
