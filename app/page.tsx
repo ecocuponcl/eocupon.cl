@@ -12,7 +12,7 @@ export const metadata = pageMetadata({
   title: "EcoCupon.cl · Tu catálogo. Más oportunidades de venta.",
   absoluteTitle: true, path: "/",
   description:
-    "Convierte tus productos y servicios en promociones que atraen clientes. Conecta tu catálogo o crea una oferta propia con QR. Comienza gratis.",
+    "Convierte tus productos y servicios en promociones que atraen clientes. Conecta tu catálogo o crea una oferta propia con QR. Comienza con una prueba temporal.",
   image: {
     url: SITE_URL + "/fotos/mercado-stand-in.jpg",
     alt: "Comerciante presenta sus productos en un mercado",
@@ -91,10 +91,10 @@ export default function HomePage() {
               Conecta tu catálogo o crea una oferta propia. Comparte tus cupones
               y mide las visualizaciones y los canjes.
             </p>
-            <p className={styles.note}>Comienza gratis. No necesitas una tienda online.</p>
+            <p className={styles.note}>Comienza con una prueba temporal, según disponibilidad. No necesitas una tienda online.</p>
             <div className={styles.actions}>
               <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                Crear mi cuenta gratis
+                Crear mi cuenta
               </Link>
               <Link className="eco-btn eco-btn--quiet" href="/integraciones#asistentes">
                 Conectar mi asistente →
@@ -186,7 +186,7 @@ export default function HomePage() {
               </ol>
               <footer className={styles.journeyCardFoot}>
                 <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                  Crear mi cupón gratis
+                  Crear mi promoción
                 </Link>
                 <Link className="eco-btn eco-btn--quiet" href="/cuponera">
                   Ver ejemplos →
@@ -281,7 +281,7 @@ export default function HomePage() {
             y puede enviar el contacto autorizado a Omnisend.
           </p>
           <div className={styles.actions}>
-            <Link href="/auth/registro">Crear mi cuenta gratis →</Link>
+            <Link href="/auth/registro">Crear mi cuenta →</Link>
             <Link href="/integraciones">Ver integraciones →</Link>
             <Link href="/cuponera">Explorar cupones →</Link>
           </div>
