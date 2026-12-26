@@ -23,7 +23,7 @@ export function EcoHeader({ accountMode = "default" }: { accountMode?: "default"
                 Iniciar sesión
               </Link>
               <Link href="/auth/registro" className="eco-btn eco-btn--sm eco-btn--primary">
-                Comenzar gratis
+                Crear cuenta
               </Link>
             </>
           )}

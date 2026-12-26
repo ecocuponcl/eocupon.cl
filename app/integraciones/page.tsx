@@ -11,94 +11,119 @@ import { DashboardNav } from "@/components/dashboard-nav"
 import s from "./guide.module.css"
 
 export const metadata = pageMetadata({
-  title: "Ecocupon · Jumpseller, Instagram y asistentes IA",
-  description: "Prueba los cupones públicos y conecta tu asistente con Ecocupon MCP. Tutorial en video y comandos listos para copiar.",
+  title: "EcoCupon.cl · Conecta tu comercio y tus asistentes",
+  description: "Crea promociones con tu catálogo o tus propias fotos. Guía para comenzar en la web, ChatGPT, Claude y herramientas MCP.",
   path: "/integraciones",
 })
-const url = "https://www.ecocupon.cl/api/mcp"
-const prompt = "Usa Ecocupon para buscar descuentos. Muéstrame el comercio, el porcentaje y el enlace de cada oferta. Si no hay resultados, avísame."
-const terminals = [
-  ["Codex CLI", "codex mcp add ecocupon --url ", "codex mcp list", "https://developers.openai.com/codex/mcp/"],
-  ["Claude Code", "claude mcp add --transport http ecocupon ", "claude mcp list", "https://code.claude.com/docs/en/mcp"],
-]
+const merchantUrl = "https://www.ecocupon.cl/api/mcp/coupons"
+const publicUrl = "https://www.ecocupon.cl/api/mcp"
+const merchantPrompt = "Identifica mi comercio y consulta mis cupones. Si tengo una tienda conectada, muestra mi catálogo real. Ayúdame a preparar una promoción; confirma sus datos y condiciones conmigo antes de crearla. No publiques nada."
+const publicPrompt = "Busca promociones públicas de EcoCupon y muestra sus condiciones y enlaces."
 
 export default async function Integrations(){
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+  const start = user ? "/dashboard/crear" : "/auth/registro"
 
   return <EcoPage>
     {user ? <DashboardNav user={user}/> : <EcoHeader/>}
     <main className={"eco-container "+s.guide}>
-      <Connect/>
-      <section id="asistentes" className={s.intro}>
-        <div>
-          <p className={s.tag}>Ecocupon MCP · Guía de conexión</p>
-          <h2>Encuentra descuentos desde tu asistente.</h2>
-          <p>Prueba el catálogo público aquí mismo. Después, conecta tu asistente para pedirle ofertas y copiar el enlace que quieras compartir por WhatsApp.</p>
-          <p><strong>La consulta es gratuita y no requiere una cuenta de Ecocupon.</strong></p>
-          <a className="eco-btn eco-btn--primary" href="#probar">Probar sin instalar nada ↓</a>
-        </div>
-        <figure>
-          <video controls muted playsInline preload="none" width="1080" height="900" aria-label="Video sin sonido. Los pasos se detallan debajo." poster="/tutorial/eco-mcp.jpg" src="/tutorial/eco-mcp.mp4"/>
-          <figcaption>Guía visual · 48 segundos · Sin sonido · <a href="/tutorial/eco-mcp.mp4" download>Descargar video</a></figcaption>
-        </figure>
-      </section>
       <div className={s.body}>
-        <section id="probar">
-          <h2>Prueba la consulta en vivo</h2>
-          <p>El botón consulta las promociones públicas. Abre un cupón para revisar su vigencia y condiciones antes de compartirlo.</p>
-          <PublicCoupons/>
-        </section>
-        <section id="conectar">
-          <h2>1. Copia la dirección del servidor</h2>
-          <Copy value={url}/>
-          <p>Al abrirla en el navegador volverás aquí. Para conectar tu asistente, pega la dirección que termina en <code>/api/mcp</code> en la configuración de tu herramienta.</p>
-          <h2>2. Elige tu herramienta</h2>
-          <p>Solo necesitas seguir una guía. Si tu cuenta pertenece a una organización, el administrador puede limitar los conectores personalizados.</p>
-          <details open id="chatgpt"><summary>ChatGPT en la web</summary>
-            <ol><li>En ChatGPT abre <strong>Plugins</strong>, pulsa + y elige <strong>Add custom MCP server</strong>.</li>
-            <li>Escribe Ecocupon como nombre. En Connection, selecciona Server URL y pega la dirección.</li>
-            <li>Elige <strong>No authentication</strong>. Revisa los permisos y el aviso antes de crear el plugin.</li>
-            <li>Abre un chat nuevo y selecciona Ecocupon en las herramientas disponibles.</li></ol>
-            <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">Guía oficial de ChatGPT ↗</a>
-          </details>
-          <details id="claude"><summary>Claude en la web y escritorio</summary>
-            <ol><li>Abre <strong>Personalizar → Conectores</strong> y pulsa Añadir.</li>
-            <li>Selecciona <strong>Personalizado → Web</strong>. Escribe Ecocupon, pega la dirección y continúa.</li>
-            <li>Revisa la autenticación, selecciona <strong>No sign in</strong> y añade el conector. Actívalo en tu conversación.</li></ol>
-            <a href="https://support.claude.com/en/articles/11176164">Guía oficial de Claude ↗</a>
-          </details>
-          {terminals.map(([name,cmd,list,docs])=><details key={name}><summary>{name}</summary>
-            <p>Con {name} instalado, abre la terminal en tu proyecto y ejecuta esta línea completa.</p>
-            <Copy value={cmd+url}/>
-            <p>Comprueba que aparece <code>ecocupon</code> en la lista.</p>
-            <Copy value={list}/>
-            <p>Inicia una sesión nueva y prueba la pregunta del paso 3.</p>
-            <a href={docs}>Documentación de {name} ↗</a>
-          </details>)}
-          <h2>3. Pide una recomendación</h2>
-          <Copy value={prompt}/>
-          <p>Compara los enlaces con el catálogo de arriba. Si el asistente no encuentra la herramienta, revisa que el conector esté activo y que la dirección termine en <code>/api/mcp</code>.</p>
-        </section>
-        <section id="skill">
-          <p className={s.tag}>Opcional · Claude Skill</p>
-          <h2>Prepara un mensaje para WhatsApp</h2>
-          <p>La skill usa el conector de Claude para consultar el catálogo y redactar una recomendación con el descuento y el enlace. Tú decides si la envías.</p>
-          <ol><li>Conecta Ecocupon siguiendo la guía de Claude.</li>
-          <li>Descarga el ZIP. En Claude, abre Personalizar → Skills y elige la opción para subir una skill. Selecciona el ZIP sin descomprimir y actívala.</li>
-          <li>Prueba la siguiente petición.</li></ol>
-          <Copy value="Busca una oferta de Ecocupon y prepara un mensaje breve para compartirla por WhatsApp."/>
-          <a className="eco-btn eco-btn--primary" href="/tutorial/ecocupon-ofertas.zip" download>Descargar skill de Claude</a>
-        </section>
-        <details><summary>Ficha técnica y límites</summary>
-          <p>Streamable HTTP · JSON-RPC 2.0 · POST · Lectura pública sin token. La herramienta <code>list_public_coupons</code> recibe <code>{"{}"}</code> y devuelve hasta 12 ofertas. El resultado puede estar vacío.</p>
-          <Copy value={`curl -X POST ${url} -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_public_coupons","arguments":{}}}'`}/>
-          <p>El servidor público no crea cupones, genera anuncios ni accede a métricas privadas. Las 11 herramientas de la <a href="https://github.com/ecocuponcl/eocupon.cl/releases/tag/mcp-v1.0.0-beta.1">beta local</a> usan datos simulados en modo demo.</p>
-        </details>
         <section>
-          <h2>¿Tienes un comercio?</h2>
-          <p>Entra al panel para crear y gestionar tus cupones. El acceso al catálogo público seguirá disponible sin iniciar sesión.</p>
-          <div className={s.actions}><Link className="eco-btn eco-btn--primary" href="/auth/login">Iniciar sesión</Link><Link href="/auth/registro">Registrar mi comercio →</Link></div>
+          <h1>Tu próxima promoción empieza aquí.</h1>
+          <p>Transforma un producto, servicio u oferta de tu comercio en una publicidad con QR y enlace. Compártela donde están tus clientes y consulta las visitas y canjes registrados.</p>
+          <div className={s.actions}>
+            <Link className="eco-btn eco-btn--primary" href={start}>{user ? "Crear promoción" : "Registrar mi comercio"}</Link>
+            <a href="#asistentes">Conectar mi asistente →</a>
+          </div>
+          <h2>¿Qué quieres promocionar?</h2>
+          <details open><summary>Tengo una tienda Jumpseller</summary>
+            <p>Conecta la tienda autorizada, sincroniza y selecciona un producto con su foto, descripción, precio y disponibilidad. Revisa los datos, define el beneficio y crea la publicidad desde el cupón. El QR abre EcoCupon; desde allí el cliente puede continuar a tu tienda. Los descuentos no se aplican automáticamente en el checkout.</p>
+            <a href="#comercios">Conectar o sincronizar tienda →</a>
+          </details>
+          <details><summary>Vendo por Mercado Libre, Falabella, Google u otro canal</summary>
+            <p>Si tus productos ya están sincronizados con Jumpseller, usa ese catálogo cuando estén disponibles allí. Si no, crea una promoción con tu propia foto, nombre, descripción, precio y enlace comercial. No se requiere una tienda Jumpseller ni se promete una sincronización directa con estos canales.</p>
+            <Link href={start}>Crear con datos propios →</Link>
+          </details>
+          <details><summary>Tengo un servicio, negocio local o promoción sin producto</summary>
+            <p>Sube una foto propia o crea una oferta general con tu identidad comercial. Define condiciones y vigencia. Comparte la imagen y el enlace: el cliente abre el cupón en EcoCupon y el comercio valida el canje. No necesitas ecommerce.</p>
+            <Link href={start}>Crear mi primera promoción →</Link>
+          </details>
+          <details><summary>Gestiono campañas para distintos comercios</summary>
+            <p>El Plan Agencia está en preparación para profesionales y equipos de marketing. El objetivo es coordinar promociones de clientes, investigación y análisis con herramientas autorizadas, sin compartir credenciales entre comercios.</p>
+            <a href="#agencia">Conocer el onboarding de Agencia →</a>
+          </details>
+          <p>La composición publicitaria utiliza los datos reales de tu cupón. Revisa y descarga la pieza en Creative desde el panel; comparte la imagen junto con el enlace. La generación está sujeta al plan, disponibilidad y saldo.</p>
+        </section>
+      </div>
+      <Connect/>
+      <div className={s.body}>
+        <section id="asistentes">
+          <h2>Gestiona tu comercio desde un asistente</h2>
+          <p>Tu cuenta y tus promociones son las mismas en la web y en los clientes MCP autorizados. El acceso comercial requiere iniciar sesión y autorizar permisos. No compartas contraseñas ni tokens en un chat.</p>
+          <p><strong>Estado RC1:</strong> las siguientes instrucciones son para conexión personalizada y validación; no constituyen aprobación ni disponibilidad en el directorio de ChatGPT. Las acciones dependen de las herramientas que descubra tu cliente y de tu plan.</p>
+          <section id="conectar">
+            <h3>Servidor comercial (OAuth)</h3>
+            <Copy value={merchantUrl}/>
+            <details open id="chatgpt"><summary>ChatGPT</summary>
+              <ol><li>Con una cuenta habilitada para conectores personalizados, abre Plugins, pulsa + y elige Add custom MCP server.</li>
+              <li>Selecciona Server URL, pega la dirección comercial y elige autenticación OAuth. Escanea las herramientas y autoriza tu cuenta de EcoCupon.</li>
+              <li>En un chat nuevo activa EcoCupon y prueba la consulta de tu comercio. Si no aparece el acceso personalizado, usa la web mientras se habilita o revisa el complemento.</li></ol>
+              <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">Guía oficial de ChatGPT ↗</a>
+            </details>
+            <details id="claude"><summary>Claude en web y escritorio</summary>
+              <ol><li>Abre Personalizar → Conectores → Añadir → Personalizado → Web.</li>
+              <li>Indica el nombre EcoCupon y la URL comercial. Inicia sesión cuando se solicite y autoriza los permisos.</li>
+              <li>Habilita el conector en tu conversación y verifica las herramientas disponibles.</li></ol>
+              <a href="https://support.claude.com/en/articles/11176164">Guía oficial de Claude ↗</a>
+            </details>
+            <details><summary>Codex CLI</summary>
+              <Copy value={"codex mcp add ecocupon --url "+merchantUrl}/>
+              <Copy value="codex mcp login ecocupon"/>
+              <Copy value="codex mcp list"/>
+              <p>Abre una sesión nueva y comprueba las herramientas.</p>
+              <a href="https://developers.openai.com/codex/mcp/">Documentación de Codex ↗</a>
+            </details>
+            <details><summary>Claude Code</summary>
+              <Copy value={"claude mcp add --transport http ecocupon "+merchantUrl}/>
+              <Copy value="claude mcp list"/>
+              <p>En Claude Code, abre <code>/mcp</code> para autenticarte y verificar el servidor.</p>
+              <a href="https://code.claude.com/docs/en/mcp">Documentación de Claude Code ↗</a>
+            </details>
+            <details><summary>Kiro y otros clientes MCP</summary>
+              <p>Agrega un servidor remoto Streamable HTTP con la URL comercial. El cliente debe admitir OAuth y descubrimiento de recursos protegidos; si no, utiliza la web. No desactives la autenticación para intentar acceder a datos privados.</p>
+            </details>
+            <h3>Primera petición</h3>
+            <Copy value={merchantPrompt}/>
+            <p>Comprueba que el comercio corresponde a tu cuenta. Para generar y revisar una pieza publicitaria, continúa en <Link href={user ? "/dashboard" : "/auth/login"}>tu panel</Link>. No se anuncia aún la generación Creative por MCP.</p>
+          </section>
+        </section>
+        <section id="agencia">
+          <h2>Agencia: coordina herramientas desde tu asistente</h2>
+          <p><strong>En preparación.</strong> El recorrido previsto aprovecha servidores MCP independientes sin convertir cada proveedor en una integración nativa de EcoCupon.</p>
+          <ol>
+            <li>Identifica el comercio autorizado y consulta su catálogo o define una oferta propia.</li>
+            <li>Conecta, por separado, las herramientas de investigación, Search Console o Analytics que tu asistente admita. Autoriza únicamente las propiedades de ese comercio, inicialmente en modo lectura.</li>
+            <li>Usa EcoCupon para preparar la promoción, revisar Creative y compartir su enlace.</li>
+            <li>Compara visitas y canjes con datos de visibilidad y tráfico cuando estén disponibles; conserva sus fuentes y períodos.</li>
+          </ol>
+          <p>No requiere instalar todos los conectores. Cada conexión externa tiene sus propios permisos, condiciones y posibles costes. El espacio multicomercio y los informes integrados se habilitarán solo cuando estén certificados.</p>
+          <Link href="/precios#agencia" className="eco-btn eco-btn--primary">Consultar Plan Agencia →</Link>
+        </section>
+        <section id="probar">
+          <h2>¿Buscas un descuento como consumidor?</h2>
+          <p>No necesitas registrarte para consultar promociones públicas. Abre el enlace de una oferta para ver sus condiciones y vigencia.</p>
+          <PublicCoupons/>
+          <details><summary>Conectar solo la cuponera pública (sin autenticación)</summary>
+            <Copy value={publicUrl}/>
+            <Copy value={publicPrompt}/>
+            <p>Este servidor es de lectura pública. No gestiona comercios, no crea cupones ni consulta datos privados. No sustituye el servidor OAuth comercial.</p>
+          </details>
+        </section>
+        <section>
+          <h2>De la promoción a las personas</h2>
+          <p>Comparte manualmente la imagen y el enlace por los canales que ya utilizas. La publicación automatizada y el video requieren certificación separada antes de ofrecerse como parte del lanzamiento.</p>
+          <div className={s.actions}><Link className="eco-btn eco-btn--primary" href={start}>Comenzar →</Link><Link href="/precios">Consultar planes</Link></div>
         </section>
       </div>
     </main>

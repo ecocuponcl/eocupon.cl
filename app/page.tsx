@@ -12,7 +12,7 @@ export const metadata = pageMetadata({
   title: "EcoCupon.cl · Tu catálogo. Más oportunidades de venta.",
   absoluteTitle: true, path: "/",
   description:
-    "Convierte tus productos y servicios en promociones que atraen clientes. Conecta tu catálogo o crea una oferta propia con QR. Comienza gratis.",
+    "Convierte tus productos y servicios en promociones que atraen clientes. Conecta tu catálogo o crea una oferta propia con QR. Comienza con una prueba temporal.",
   image: {
     url: SITE_URL + "/fotos/mercado-stand-in.jpg",
     alt: "Comerciante presenta sus productos en un mercado",
@@ -25,7 +25,7 @@ const withEcommerce = [
   "Selecciona el producto que quieres promocionar",
   "Define el descuento, la vigencia y las condiciones",
   "Genera la imagen publicitaria y compártela",
-  "El cliente llega directamente a tu tienda",
+  "El cliente abre la promoción en EcoCupon y puede continuar a tu tienda",
 ]
 
 const withoutEcommerce = [
@@ -33,7 +33,7 @@ const withoutEcommerce = [
   "Escribe el nombre, la descripción y el beneficio",
   "EcoCupon genera un cupón con código QR",
   "Comparte en Instagram, WhatsApp o imprime el sticker",
-  "El cliente canjea el QR en ecocupon.cl",
+  "El cliente abre el cupón y tu comercio valida el canje",
 ]
 
 // ── Casos de uso ─────────────────────────────────────────────────────────────
@@ -91,13 +91,13 @@ export default function HomePage() {
               Conecta tu catálogo o crea una oferta propia. Comparte tus cupones
               y mide las visualizaciones y los canjes.
             </p>
-            <p className={styles.note}>Comienza gratis. No necesitas una tienda online.</p>
+            <p className={styles.note}>Comienza con una prueba temporal, según disponibilidad. No necesitas una tienda online.</p>
             <div className={styles.actions}>
               <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                Crear mi cuenta gratis
+                Crear mi cuenta
               </Link>
-              <Link className="eco-btn eco-btn--quiet" href="/cuponera">
-                Explorar cupones →
+              <Link className="eco-btn eco-btn--quiet" href="/integraciones#asistentes">
+                Conectar mi asistente →
               </Link>
             </div>
           </div>
@@ -135,7 +135,7 @@ export default function HomePage() {
             <h2>Dos formas de empezar</h2>
             <p className={styles.lead}>
               Con tienda online o sin ella, EcoCupon convierte tu oferta en una
-              promoción lista para compartir.
+              promoción lista para compartir. Si vendes por otros canales, puedes usar tu catálogo sincronizado en Jumpseller o cargar tus propios datos y fotos.
             </p>
           </div>
 
@@ -149,7 +149,7 @@ export default function HomePage() {
                 <h3>Importa tu catálogo y promociona</h3>
                 <p>
                   Conecta Jumpseller y selecciona el producto que quieres
-                  promocionar. EcoCupon autocompleta nombre, imagen y precio.
+                  promocionar. EcoCupon autocompleta los datos del catálogo y conserva la referencia a su foto.
                 </p>
               </header>
               <ol className={styles.journeyList}>
@@ -186,7 +186,7 @@ export default function HomePage() {
               </ol>
               <footer className={styles.journeyCardFoot}>
                 <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                  Crear mi cupón gratis
+                  Crear mi promoción
                 </Link>
                 <Link className="eco-btn eco-btn--quiet" href="/cuponera">
                   Ver ejemplos →
@@ -201,7 +201,7 @@ export default function HomePage() {
           <div className={styles.channelsText}>
             <h2>Llega a tus clientes donde estén</h2>
             <p>
-              Publica directamente en Instagram, comparte por WhatsApp o imprime
+              Comparte tu publicidad en Instagram, WhatsApp o imprime
               un sticker QR para tu local. Consulta las visualizaciones y los canjes
               registrados por cada cupón.
             </p>
@@ -216,10 +216,10 @@ export default function HomePage() {
           </div>
           <ul className={styles.channelList}>
             {[
-              { label: "Instagram", detail: "Publicación directa con imagen del cupón", icon: "📸" },
+              { label: "Instagram", detail: "Imagen publicitaria lista para compartir", icon: "📸" },
               { label: "WhatsApp", detail: "Enlace al cupón para compartir", icon: "💬" },
               { label: "Sticker QR", detail: "Imprimible para vitrinas y embalajes", icon: "🏷️" },
-              { label: "Omnisend", detail: "Email marketing con eventos de canje", icon: "📧" },
+              { label: "Enlace", detail: "Abre la promoción desde cualquier canal", icon: "🔗" },
             ].map(({ label, detail, icon }) => (
               <li key={label} className={styles.channelItem}>
                 <span className={styles.channelIcon}>{icon}</span>
@@ -227,6 +227,33 @@ export default function HomePage() {
                   <strong>{label}</strong>
                   <span>{detail}</span>
                 </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.channels} aria-label="EcoCupon Agencia">
+          <div className={styles.channelsText}>
+            <h2>Para quienes hacen marketing de varios negocios</h2>
+            <p>
+              EcoCupon Agencia es nuestra próxima etapa: coordinar campañas de clientes
+              con asistentes IA, desde la investigación hasta las promociones y sus resultados.
+            </p>
+            <p className={styles.note}>En preparación. Gestión multicomercio y conectores de análisis sujetos a certificación.</p>
+            <div className={styles.actions}>
+              <Link className="eco-btn eco-btn--primary" href="/precios#agencia">Conocer Plan Agencia</Link>
+              <Link className="eco-btn eco-btn--quiet" href="/integraciones#agencia">Ver cómo funcionará →</Link>
+            </div>
+          </div>
+          <ul className={styles.channelList}>
+            {[
+              { label: "Investiga", detail: "Detecta oportunidades comerciales y visibilidad", icon: "🔎" },
+              { label: "Crea y comparte", detail: "Promociones, publicidad con QR y enlaces", icon: "🎯" },
+              { label: "Mide y mejora", detail: "Visitas, canjes y análisis de tráfico autorizado", icon: "📈" },
+            ].map(({ label, detail, icon }) => (
+              <li key={label} className={styles.channelItem}>
+                <span className={styles.channelIcon} aria-hidden="true">{icon}</span>
+                <div><strong>{label}</strong><span>{detail}</span></div>
               </li>
             ))}
           </ul>
@@ -254,7 +281,7 @@ export default function HomePage() {
             y puede enviar el contacto autorizado a Omnisend.
           </p>
           <div className={styles.actions}>
-            <Link href="/auth/registro">Crear mi cuenta gratis →</Link>
+            <Link href="/auth/registro">Crear mi cuenta →</Link>
             <Link href="/integraciones">Ver integraciones →</Link>
             <Link href="/cuponera">Explorar cupones →</Link>
           </div>
