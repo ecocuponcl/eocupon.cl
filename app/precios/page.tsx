@@ -64,7 +64,7 @@ const plans = [
     description: "Gestión promocional para varios comercios",
     price: "$59.900",
     suffix: "/mes + IVA",
-    note: "",
+    note: "Disponibilidad sujeta a habilitación del panel multicomercio.",
     features: [
       "Todo lo del plan Jumpseller",
       "Panel para administrar comercios",
@@ -184,13 +184,20 @@ export default function PreciosPage() {
               <h2 className="eco-h2">Uso con asistentes externos</h2>
               <p className="eco-lead">
                 Los planes pagados incluyen acceso al servidor MCP de Ecocupon para operar tu cuenta
-                desde asistentes verificados como Claude Code y Codex CLI: consultar cupones, crear
-                promociones y preparar piezas gráficas. El conector de ChatGPT sigue en revisión de
-                plataforma y no se ofrece como capacidad contratada.
+                desde clientes compatibles como Claude Code y Codex CLI: consultar cupones, crear
+                promociones y preparar piezas gráficas. El complemento oficial de ChatGPT está en
+                preparación y no se ofrece como capacidad contratada.
               </p>
               <p className="eco-plan__note">
-                La composición automática de piezas no consume IA. La generación de imágenes con IA
-                se contrata aparte y la generación de video no se ofrece por ahora.
+                La composición automática de piezas no consume IA. Puedes usar tus propias herramientas
+                para crear o importar imágenes; sus posibles costos son independientes del plan.
+                La generación de imágenes con IA dentro de Ecocupon se habilitará por separado
+                cuando esté validada. La generación de video no se ofrece por ahora.
+              </p>
+              <p className="eco-plan__note">
+                Si vendes en Mercado Libre, Falabella, Google u otros canales, también puedes
+                preparar una promoción manual con los datos y la imagen que aportes.
+                La sincronización directa de catálogo incluida corresponde a Jumpseller.
               </p>
             </div>
 
