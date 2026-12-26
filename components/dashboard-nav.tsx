@@ -41,9 +41,10 @@ export function DashboardNav({ user }: DashboardNavProps) {
   const businessName = user.user_metadata?.business_name || "Mi Negocio"
 
   const navLinks = [
+    { href: "/dashboard", label: "Panel", icon: LayoutGrid },
+    { href: "/dashboard/crear", label: "Crear", icon: Plus },
     { href: "/dashboard/mis-cupones", label: "Mis cupones", icon: LayoutGrid },
-    { href: "/dashboard/crear", label: "Crear cupón", icon: Plus },
-    { href: "/integraciones", label: "Integraciones", icon: Plug },
+    { href: "/integraciones", label: "Canales", icon: Plug },
     { href: "/dashboard/cuenta", label: "Mi cuenta", icon: CreditCard },
   ]
 

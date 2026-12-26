@@ -1,4 +1,6 @@
 import Link from "next/link"
+import Image from "next/image"
+import QRCode from "qrcode"
 import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
@@ -7,66 +9,258 @@ import { SITE_URL } from "@/lib/site-url"
 import styles from "./commerce.module.css"
 
 export const metadata = pageMetadata({
-  title: "EcoCupon.cl · Promociones que conectan con tus clientes",
+  title: "EcoCupon.cl · Tu catálogo. Más oportunidades de venta.",
   absoluteTitle: true, path: "/",
-  description: "Convierte productos y servicios en promociones digitales. Conecta tu catálogo o crea un cupón con QR, comparte tus ofertas y mide los canjes.",
-  image: {url: SITE_URL+"/fotos/mercado-stand-in.jpg",alt:"Comercios en un mercado al aire libre"},
+  description:
+    "Convierte tus productos y servicios en promociones que atraen clientes. Conecta tu catálogo o crea una oferta propia con QR. Comienza gratis.",
+  image: {
+    url: SITE_URL + "/fotos/mercado-stand-in.jpg",
+    alt: "Comerciante presenta sus productos en un mercado",
+  },
 })
 
+// ── Recorridos comerciales ────────────────────────────────────────────────────
+const withEcommerce = [
+  "Conecta tu tienda Jumpseller",
+  "Selecciona el producto que quieres promocionar",
+  "Define el descuento, la vigencia y las condiciones",
+  "Genera la imagen publicitaria y compártela",
+  "El cliente llega directamente a tu tienda",
+]
+
+const withoutEcommerce = [
+  "Sube la fotografía de tu producto o servicio",
+  "Escribe el nombre, la descripción y el beneficio",
+  "EcoCupon genera un cupón con código QR",
+  "Comparte en Instagram, WhatsApp o imprime el sticker",
+  "El cliente canjea el QR en ecocupon.cl",
+]
+
+// ── Casos de uso ─────────────────────────────────────────────────────────────
 const uses = [
   ["Vitrinas", "Ofrece un descuento de bienvenida a quien pasa frente a tu tienda.", "/stickers"],
-  ["Embalajes y despachos", "Incluye un incentivo para la próxima compra en cada pedido online.", "/stickers"],
-  ["Productos y góndolas", "En la ferretería, acompaña el taladro con una promoción en brocas.", "/cuponera"],
-  ["Mesas y mostradores", "Premia las visitas frecuentes con una tarjeta digital de sellos.", "/planes"],
-  ["Servicios y eventos", "Entrega un beneficio a los asistentes para su próxima reserva.", "/stickers"],
+  ["Despachos", "Incluye un incentivo para la próxima compra en cada pedido.", "/stickers"],
+  ["Productos", "Acompaña cada artículo con una promoción en el próximo complemento.", "/cuponera"],
+  ["Servicios", "Entrega un beneficio a los asistentes para su próxima reserva.", "/stickers"],
+  ["Fidelización", "Premia las visitas frecuentes con una tarjeta digital de sellos.", "/planes"],
   ["Reciclaje", "Recompensa la entrega de materiales en los puntos de tu programa.", "/reciclaje"],
 ] as const
 
+// ── QR del sticker ────────────────────────────────────────────────────────────
+function Sticker() {
+  const grid = QRCode.create(SITE_URL + "/cuponera", { errorCorrectionLevel: "M" }).modules
+  const cells = Array.from(grid.data, (bit, i) =>
+    bit ? `M${i % grid.size} ${Math.floor(i / grid.size)}h1v1h-1z` : ""
+  ).join("")
+  return (
+    <Link href="/cuponera" className={styles.sticker} aria-label="Abrir la cuponera de EcoCupon">
+      <strong>EcoCupon</strong>
+      <svg aria-hidden="true" viewBox={`-4 -4 ${grid.size + 8} ${grid.size + 8}`} shapeRendering="crispEdges">
+        <path d={cells} fill="#092f28" />
+      </svg>
+      <span>Ver descuentos ↗</span>
+    </Link>
+  )
+}
+
+// ── Paso numerado ─────────────────────────────────────────────────────────────
+function Step({ n, text }: { n: number; text: string }) {
+  return (
+    <li className={styles.journeyStep}>
+      <span className={styles.stepNum}>{n}</span>
+      <span>{text}</span>
+    </li>
+  )
+}
+
 export default function HomePage() {
-  return <EcoPage>
-    <EcoHeader/>
-    <main className={"eco-container "+styles.main}>
-      <section className={styles.hero}>
-        <div>
-          <p className={styles.kicker}>Marketing para comercios y servicios</p>
-          <h1>Tu catálogo. Más oportunidades de venta.</h1>
-          <p>Convierte tus productos y servicios en promociones que atraen clientes.</p>
-          <p>Conecta tu catálogo o crea una oferta propia. Comparte tus cupones y mide las visualizaciones y los canjes.</p>
-          <p className={styles.note}>Comienza gratis con Ecocupon. No necesitas una tienda online.</p>
+  return (
+    <EcoPage>
+      <EcoHeader />
+      <main className={"eco-container " + styles.main}>
+
+        {/* ── Hero ─────────────────────────────────────────────────────── */}
+        <section className={styles.hero}>
+          <div>
+            <p className={styles.kicker}>Marketing para comercios y servicios</p>
+            <h1>Tu catálogo.<br />Más oportunidades de venta.</h1>
+            <p className={styles.lead}>
+              Convierte tus productos y servicios en promociones que atraen clientes.
+            </p>
+            <p>
+              Conecta tu catálogo o crea una oferta propia. Comparte tus cupones
+              y mide las visualizaciones y los canjes.
+            </p>
+            <p className={styles.note}>Comienza gratis. No necesitas una tienda online.</p>
+            <div className={styles.actions}>
+              <Link className="eco-btn eco-btn--primary" href="/auth/registro">
+                Crear mi cuenta gratis
+              </Link>
+              <Link className="eco-btn eco-btn--quiet" href="/cuponera">
+                Explorar cupones →
+              </Link>
+            </div>
+          </div>
+          <div className={styles.photo}>
+            <Image
+              src="/fotos/mercado-stand-in.jpg"
+              fill
+              sizes="(max-width: 850px) 92vw, 46vw"
+              alt="Comerciante presenta sus productos en un mercado"
+              priority
+            />
+            <Sticker />
+          </div>
+        </section>
+
+        {/* ── Del producto a la promoción ───────────────────────────────── */}
+        <section className={styles.steps} aria-label="Cómo funciona">
+          <div>
+            <strong>01 · Define</strong>
+            Tu producto o servicio, el descuento y la vigencia.
+          </div>
+          <div>
+            <strong>02 · Publica</strong>
+            Imagen lista para Instagram, WhatsApp o sticker QR imprimible.
+          </div>
+          <div>
+            <strong>03 · Mide</strong>
+            Visualizaciones, cupones obtenidos y canjes registrados.
+          </div>
+        </section>
+
+        {/* ── Dos recorridos comerciales ────────────────────────────────── */}
+        <section className={styles.journeys} aria-label="Dos formas de empezar">
+          <div className={styles.journeyHead}>
+            <h2>Dos formas de empezar</h2>
+            <p className={styles.lead}>
+              Con tienda online o sin ella, EcoCupon convierte tu oferta en una
+              promoción lista para compartir.
+            </p>
+          </div>
+
+          <div className={styles.journeyGrid}>
+            {/* Con ecommerce */}
+            <article className={styles.journeyCard}>
+              <header className={styles.journeyCardHead}>
+                <span className={styles.journeyTag + " " + styles.journeyTagEco}>
+                  Con tienda online
+                </span>
+                <h3>Importa tu catálogo y promociona</h3>
+                <p>
+                  Conecta Jumpseller y selecciona el producto que quieres
+                  promocionar. EcoCupon autocompleta nombre, imagen y precio.
+                </p>
+              </header>
+              <ol className={styles.journeyList}>
+                {withEcommerce.map((step, i) => (
+                  <Step key={i} n={i + 1} text={step} />
+                ))}
+              </ol>
+              <footer className={styles.journeyCardFoot}>
+                <Link className="eco-btn eco-btn--primary" href="/auth/registro">
+                  Conectar mi tienda
+                </Link>
+                <Link className="eco-btn eco-btn--quiet" href="/integraciones">
+                  Ver integraciones →
+                </Link>
+              </footer>
+            </article>
+
+            {/* Sin ecommerce */}
+            <article className={styles.journeyCard + " " + styles.journeyCardAlt}>
+              <header className={styles.journeyCardHead}>
+                <span className={styles.journeyTag + " " + styles.journeyTagQr}>
+                  Sin tienda online
+                </span>
+                <h3>Crea tu oferta desde cero</h3>
+                <p>
+                  Sube una foto de tu producto o servicio, describe el beneficio
+                  y EcoCupon genera el cupón con QR listo para compartir.
+                </p>
+              </header>
+              <ol className={styles.journeyList}>
+                {withoutEcommerce.map((step, i) => (
+                  <Step key={i} n={i + 1} text={step} />
+                ))}
+              </ol>
+              <footer className={styles.journeyCardFoot}>
+                <Link className="eco-btn eco-btn--primary" href="/auth/registro">
+                  Crear mi cupón gratis
+                </Link>
+                <Link className="eco-btn eco-btn--quiet" href="/cuponera">
+                  Ver ejemplos →
+                </Link>
+              </footer>
+            </article>
+          </div>
+        </section>
+
+        {/* ── Canales y difusión ───────────────────────────────────────── */}
+        <section className={styles.channels} aria-label="Canales de difusión">
+          <div className={styles.channelsText}>
+            <h2>Llega a tus clientes donde estén</h2>
+            <p>
+              Publica directamente en Instagram, comparte por WhatsApp o imprime
+              un sticker QR para tu local. Cada canal registra sus propias
+              métricas de visualización y canje.
+            </p>
+            <div className={styles.actions}>
+              <Link className="eco-btn eco-btn--primary" href="/auth/registro">
+                Empezar ahora
+              </Link>
+              <Link className="eco-btn eco-btn--quiet" href="/planes">
+                Ver planes →
+              </Link>
+            </div>
+          </div>
+          <ul className={styles.channelList}>
+            {[
+              { label: "Instagram", detail: "Publicación directa con imagen del cupón", icon: "📸" },
+              { label: "WhatsApp", detail: "Mensaje con imagen y enlace al cupón", icon: "💬" },
+              { label: "Sticker QR", detail: "Imprimible para vitrinas y embalajes", icon: "🏷️" },
+              { label: "Omnisend", detail: "Email marketing con eventos de canje", icon: "📧" },
+            ].map(({ label, detail, icon }) => (
+              <li key={label} className={styles.channelItem}>
+                <span className={styles.channelIcon}>{icon}</span>
+                <div>
+                  <strong>{label}</strong>
+                  <span>{detail}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* ── Casos de uso ──────────────────────────────────────────────── */}
+        <section className={styles.uses}>
+          <h2>Promociones para cada tipo de negocio</h2>
+          <div className={styles.grid}>
+            {uses.map(([title, body, href]) => (
+              <Link key={title} href={href}>
+                <strong>{title} ↗</strong>
+                {body}
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* ── CTA final ────────────────────────────────────────────────── */}
+        <section className={styles.bottom}>
+          <h2>Con tienda online o sin ella, empieza con una oferta.</h2>
+          <p>
+            El cliente puede obtener el cupón sin compartir su email. Si acepta
+            recibir novedades del comercio, EcoCupon registra el consentimiento
+            y puede enviar el contacto autorizado a Omnisend.
+          </p>
           <div className={styles.actions}>
-            <Link className="eco-btn eco-btn--primary" href="/auth/registro">Crear mi cuenta gratis</Link>
-            <Link className="eco-btn eco-btn--quiet" href="/integraciones">Ver integraciones</Link>
+            <Link href="/auth/registro">Crear mi cuenta gratis →</Link>
+            <Link href="/integraciones">Ver integraciones →</Link>
+            <Link href="/cuponera">Explorar cupones →</Link>
           </div>
-        </div>
-        <div className="rounded-3xl bg-[#142d24] p-6 text-white sm:p-10">
-          <p className="text-sm font-semibold text-lime-300">DEL PRODUCTO A LA PROMOCIÓN</p>
-          <div className="mt-6 grid gap-3">
-            <div className="rounded-xl bg-white/10 p-4"><strong>01 · Tu producto o servicio</strong><p className="mt-1 text-sm text-white/80">Catálogo conectado o fotografía propia.</p></div>
-            <div className="rounded-xl bg-white/10 p-4"><strong>02 · Tu oferta</strong><p className="mt-1 text-sm text-white/80">Beneficio, vigencia, imagen y destino comercial.</p></div>
-            <div className="rounded-xl bg-lime-200 p-4 text-[#142d24]"><strong>03 · Tu cliente</strong><p className="mt-1 text-sm">Compra en tu tienda o canjea mediante QR.</p></div>
-          </div>
-        </div>
-      </section>
-      <section className={styles.steps} aria-label="Cómo funciona">
-        <div><strong>01 · Crea</strong>Define tu beneficio, vigencia y condiciones.</div>
-        <div><strong>02 · Comparte</strong>Publícalo en Instagram, WhatsApp o con un sticker QR.</div>
-        <div><strong>03 · Fideliza</strong>Registra obtenciones y canjes; sincroniza emails autorizados con Omnisend.</div>
-      </section>
-      <section className={styles.uses}>
-        <h2>Promociones para cada tipo de negocio</h2>
-        <div className={styles.grid}>{uses.map(([title,body,href])=>
-          <Link key={title} href={href}><strong>{title} ↗</strong>{body}</Link>)}</div>
-      </section>
-      <section className={styles.bottom}>
-        <h2>Con tienda online o sin ella, empieza con una oferta.</h2>
-        <p>El cliente puede solicitar el cupón sin compartir su email. Si acepta recibir novedades del comercio, Ecocupon registra el consentimiento y puede enviar el contacto autorizado a Omnisend. Social Capture de Omnisend es una opción avanzada de pago.</p>
-        <div className={styles.actions}>
-          <Link href="/auth/registro">Crear mi cuenta gratis →</Link>
-          <Link href="/integraciones">Ver integraciones opcionales →</Link>
-          <Link href="/cuponera">Explorar cupones →</Link>
-        </div>
-      </section>
-    </main>
-    <EcoFooter/>
-  </EcoPage>
+        </section>
+      </main>
+      <EcoFooter />
+    </EcoPage>
+  )
 }
