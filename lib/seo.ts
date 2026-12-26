@@ -120,7 +120,7 @@ export function websiteJsonLd() {
   }
 }
 
-export function softwareApplicationJsonLd() {
+export function softwareApplicationJsonLd(prices?: { instagram: number; jumpseller: number }) {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -131,31 +131,26 @@ export function softwareApplicationJsonLd() {
     url: SITE_URL,
     inLanguage: 'es-CL',
     description:
-      'Crea promociones comerciales con imagen, cupón y QR. Publícalas en Instagram con Publora y mide resultados desde tu panel.',
+      'Crea promociones comerciales con imagen, cupón y QR. Comparte la publicidad y consulta visitas y canjes desde tu panel.',
     publisher: { '@id': ORGANIZATION_ID },
-    offers: [
+    ...(prices ? { offers: [
       {
         '@type': 'Offer',
         name: 'Instagram',
-        price: '9900',
+        price: String(prices.instagram),
         priceCurrency: 'CLP',
-        description: 'Creación de piezas gráficas, cupones y publicación social en Instagram con Publora. 50 cupones al mes. Valor mensual más IVA.',
+        url: SITE_URL + '/precios',
+        description: 'Importe mensual configurado. Publicidad y promociones con QR.',
       },
       {
         '@type': 'Offer',
         name: 'Jumpseller',
-        price: '29900',
+        price: String(prices.jumpseller),
         priceCurrency: 'CLP',
-        description: 'Todo lo del plan Instagram más conexión con catálogo Jumpseller y cupones por producto. Cupones ilimitados. Valor mensual más IVA.',
+        url: SITE_URL + '/precios',
+        description: 'Importe mensual configurado. Catálogo conectado y promociones.',
       },
-      {
-        '@type': 'Offer',
-        name: 'Agencia',
-        price: '59900',
-        priceCurrency: 'CLP',
-        description: 'Gestión de promociones para múltiples comercios con panel de agencia. Consultar disponibilidad. Valor mensual más IVA.',
-      },
-    ],
+    ] } : {}),
   }
 }
 
