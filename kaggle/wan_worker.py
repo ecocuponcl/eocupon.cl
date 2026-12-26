@@ -24,20 +24,21 @@ Dependencias ya presentes en el notebook:
   - Pillow    (incluido con imageio-ffmpeg entorno)
 
 Variables de entorno requeridas (configurar como Secrets en Kaggle):
-  ECOCUPON_API_URL     https://eocupon.cl  (sin trailing slash)
+  ECOCUPON_API_URL     URL HTTPS del entorno aislado (sin trailing slash)
   VIDEO_WORKER_KEY     clave compartida con el servidor
   SUPABASE_URL         URL del proyecto Supabase
   SUPABASE_PUBLISHABLE_KEY clave pública de Supabase
 
 Uso:
   python wan_worker.py           # ejecuta una ronda y sale
-  python wan_worker.py --loop    # bucle hasta que no haya jobs
+  python wan_worker.py --wait-seconds 300  # espera acotada, procesa máximo un job
 """
 
 import argparse
 import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -95,20 +96,23 @@ def api_headers() -> dict:
 
 def send_heartbeat() -> None:
     """Registra un latido para que el servidor sepa que hay worker operativo."""
-    try:
-        requests.post(
-            f"{API_URL}/api/creative/video/heartbeat",
-            headers=api_headers(), timeout=15,
-        )
-    except Exception as exc:
-        print(f"[worker] Latido no enviado: {exc}", flush=True)
+    response = requests.post(
+        f"{API_URL}/api/creative/video/heartbeat",
+        headers=api_headers(), timeout=15, allow_redirects=False,
+    )
+    response.raise_for_status()
+    if response.status_code != 200 or response.json().get("ok") is not True:
+        raise RuntimeError("El servidor no confirmó el latido")
 
 def start_heartbeat_thread(interval: int = 60):
     import threading
     def loop():
         while True:
-            send_heartbeat()
             time.sleep(interval)
+            try:
+                send_heartbeat()
+            except Exception:
+                print("[worker] Latido no confirmado por el servidor.", flush=True)
     thread = threading.Thread(target=loop, daemon=True, name="ecocupon-heartbeat")
     thread.start()
     return thread
@@ -133,12 +137,13 @@ def report_done(job_id: str, video_path: str):
 
 def report_fail(job_id: str, error: str):
     try:
-        requests.post(
+        response = requests.post(
             f"{API_URL}/api/creative/video/{job_id}/fail",
             headers=api_headers(),
             json={"error": error[:400]},
             timeout=30,
         )
+        response.raise_for_status()
     except Exception as e:
         print(f"[warn] No se pudo reportar fallo del job {job_id}: {e}")
 
@@ -307,7 +312,7 @@ def upload_video(job: dict, mp4_path: str) -> str:
 
 # ── Proceso de un job ─────────────────────────────────────────────────────────
 
-def process_job(job: dict) -> None:
+def process_job(job: dict) -> bool:
     job_id   = job["id"]
     prompt   = job.get("prompt", "")
     params   = job.get("params") or {}
@@ -345,51 +350,63 @@ def process_job(job: dict) -> None:
 
             report_done(job_id, storage_path)
             print(f"[job {job_id}] ✅ Done", flush=True)
+            return True
 
         except Exception as exc:
             print(f"[job {job_id}] ❌ Error: {exc}", flush=True)
             report_fail(job_id, str(exc))
+            return False
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(description="Wan 2.2 Worker para Ecocupon")
-    parser.add_argument("--loop", action="store_true", help="Bucle hasta que no haya jobs")
-    parser.add_argument("--poll-interval", type=int, default=10, help="Segundos entre polls (--loop)")
+    parser.add_argument("--loop", action="store_true", help="Bucle continuo hasta interrupción")
+    parser.add_argument("--poll-interval", type=int, default=10, help="Segundos entre polls")
+    parser.add_argument("--wait-seconds", type=int, default=0, help="Espera máxima por el primer job sin --loop")
     args = parser.parse_args()
+    if args.wait_seconds < 0 or args.poll_interval < 1:
+        parser.error("wait-seconds debe ser >= 0 y poll-interval >= 1")
 
     print(f"[worker] Worker ID: {WORKER_ID}", flush=True)
     print(f"[worker] API: {API_URL}", flush=True)
 
-    # El servidor solo acepta trabajos mientras reciba latidos de este worker.
-    start_heartbeat_thread()
-    send_heartbeat()
-
+    # No anunciar disponibilidad antes de verificar motor y herramientas.
     engine = _detect_engine()
+    if engine == "wan" and not CKPT_DIR.is_dir():
+        raise RuntimeError("No se encontró el checkpoint Wan2.2")
+    for binary in ("ffmpeg", "ffprobe"):
+        if not shutil.which(binary):
+            raise RuntimeError(f"Falta {binary}")
     print(f"[worker] Motor detectado: {engine}", flush=True)
     if engine == "wan":
         print(f"[worker] Wan dir: {WAN_DIR}", flush=True)
     else:
         print(f"[worker] Wan2GP dir: {WAN2GP_DIR}", flush=True)
 
+    # Si el servidor rechaza el latido inicial, no tomar trabajos.
+    send_heartbeat()
+    start_heartbeat_thread()
     rounds = 0
+    deadline = time.monotonic() + args.wait_seconds
     while True:
         job = claim_job()
         if not job:
             print(f"[worker] No hay jobs en cola.", flush=True)
-            if not args.loop:
-                break
-            print(f"[worker] Esperando {args.poll_interval}s...", flush=True)
-            time.sleep(args.poll_interval)
+            if not args.loop and time.monotonic() >= deadline:
+                print("[worker] No se recibió ningún job de prueba.", flush=True)
+                return 2 if args.wait_seconds else 0
+            wait = args.poll_interval if args.loop else min(args.poll_interval, max(0, deadline - time.monotonic()))
+            print(f"[worker] Esperando {wait:.1f}s...", flush=True)
+            time.sleep(wait)
             continue
 
-        process_job(job)
+        success = process_job(job)
         rounds += 1
 
         if not args.loop:
-            break
-
-    print(f"[worker] Procesados {rounds} jobs. Saliendo.", flush=True)
+            print(f"[worker] Procesados {rounds} jobs. Saliendo.", flush=True)
+            return 0 if success else 1
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
