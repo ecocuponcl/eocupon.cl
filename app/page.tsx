@@ -25,7 +25,7 @@ const withEcommerce = [
   "Selecciona el producto que quieres promocionar",
   "Define el descuento, la vigencia y las condiciones",
   "Genera la imagen publicitaria y compártela",
-  "El cliente llega directamente a tu tienda",
+  "El cliente abre la promoción en EcoCupon y puede continuar a tu tienda",
 ]
 
 const withoutEcommerce = [
@@ -33,7 +33,7 @@ const withoutEcommerce = [
   "Escribe el nombre, la descripción y el beneficio",
   "EcoCupon genera un cupón con código QR",
   "Comparte en Instagram, WhatsApp o imprime el sticker",
-  "El cliente canjea el QR en ecocupon.cl",
+  "El cliente abre el cupón y tu comercio valida el canje",
 ]
 
 // ── Casos de uso ─────────────────────────────────────────────────────────────
@@ -96,8 +96,8 @@ export default function HomePage() {
               <Link className="eco-btn eco-btn--primary" href="/auth/registro">
                 Crear mi cuenta gratis
               </Link>
-              <Link className="eco-btn eco-btn--quiet" href="/cuponera">
-                Explorar cupones →
+              <Link className="eco-btn eco-btn--quiet" href="/integraciones#asistentes">
+                Conectar mi asistente →
               </Link>
             </div>
           </div>
@@ -135,7 +135,7 @@ export default function HomePage() {
             <h2>Dos formas de empezar</h2>
             <p className={styles.lead}>
               Con tienda online o sin ella, EcoCupon convierte tu oferta en una
-              promoción lista para compartir.
+              promoción lista para compartir. Si vendes por otros canales, puedes usar tu catálogo sincronizado en Jumpseller o cargar tus propios datos y fotos.
             </p>
           </div>
 
@@ -149,7 +149,7 @@ export default function HomePage() {
                 <h3>Importa tu catálogo y promociona</h3>
                 <p>
                   Conecta Jumpseller y selecciona el producto que quieres
-                  promocionar. EcoCupon autocompleta nombre, imagen y precio.
+                  promocionar. EcoCupon autocompleta los datos del catálogo y conserva la referencia a su foto.
                 </p>
               </header>
               <ol className={styles.journeyList}>
@@ -201,7 +201,7 @@ export default function HomePage() {
           <div className={styles.channelsText}>
             <h2>Llega a tus clientes donde estén</h2>
             <p>
-              Publica directamente en Instagram, comparte por WhatsApp o imprime
+              Comparte tu publicidad en Instagram, WhatsApp o imprime
               un sticker QR para tu local. Consulta las visualizaciones y los canjes
               registrados por cada cupón.
             </p>
@@ -216,10 +216,10 @@ export default function HomePage() {
           </div>
           <ul className={styles.channelList}>
             {[
-              { label: "Instagram", detail: "Publicación directa con imagen del cupón", icon: "📸" },
+              { label: "Instagram", detail: "Imagen publicitaria lista para compartir", icon: "📸" },
               { label: "WhatsApp", detail: "Enlace al cupón para compartir", icon: "💬" },
               { label: "Sticker QR", detail: "Imprimible para vitrinas y embalajes", icon: "🏷️" },
-              { label: "Omnisend", detail: "Email marketing con eventos de canje", icon: "📧" },
+              { label: "Enlace", detail: "Abre la promoción desde cualquier canal", icon: "🔗" },
             ].map(({ label, detail, icon }) => (
               <li key={label} className={styles.channelItem}>
                 <span className={styles.channelIcon}>{icon}</span>
