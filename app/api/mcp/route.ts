@@ -46,7 +46,7 @@ export async function POST(req:Request) {
       nextStep:"Para crear publicidad, abre la plataforma y elige un producto, una foto o un servicio.",
       platformUrl:SITE_URL,
       availableActions:[{name:"list_public_coupons",label:"Ver promociones públicas"}],
-      commercialActions:["Promocionar un producto","Crear publicidad desde una foto","Crear un video promocional","Administrar mis cupones"],
+      commercialActions:["Promocionar un producto","Crear publicidad desde una foto","Administrar mis cupones"],
       commercialActionsAvailableViaMcp:false,
       integrationsUrl:SITE_URL+"/integraciones"
     }
