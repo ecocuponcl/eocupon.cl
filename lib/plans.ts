@@ -30,6 +30,10 @@ export interface PlanLimits {
   jumpseller: boolean
   /** Publicación social mediante la infraestructura de Publora. */
   publishing: boolean
+  /** Acceso al servidor MCP privado con asistentes externos (Claude, Codex). */
+  assistantMcp: boolean
+  /** Lectura del catálogo conectado (Jumpseller) para crear promociones. */
+  catalogAccess: boolean
   /** Administración de comercios gestionados (Publora Agency). Pendiente. */
   agencyWorkspace: boolean
 }
@@ -46,6 +50,8 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
     instagram: false,
     jumpseller: false,
     publishing: false,
+    assistantMcp: false,
+    catalogAccess: false,
     agencyWorkspace: false,
   },
   pro: {
@@ -56,6 +62,8 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
     instagram: true,
     jumpseller: false,
     publishing: true,
+    assistantMcp: true,
+    catalogAccess: false,
     agencyWorkspace: false,
   },
   business: {
@@ -66,6 +74,8 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
     instagram: true,
     jumpseller: true,
     publishing: true,
+    assistantMcp: true,
+    catalogAccess: true,
     agencyWorkspace: false,
   },
   agencia: {
@@ -76,6 +86,8 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
     instagram: true,
     jumpseller: true,
     publishing: true,
+    assistantMcp: true,
+    catalogAccess: true,
     agencyWorkspace: false,
   },
 }

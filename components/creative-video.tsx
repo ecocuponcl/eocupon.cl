@@ -164,7 +164,6 @@ export function CreativeVideo({ couponId }: { couponId: string }) {
           )}
           {job.status === "done" && (
             <div className="flex flex-col gap-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- video preview */}
               <video
                 className="rounded w-full"
                 controls

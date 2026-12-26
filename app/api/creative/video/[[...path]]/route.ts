@@ -21,6 +21,7 @@ import {
   failVideoJob,
   getVideoJob,
   getVideoSignedUrl,
+  recordWorkerHeartbeat,
   verifyWorkerKey,
   prepareVideoUpload,
   type VideoParams,
@@ -45,6 +46,7 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
   // ── CSRF básico para todas las rutas de sesión ─────────────────────────────
   const isWorkerRoute =
     (get && seg0 === "next") ||
+    (post && seg0 === "heartbeat") ||
     (post && seg0 && (seg1 === "done" || seg1 === "fail"))
   if (!isWorkerRoute && post && req.headers.get("origin") !== new URL(req.url).origin) {
     fail(403)
@@ -52,11 +54,21 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
 
   // ── Rutas del worker (autenticadas por VIDEO_WORKER_KEY) ───────────────────
 
-  // GET /api/creative/video/next
+  // POST /api/creative/video/heartbeat — latido de worker activo
+  if (post && seg0 === "heartbeat" && !seg1) {
+    verifyWorkerKey(req)
+    const workerId = req.headers.get("x-worker-id")
+    if (!workerId || workerId.length > 128) fail(400, "Identificador de trabajador inválido")
+    await recordWorkerHeartbeat(workerId)
+    return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } })
+  }
+
+  // GET /api/creative/video/next — el worker renueva su latido al consultar
   if (get && seg0 === "next") {
     verifyWorkerKey(req)
     const workerId = req.headers.get("x-worker-id")
     if (!workerId || workerId.length > 128) fail(400, "Identificador de trabajador inválido")
+    await recordWorkerHeartbeat(workerId)
     const job = await claimNextVideoJob(workerId)
     if (!job) return new Response(null, { status: 204 })
     // Nunca devuelve image_b64 vacío — lo suprimimos si es null para ahorrar payload

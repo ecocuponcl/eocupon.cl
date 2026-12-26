@@ -24,20 +24,21 @@ Dependencias ya presentes en el notebook:
   - Pillow    (incluido con imageio-ffmpeg entorno)
 
 Variables de entorno requeridas (configurar como Secrets en Kaggle):
-  ECOCUPON_API_URL     https://eocupon.cl  (sin trailing slash)
+  ECOCUPON_API_URL     URL HTTPS del entorno aislado (sin trailing slash)
   VIDEO_WORKER_KEY     clave compartida con el servidor
   SUPABASE_URL         URL del proyecto Supabase
   SUPABASE_PUBLISHABLE_KEY clave pública de Supabase
 
 Uso:
   python wan_worker.py           # ejecuta una ronda y sale
-  python wan_worker.py --loop    # bucle hasta que no haya jobs
+  python wan_worker.py --wait-seconds 300  # espera acotada, procesa máximo un job
 """
 
 import argparse
 import base64
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,8 +73,12 @@ SUPABASE_URL  = os.environ["SUPABASE_URL"]
 SUPABASE_KEY  = os.environ["SUPABASE_PUBLISHABLE_KEY"]
 WORKER_ID     = "kaggle-" + str(os.getpid()) + "-" + __import__("uuid").uuid4().hex
 
+# Rutas del notebook oficial (generate.py + checkpoint)
 WAN_DIR  = Path("/kaggle/working/Wan2.2")
 CKPT_DIR = Path("/kaggle/working/Wan2.2-TI2V-5B")
+
+# Rutas del notebook Wan2GP (wgp.py + modelo descargado en el primer uso)
+WAN2GP_DIR = Path("/kaggle/working/Wan2GP")
 
 # ── Supabase ───────────────────────────────────────────────────────────────────
 
@@ -88,6 +93,29 @@ def api_headers() -> dict:
         "x-worker-id": WORKER_ID,
         "Content-Type": "application/json",
     }
+
+def send_heartbeat() -> None:
+    """Registra un latido para que el servidor sepa que hay worker operativo."""
+    response = requests.post(
+        f"{API_URL}/api/creative/video/heartbeat",
+        headers=api_headers(), timeout=15, allow_redirects=False,
+    )
+    response.raise_for_status()
+    if response.status_code != 200 or response.json().get("ok") is not True:
+        raise RuntimeError("El servidor no confirmó el latido")
+
+def start_heartbeat_thread(interval: int = 60):
+    import threading
+    def loop():
+        while True:
+            time.sleep(interval)
+            try:
+                send_heartbeat()
+            except Exception:
+                print("[worker] Latido no confirmado por el servidor.", flush=True)
+    thread = threading.Thread(target=loop, daemon=True, name="ecocupon-heartbeat")
+    thread.start()
+    return thread
 
 def claim_job() -> dict | None:
     """Obtiene el siguiente job en cola. Devuelve None si no hay."""
@@ -109,43 +137,120 @@ def report_done(job_id: str, video_path: str):
 
 def report_fail(job_id: str, error: str):
     try:
-        requests.post(
+        response = requests.post(
             f"{API_URL}/api/creative/video/{job_id}/fail",
             headers=api_headers(),
             json={"error": error[:400]},
             timeout=30,
         )
+        response.raise_for_status()
     except Exception as e:
         print(f"[warn] No se pudo reportar fallo del job {job_id}: {e}")
 
 # ── Generación de video ────────────────────────────────────────────────────────
 
-def generate_video(prompt: str, image_path: str | None, params: dict, out_path: str) -> None:
-    """Llama a generate.py del notebook existente. No instala ni modifica nada."""
-    size       = params.get("size", "1280*704")
-    num_frames = str(params.get("num_frames", 65))
+# El worker soporta dos motores según el notebook disponible:
+#   MOTOR 1 — generate.py (Wan2.2 oficial, notebook T4×2 original)
+#     Requiere: WAN_DIR/generate.py + pesos en CKPT_DIR
+#   MOTOR 2 — wgp.py --process (Wan2GP headless, notebook P100 trackeado)
+#     Requiere: WAN2GP_DIR/wgp.py + modelo descargado en el primer uso
+#
+# Se selecciona automáticamente según qué directorio existe en el entorno.
 
-    cmd = [
-        sys.executable, "generate.py",
-        "--task",               "ti2v-5B",
-        "--size",               size,
-        "--ckpt_dir",           str(CKPT_DIR),
-        "--offload_model",      "True",
-        "--convert_model_dtype",
-        "--t5_cpu",
-        "--frame_num",          num_frames,
-        "--prompt",             prompt,
-        "--save_file",          out_path,
-    ]
+def _detect_engine() -> str:
+    """Devuelve 'wgp' si está el repo Wan2GP, 'wan' si está el generate.py oficial."""
+    if (WAN2GP_DIR / "wgp.py").exists():
+        return "wgp"
+    if (WAN_DIR / "generate.py").exists():
+        return "wan"
+    raise RuntimeError(
+        "No se encontró ningún motor de video. "
+        f"Esperado Wan2GP en {WAN2GP_DIR} o generate.py en {WAN_DIR}. "
+        "Ejecuta primero las celdas de instalación del notebook."
+    )
+
+
+def _build_wgp_queue_json(prompt: str, image_path: str | None, params: dict, out_dir: str) -> str:
+    """Genera el JSON de cola que wgp.py --process entiende para TI2V-5B."""
+    size = params.get("size", "1280x704")
+    # wgp usa 'x' como separador; el worker puede recibir '*' del campo params
+    size = size.replace("*", "x")
+    video_length = params.get("num_frames", 65)
+
+    task: dict = {
+        "params": {
+            "model_type": "ti2v_2_2",
+            "prompt": prompt,
+            "resolution": size,
+            "video_length": video_length,
+            "num_inference_steps": params.get("num_inference_steps", 30),
+            "guidance_scale": params.get("guidance_scale", 5.0),
+        }
+    }
     if image_path:
-        cmd += ["--image", image_path]
+        task["params"]["image_start"] = image_path
 
-    print(f"[wan] Ejecutando: {' '.join(cmd[:6])} ...", flush=True)
-    result = subprocess.run(cmd, cwd=str(WAN_DIR), capture_output=False, text=True, timeout=5400)
-    if result.returncode != 0:
-        raise RuntimeError(f"generate.py terminó con código {result.returncode}")
+    queue_path = os.path.join(out_dir, "job_queue.json")
+    with open(queue_path, "w") as f:
+        import json as _json
+        _json.dump([task], f)
+    return queue_path
+
+
+def generate_video(prompt: str, image_path: str | None, params: dict, out_path: str) -> None:
+    """Genera el video usando el motor disponible en el entorno del notebook."""
+    engine = _detect_engine()
+
+    if engine == "wan":
+        # Motor original: generate.py (notebook T4×2)
+        size       = params.get("size", "1280*704")
+        num_frames = str(params.get("num_frames", 65))
+        cmd = [
+            sys.executable, "generate.py",
+            "--task",                "ti2v-5B",
+            "--size",                size,
+            "--ckpt_dir",            str(CKPT_DIR),
+            "--offload_model",       "True",
+            "--convert_model_dtype",
+            "--t5_cpu",
+            "--frame_num",           num_frames,
+            "--prompt",              prompt,
+            "--save_file",           out_path,
+        ]
+        if image_path:
+            cmd += ["--image", image_path]
+        print(f"[wan] Ejecutando generate.py ...", flush=True)
+        result = subprocess.run(cmd, cwd=str(WAN_DIR), capture_output=False, text=True, timeout=5400)
+        if result.returncode != 0:
+            raise RuntimeError(f"generate.py terminó con código {result.returncode}")
+
+    else:
+        # Motor Wan2GP: wgp.py --process <queue.json> (notebook P100 trackeado)
+        out_dir = str(Path(out_path).parent)
+        queue_path = _build_wgp_queue_json(prompt, image_path, params, out_dir)
+        cmd = [
+            sys.executable, "wgp.py",
+            "--process",    queue_path,
+            "--output-dir", out_dir,
+            "--profile",    "4",
+            "--attention",  "sdpa",
+            "--quantize-transformer", "True",
+        ]
+        print(f"[wgp] Ejecutando wgp.py --process {queue_path} ...", flush=True)
+        result = subprocess.run(cmd, cwd=str(WAN2GP_DIR), capture_output=False, text=True, timeout=5400)
+        if result.returncode != 0:
+            raise RuntimeError(f"wgp.py --process terminó con código {result.returncode}")
+
+        # wgp.py guarda el video en out_dir con nombre autogenerado; renombramos al path esperado.
+        candidates = sorted(Path(out_dir).glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+        candidates = [c for c in candidates if c.resolve() != Path(out_path).resolve()]
+        if not candidates:
+            raise RuntimeError(f"wgp.py no produjo ningún MP4 en {out_dir}")
+        Path(candidates[0]).rename(out_path)
+        print(f"[wgp] Video guardado como {out_path}", flush=True)
+
     if not Path(out_path).exists():
-        raise RuntimeError(f"generate.py no produjo el archivo: {out_path}")
+        raise RuntimeError(f"El motor de video no produjo el archivo esperado: {out_path}")
 
 # ── Composición del anuncio (texto + QR del cupón) ───────────────────────────
 
@@ -207,7 +312,7 @@ def upload_video(job: dict, mp4_path: str) -> str:
 
 # ── Proceso de un job ─────────────────────────────────────────────────────────
 
-def process_job(job: dict) -> None:
+def process_job(job: dict) -> bool:
     job_id   = job["id"]
     prompt   = job.get("prompt", "")
     params   = job.get("params") or {}
@@ -245,48 +350,63 @@ def process_job(job: dict) -> None:
 
             report_done(job_id, storage_path)
             print(f"[job {job_id}] ✅ Done", flush=True)
+            return True
 
         except Exception as exc:
             print(f"[job {job_id}] ❌ Error: {exc}", flush=True)
             report_fail(job_id, str(exc))
+            return False
 
 # ── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
     parser = argparse.ArgumentParser(description="Wan 2.2 Worker para Ecocupon")
-    parser.add_argument("--loop", action="store_true", help="Bucle hasta que no haya jobs")
-    parser.add_argument("--poll-interval", type=int, default=10, help="Segundos entre polls (--loop)")
+    parser.add_argument("--loop", action="store_true", help="Bucle continuo hasta interrupción")
+    parser.add_argument("--poll-interval", type=int, default=10, help="Segundos entre polls")
+    parser.add_argument("--wait-seconds", type=int, default=0, help="Espera máxima por el primer job sin --loop")
     args = parser.parse_args()
+    if args.wait_seconds < 0 or args.poll_interval < 1:
+        parser.error("wait-seconds debe ser >= 0 y poll-interval >= 1")
 
     print(f"[worker] Worker ID: {WORKER_ID}", flush=True)
     print(f"[worker] API: {API_URL}", flush=True)
-    print(f"[worker] Wan dir: {WAN_DIR}", flush=True)
 
-    if not WAN_DIR.exists():
-        print(f"[error] No se encontró el repo Wan2.2 en {WAN_DIR}. Ejecuta primero las celdas de instalación.")
-        sys.exit(1)
-    if not CKPT_DIR.exists():
-        print(f"[error] No se encontraron los pesos en {CKPT_DIR}. Ejecuta primero la celda de descarga.")
-        sys.exit(1)
+    # No anunciar disponibilidad antes de verificar motor y herramientas.
+    engine = _detect_engine()
+    if engine == "wan" and not CKPT_DIR.is_dir():
+        raise RuntimeError("No se encontró el checkpoint Wan2.2")
+    for binary in ("ffmpeg", "ffprobe"):
+        if not shutil.which(binary):
+            raise RuntimeError(f"Falta {binary}")
+    print(f"[worker] Motor detectado: {engine}", flush=True)
+    if engine == "wan":
+        print(f"[worker] Wan dir: {WAN_DIR}", flush=True)
+    else:
+        print(f"[worker] Wan2GP dir: {WAN2GP_DIR}", flush=True)
 
+    # Si el servidor rechaza el latido inicial, no tomar trabajos.
+    send_heartbeat()
+    start_heartbeat_thread()
     rounds = 0
+    deadline = time.monotonic() + args.wait_seconds
     while True:
         job = claim_job()
         if not job:
             print(f"[worker] No hay jobs en cola.", flush=True)
-            if not args.loop:
-                break
-            print(f"[worker] Esperando {args.poll_interval}s...", flush=True)
-            time.sleep(args.poll_interval)
+            if not args.loop and time.monotonic() >= deadline:
+                print("[worker] No se recibió ningún job de prueba.", flush=True)
+                return 2 if args.wait_seconds else 0
+            wait = args.poll_interval if args.loop else min(args.poll_interval, max(0, deadline - time.monotonic()))
+            print(f"[worker] Esperando {wait:.1f}s...", flush=True)
+            time.sleep(wait)
             continue
 
-        process_job(job)
+        success = process_job(job)
         rounds += 1
 
         if not args.loop:
-            break
-
-    print(f"[worker] Procesados {rounds} jobs. Saliendo.", flush=True)
+            print(f"[worker] Procesados {rounds} jobs. Saliendo.", flush=True)
+            return 0 if success else 1
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

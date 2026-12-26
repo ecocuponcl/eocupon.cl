@@ -3,6 +3,7 @@ import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { JsonLd } from "@/components/json-ld"
+import { FLOW_PLANS } from "@/lib/flow"
 import { trialCampaignLimit, trialPilotRestricted } from "@/lib/trial/config"
 import { trialPath } from "@/lib/trial/navigation"
 import {
@@ -15,23 +16,26 @@ import {
 export const metadata = pageMetadata({
   title: "Planes y precios",
   description:
-    "Planes de Ecocupon para comercios: Instagram, Jumpseller y Agencia, con cupones y publicación social incluida.",
+    "Planes de EcoCupon.cl para comercios y agencias: promociones, publicidad con QR, catálogos conectados y acceso mediante asistentes.",
   path: "/precios",
 })
+
+const formatClp = (amount: number) => "$" + amount.toLocaleString("es-CL")
 
 const plans = [
   {
     name: "Instagram",
-    description: "Crea promociones y publícalas en redes",
-    price: "$9.000",
-    suffix: "/mes + IVA",
-    note: "7 días de prueba al registrarte, sin tarjeta",
+    description: "Crea promociones y compártelas en redes",
+    price: formatClp(FLOW_PLANS.pro.mensual!.amount),
+    suffix: "/mes",
+    note: "Prueba temporal sin tarjeta según disponibilidad.",
     features: [
       "Creación de contenido promocional",
       "Piezas gráficas y cupones con QR",
       "Enlaces compartibles por WhatsApp",
-      "Publicación social con Publora",
-      "Estado de cada publicación",
+      "Descarga de publicidad para compartir en redes",
+      "Visualizaciones y canjes registrados",
+      "Acceso con asistentes externos (MCP)",
     ],
     cta: "Suscribirme",
     href: "/dashboard/cuenta",
@@ -41,16 +45,17 @@ const plans = [
   {
     name: "Jumpseller",
     description: "Tu ecommerce conectado a la promoción",
-    price: "$29.900",
-    suffix: "/mes + IVA",
+    price: formatClp(FLOW_PLANS.business.mensual!.amount),
+    suffix: "/mes",
     note: "",
     features: [
       "Todo lo del plan Instagram",
       "Conexión con Jumpseller",
       "Catálogo sincronizado",
       "Cupones asociados a productos",
-      "Publicación con Publora incluida",
-      "Seguimiento de publicaciones",
+      "Piezas gráficas con foto del catálogo",
+      "Difusión manual con imagen y enlace",
+      "Seguimiento de visitas y canjes",
     ],
     cta: "Suscribirme",
     href: "/dashboard/cuenta",
@@ -59,18 +64,18 @@ const plans = [
   },
   {
     name: "Agencia",
-    description: "Gestión promocional para varios comercios",
+    description: "Marketing asistido por IA para agencias y varios comercios",
     price: "$59.900",
-    suffix: "/mes + IVA",
-    note: "",
+    suffix: "/mes (referencia)",
+    note: "Precio de referencia. Plan en preparación, sujeto a certificación del espacio multicomercio.",
     features: [
-      "Todo lo del plan Jumpseller",
-      "Panel para administrar comercios",
-      "Publicaciones por comercio",
-      "Separación de datos y permisos",
-      "Acompañamiento personalizado",
+      "Base promocional del plan Jumpseller",
+      "En preparación: gestión de varios comercios con permisos separados",
+      "En preparación: coordinación de asistentes y conectores MCP",
+      "En preparación: análisis de visibilidad y oportunidades",
+      "En preparación: informes comerciales por cliente",
     ],
-    cta: "Consultar disponibilidad",
+    cta: "Consultar piloto Agencia",
     href: "https://wa.me/56979540471?text=Hola,%20me%20interesa%20el%20plan%20Agencia%20de%20Ecocupon",
     external: true,
     featured: false,
@@ -105,7 +110,7 @@ export default function PreciosPage() {
   ) : faq
   return (
     <EcoPage>
-      <JsonLd data={softwareApplicationJsonLd()} />
+      <JsonLd data={softwareApplicationJsonLd({ instagram: FLOW_PLANS.pro.mensual!.amount, jumpseller: FLOW_PLANS.business.mensual!.amount })} />
       <JsonLd data={faqJsonLd(visibleFaq)} />
       <JsonLd
         data={breadcrumbJsonLd([
@@ -123,7 +128,7 @@ export default function PreciosPage() {
                 Planes y precios
               </h1>
               <p className="eco-lead">
-                Elige el plan para tu negocio. Todos incluyen cupones con imagen, código y QR.
+                Elige Instagram o Jumpseller según tu negocio. Agencia está en preparación. No ofrecemos un plan gratuito permanente.
               </p>
             </div>
 
@@ -176,6 +181,42 @@ export default function PreciosPage() {
                 </div>
               ))}
             </div>
+
+            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Instagram y Jumpseller corresponden a la configuración de suscripción mensual. Confirma el total y su tratamiento tributario antes de contratar. Agencia es una referencia comercial sin cobro automático habilitado.</p>
+
+            <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
+              <h2 className="eco-h2">Uso con asistentes externos</h2>
+              <p className="eco-lead">
+                Los planes pagados incluyen acceso al servidor MCP comercial para consultar tu cuenta,
+                catálogo autorizado y promociones desde clientes compatibles como Claude Code y Codex CLI.
+                Creative se usa desde el panel hasta certificar sus herramientas remotas.
+                El complemento de ChatGPT está en preparación; su disponibilidad en el directorio no está confirmada.
+              </p>
+              <p className="eco-plan__note">
+                La composición automática de piezas no consume IA. Puedes usar tus propias herramientas
+                para crear o importar imágenes; sus posibles costos son independientes del plan.
+                La generación de imágenes con IA está sujeta a disponibilidad, plan y saldo.
+                La publicación automatizada y el video requieren certificación separada.
+              </p>
+              <p className="eco-plan__note">
+                Si vendes en Mercado Libre, Falabella, Google u otros canales, también puedes
+                preparar una promoción manual con los datos y la imagen que aportes.
+                La sincronización directa de catálogo incluida corresponde a Jumpseller.
+              </p>
+            </div>
+
+            <section id="agencia" className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }} aria-labelledby="agencia-title">
+              <h2 id="agencia-title" className="eco-h2">Agencia: de la investigación a los resultados</h2>
+              <p className="eco-lead">Nuestra próxima etapa para agencias y profesionales de marketing: preparar campañas para distintos comercios y coordinar herramientas externas desde un asistente autorizado.</p>
+              <ul className="eco-plan__list">
+                <li>Investigar mercados y oportunidades mediante herramientas de búsqueda.</li>
+                <li>Analizar visibilidad de sitios y contenidos con Google Search Console.</li>
+                <li>Consultar tráfico y conversiones configuradas con Google Analytics.</li>
+                <li>Relacionar estos indicadores con las promociones y canjes de cada comercio.</li>
+              </ul>
+              <p className="eco-plan__note">Hoja de ruta, no prestación contratada: los conectores externos requieren autorización y compatibilidad propias; pueden tener costos independientes. No incluye todavía un panel multiempresa certificado ni informes automáticos. Las métricas de visitas y canjes no equivalen a ventas confirmadas.</p>
+              <div><Link className="eco-btn" href="/integraciones#agencia">Conocer el recorrido de Agencia →</Link></div>
+            </section>
 
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">¿Eres municipio, operador, marca o empresa?</h2>

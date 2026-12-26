@@ -7,6 +7,7 @@ import { CouponCard } from "@/components/coupon-card"
 import { DashboardCouponShare } from "@/components/dashboard-coupon-share"
 import { couponSharingData } from "@/lib/coupon-sharing"
 import { SITE_URL } from "@/lib/site-url"
+import { effectivePlan, limitsFor } from "@/lib/plans"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, Plus, Search, Filter } from "lucide-react"
 import { Input } from "@/components/ui/input"
@@ -32,6 +33,7 @@ export default function MisCuponesPage() {
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [catalogAllowed, setCatalogAllowed] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -43,17 +45,27 @@ export default function MisCuponesPage() {
         return
       }
 
-      const { data, error } = await supabase
-        .from("coupons")
-        .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, expires_campaign_at, views, shares_count, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
+      const [couponsResult, profileResult] = await Promise.all([
+        supabase
+          .from("coupons")
+          .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, expires_campaign_at, views, shares_count, created_at")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("profiles")
+          .select("plan_type, trial_ends_at, plan_ends_at")
+          .eq("id", user.id)
+          .single(),
+      ])
 
-      if (error) {
+      if (couponsResult.error) {
         setError("No pudimos cargar tus cupones. Intenta recargar la página.")
-      } else if (data) {
-        setCoupons(data)
+      } else if (couponsResult.data) {
+        setCoupons(couponsResult.data)
       }
+      const profile = profileResult.data
+      const plan = effectivePlan(profile?.plan_type, profile?.trial_ends_at, profile?.plan_ends_at)
+      setCatalogAllowed(limitsFor(plan).catalogAccess)
       setLoading(false)
     }
 
@@ -167,7 +179,7 @@ export default function MisCuponesPage() {
                   showActions
                 />
                 {share && <DashboardCouponShare data={share} />}
-                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} />}
+                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} />}
               </div>
             )
           })}

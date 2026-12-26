@@ -19,6 +19,8 @@ import { timingSafeEqual } from "node:crypto"
 
 export const VIDEO_MAX_IMAGE_BYTES = 10 * 1024 * 1024
 export const VIDEO_BUCKET = "creative-private"
+/** Ventana máxima sin latidos para considerar vivo a un worker. */
+export const VIDEO_WORKER_ALIVE_SECONDS = 180
 
 /** Tipos de estado del job */
 export type VideoJobStatus = "queued" | "running" | "done" | "failed"
@@ -63,6 +65,32 @@ export function verifyWorkerKey(req: Request) {
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) fail(401)
 }
 
+/** Registra un latido del worker. Sin latidos recientes no se aceptan trabajos. */
+export async function recordWorkerHeartbeat(workerId: string): Promise<void> {
+  const db = createAdminClient()
+  if (!db) fail(503)
+  const { error } = await db.from("video_worker_heartbeats")
+    .upsert({ worker_id: workerId, last_seen: new Date().toISOString() })
+  if (error) fail(503, "No se pudo registrar el latido del worker")
+}
+
+/** Libera trabajos huérfanos: en ejecución sin reportes o en cola sin worker. */
+export async function sweepStaleVideoJobs(): Promise<number> {
+  const db = createAdminClient()
+  if (!db) return 0
+  const { data, error } = await db.rpc("sweep_stale_video_jobs_v1")
+  if (error || typeof data !== "number") return 0
+  return data
+}
+
+/** Indica si existe un worker operativo reportando latidos. */
+export async function videoWorkerAlive(): Promise<boolean> {
+  const db = createAdminClient()
+  if (!db) return false
+  const { data } = await db.rpc("video_worker_alive_v1", { max_age_seconds: VIDEO_WORKER_ALIVE_SECONDS })
+  return data === true
+}
+
 /**
  * Crea un nuevo job de video.
  * Solo acepta un job activo (queued o running) por cupón a la vez.
@@ -94,6 +122,12 @@ export async function createVideoJob(
   const cap = Number(process.env.VIDEO_MONTHLY_LIMIT)
   if (!Number.isSafeInteger(cap) || cap < 1 || cap > 10) fail(503, "Cuota de video sin configurar")
 
+  // Sin un worker operativo no se encola nada: el comercio recibe un error
+  // claro en lugar de un trabajo pendiente indefinidamente.
+  await sweepStaleVideoJobs()
+  if (!(await videoWorkerAlive()))
+    fail(503, "El servicio de video está detenido. Vuelve a intentarlo más tarde.")
+
   const { data: result, error } = await db.rpc("reserve_video_job_v1", {
     p_owner: ownerId, p_coupon: couponId, p_prompt: prompt,
     p_image: imageBuffer ? imageBuffer.toString("base64") : null,
@@ -114,6 +148,9 @@ export async function createVideoJob(
 export async function claimNextVideoJob(workerId: string): Promise<VideoJob | null> {
   const db = createAdminClient()
   if (!db) return null
+
+  // Un worker vivo asume también los trabajos liberados por barridos previos.
+  await sweepStaleVideoJobs()
 
   // Selección atómica: actualiza el primero en cola y lo devuelve
   const { data } = await db

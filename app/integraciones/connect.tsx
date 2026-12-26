@@ -194,11 +194,9 @@ export default function Connect() {
         <b>INTEGRACIONES</b>
         <a href="#asistentes">Asistentes IA y MCP ↓</a>
       </div>
-      <h1>Ecocupon</h1>
+      <h2>Conexiones de tu comercio</h2>
       <p>
-        Convierte productos de tu catálogo en promociones digitales. Jumpseller
-        conserva tus productos y stock; Ecocupon administra los cupones, la
-        difusión y los canjes.
+        Sincroniza tu catálogo si tienes Jumpseller. Tu tienda conserva los productos y el stock; EcoCupon administra la promoción y los canjes.
       </p>
       <ol className={s.flow} aria-label="Flujo de una promoción">
         <li><span>1</span><strong>Conecta</strong><small>Autoriza tu tienda</small></li>
@@ -273,10 +271,10 @@ export default function Connect() {
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
                   : pub
-                    ? "Publica tus cupones en Instagram y otras redes desde Ecocupon, sin salir del panel."
+                    ? "Conexión avanzada para publicación automatizada; pendiente de certificación comercial."
                     : omn
                       ? "Envía eventos de activación y canje a tu cuenta Omnisend respetando el consentimiento."
-                      : "Vincula tu cuenta profesional para publicar cupones y consultar el alcance."}
+                      : "Consulta la conexión de tu cuenta profesional. Para publicidad Creative, descarga y comparte la pieza de forma manual."}
               </p>
 
               {/* Tarjeta conectada */}
@@ -463,7 +461,7 @@ export default function Connect() {
                 ) : (
                   account?.label && account.enabled && planAllows(userPlan, "pro") ? (
                     <button disabled={busy} onClick={() => run("instagram/publish")}>
-                      Publicar imagen en Instagram
+                      Publicar plantilla básica (no Creative)
                     </button>
                   ) : account?.label && !planAllows(userPlan, "pro") ? (
                     <span className={s.inlineGate}>
@@ -526,7 +524,7 @@ export default function Connect() {
           {(data.count > 0 || productSearch.trim().length > 0) && (
             <>
               <h2>Catálogo de la tienda</h2>
-              <p>Selecciona un producto para crear un cupón con el título, precio y descripción precargados, o asócialo a un cupón existente.</p>
+              <p>Selecciona un producto para crear un cupón con el título, precio, descripción y referencia de imagen, o asócialo a un cupón existente. Revisa los datos antes de generar tu publicidad.</p>
               <label className={s.search}>
                 <span>Buscar producto o SKU</span>
                 <input
@@ -540,6 +538,10 @@ export default function Connect() {
               {products.map((p) => (
                 <div className={s.item} key={p.id}>
                   <div>
+                    {p.image_url && /^https:\/\//i.test(p.image_url) && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.image_url} alt={p.title} width={84} height={84} loading="lazy" referrerPolicy="no-referrer" style={{ objectFit: "contain", borderRadius: 8, marginBottom: 6 }} />
+                    )}
                     <strong>{p.title}</strong>
                     <br />
                     {p.sku || p.variant || "Producto"} · Precio{" "}

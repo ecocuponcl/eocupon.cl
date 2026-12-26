@@ -112,7 +112,8 @@ export default function NewPasswordPage() {
           <CardDescription>Crea una contraseña nueva para tu cuenta</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleUpdate}>
+          {/* method="post": sin hidratación la nueva clave no viaja por GET. */}
+          <form method="post" action="/auth/nueva-contraseña" onSubmit={handleUpdate}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="new-password">Nueva contraseña</FieldLabel>

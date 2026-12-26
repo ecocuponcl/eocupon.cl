@@ -35,17 +35,14 @@ jobs:
       - name: Creative render regression (local fixture, no provider)
         run: node --experimental-strip-types scripts/test-creative-render.mjs
 
+      - name: Creative QR decode regression (real decoder, local fixture)
+        run: node --experimental-strip-types --test tests/creative-qr.test.mjs tests/creative.test.mjs
+
   e2e:
     runs-on: ubuntu-latest
-    # Solo se ejecuta si hay secretos de staging configurados en el repo.
-    # En forks y PRs externos, los secretos no están disponibles y el job se salta.
-    # Configurar en GitHub → Settings → Secrets and variables → Actions:
-    #   STAGING_NEXT_PUBLIC_SUPABASE_URL
-    #   STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY
-    #   STAGING_SUPABASE_SERVICE_ROLE_KEY
-    #   STAGING_E2E_USER_EMAIL
-    #   STAGING_E2E_USER_PASSWORD
-    #   STAGING_E2E_COUPON_ID
+    # Este job levanta Supabase CLI local, provisiona usuarios y cupones de prueba
+    # y ejecuta la suite completa. No depende de secretos externos de staging.
+    # Corre en todos los PRs internos y en push a main.
     if: >
       github.event_name == 'push' ||
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
@@ -65,89 +62,143 @@ jobs:
       - name: Instalar dependencias
         run: pnpm install --frozen-lockfile
 
-      # Si no hay secretos de staging, la suite no puede correr: se omite en vez
-      # de fallar (varios tests necesitan Supabase real). Configura los secretos
-      # STAGING_* para activarla.
-      - name: Comprobar secretos de staging
-        id: staging
-        env:
-          STAGING_URL: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_URL }}
-          STAGING_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-        run: |
-          if [ -n "$STAGING_URL" ] && [ -n "$STAGING_KEY" ]; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Sin secretos STAGING_*; se omite la suite E2E."
-          fi
+      - name: Instalar Supabase CLI
+        uses: supabase/setup-cli@v3.2.0
+        with:
+          version: "2.x"
 
       - name: Instalar Playwright Chromium
-        if: steps.staging.outputs.ok == 'true'
         run: npx playwright install chromium --with-deps
 
-      - name: Build (staging)
-        if: steps.staging.outputs.ok == 'true'
+      # ── Supabase local ────────────────────────────────────────────────────
+      - name: Iniciar Supabase local
+        run: |
+          supabase start
+          # Capturar los valores generados para los pasos siguientes
+          ANON_KEY=$(supabase status --output env | grep ANON_KEY | cut -d= -f2- | tr -d '"')
+          API_URL=$(supabase status --output env | grep API_URL | cut -d= -f2- | tr -d '"')
+          DB_URL=$(supabase status --output env | grep DB_URL | cut -d= -f2- | tr -d '"')
+          SVC_KEY=$(supabase status --output env | grep SERVICE_ROLE_KEY | cut -d= -f2- | tr -d '"')
+          echo "LOCAL_ANON_KEY=$ANON_KEY"       >> "$GITHUB_ENV"
+          echo "LOCAL_API_URL=$API_URL"         >> "$GITHUB_ENV"
+          echo "LOCAL_DB_URL=$DB_URL"           >> "$GITHUB_ENV"
+          echo "LOCAL_SVC_KEY=$SVC_KEY"         >> "$GITHUB_ENV"
+          echo "LOCAL_ANON_KEY=$ANON_KEY"       >> "$GITHUB_OUTPUT"
+          echo "LOCAL_API_URL=$API_URL"         >> "$GITHUB_OUTPUT"
+          echo "Supabase local arrancado: $API_URL"
+        id: supa
+
+      # ── Provisionar usuario y cupón de prueba ─────────────────────────────
+      - name: Provisionar datos de prueba
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SVC: ${{ env.LOCAL_SVC_KEY }}
+          SUPABASE_API: ${{ env.LOCAL_API_URL }}
+        run: |
+          # Crear usuario QA con email confirmado
+          RESP=$(curl -sf -X POST "$SUPABASE_API/auth/v1/admin/users" \
+            -H "apikey: $SUPABASE_SVC" \
+            -H "Authorization: Bearer $SUPABASE_SVC" \
+            -H "Content-Type: application/json" \
+            -d '{"email":"qa@test.local","password":"TestPass2026!","email_confirm":true}')
+          QA_UID=$(echo "$RESP" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).id))')
+          echo "QA_UID=$QA_UID" >> "$GITHUB_ENV"
+
+          # Provisionar perfil y cupón
+          DB_URL=$(supabase status --output env | grep DIRECT_URL | cut -d= -f2- | tr -d '"')
+          [ -z "$DB_URL" ] && DB_URL="postgresql://postgres:postgres@localhost:54322/postgres"
+
+          psql "$DB_URL" -c "
+            INSERT INTO public.profiles (id,plan_type,business_name,rut)
+            VALUES ('$QA_UID','pro','Comercio QA','12345678-9')
+            ON CONFLICT (id) DO UPDATE SET plan_type='pro',business_name='Comercio QA';
+          "
+
+          psql "$DB_URL" -c "
+            INSERT INTO public.coupons (user_id,title,business_name,coupon_code,discount_percentage,is_public,redemption_period)
+            VALUES ('$QA_UID','Cupón QA Test','Comercio QA','QA-TEST-2026',25,true,'unlimited')
+            ON CONFLICT DO NOTHING;
+          "
+
+          # Capturar el UUID del cupón
+          QA_COUPON=$(psql "$DB_URL" -tA -c "SELECT id FROM public.coupons WHERE user_id='$QA_UID' AND coupon_code='QA-TEST-2026';")
+          echo "QA_COUPON_ID=$QA_COUPON" >> "$GITHUB_ENV"
+          echo "QA_UID=$QA_UID, QA_COUPON_ID=$QA_COUPON"
+
+      # ── Build con Supabase local ───────────────────────────────────────────
+      - name: Build (Supabase local)
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.LOCAL_API_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.LOCAL_ANON_KEY }}
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
         run: pnpm build
 
-      - name: Ejecutar suite E2E (sin credenciales)
-        if: steps.staging.outputs.ok == 'true'
+      # ── Ejecutar suite E2E ─────────────────────────────────────────────────
+      - name: Ejecutar suite E2E (Supabase local, sin secretos externos)
+        id: pruebas
         env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.LOCAL_API_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.LOCAL_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.LOCAL_SVC_KEY }}
           NEXT_PUBLIC_SITE_URL: http://localhost:3000
-          # E2E_USER_EMAIL y E2E_USER_PASSWORD se leen del entorno para tests con sesión
-          E2E_USER_EMAIL: ${{ secrets.STAGING_E2E_USER_EMAIL }}
-          E2E_USER_PASSWORD: ${{ secrets.STAGING_E2E_USER_PASSWORD }}
-          E2E_COUPON_ID: ${{ secrets.STAGING_E2E_COUPON_ID }}
+          E2E_USER_EMAIL: qa@test.local
+          E2E_USER_PASSWORD: TestPass2026!
+          E2E_COUPON_ID: ${{ env.QA_COUPON_ID }}
         run: |
-          # Levantar el servidor Next.js apuntando al staging
           pnpm start &
           SERVER_PID=$!
-          sleep 5
-
-          # Verificar que el servidor levantó
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/ > /dev/null && break
+            sleep 2
+          done
           curl -sf http://localhost:3000/ > /dev/null || (echo "Server failed to start" && exit 1)
 
-          # Ejecutar los tests (fixtures sin credenciales siempre pasan;
-          # fixtures con credenciales se saltan si las variables no están)
           PLAYWRIGHT_BASE_URL=http://localhost:3000 npx playwright test \
             e2e/acceso-login.spec.ts \
             e2e/login-invalido.spec.ts \
+            e2e/login-sin-fuga.spec.ts \
             e2e/validacion-registro.spec.ts \
             e2e/cuponera-publica.spec.ts \
             e2e/cupon-publico.spec.ts \
             e2e/proteccion-dashboard.spec.ts \
             e2e/activacion-cupon.spec.ts \
+            e2e/recorrido-sin-ecommerce.spec.ts \
             e2e/google-oauth.spec.ts \
             e2e/recuperacion-correo-inexistente.spec.ts \
             e2e/confirmacion-correo.spec.ts \
-            --reporter=list
+            --reporter=list,html
 
-          kill $SERVER_PID || true
+      - name: Resumen E2E
+        if: always()
+        run: |
+          echo "### E2E (Supabase local) — ${{ steps.pruebas.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "QA_UID: $QA_UID · QA_COUPON_ID: $QA_COUPON_ID" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Subir reporte de Playwright
-        if: failure() && steps.staging.outputs.ok == 'true'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
 
+      - name: Detener Supabase local
+        if: always()
+        run: supabase stop --no-backup
+
   e2e-pagos:
     runs-on: ubuntu-latest
-    # E2E de suscripciones contra Flow Sandbox y Supabase staging. Sin esos
-    # secretos el job no ejecuta pruebas: avisa y termina en verde.
+    # E2E de suscripciones contra Flow Sandbox y Supabase staging.
+    # Sin secretos completos falla el preflight y no se ejecutan pruebas.
     # Secretos necesarios:
     #   STAGING_NEXT_PUBLIC_SUPABASE_URL
     #   STAGING_NEXT_PUBLIC_SUPABASE_ANON_KEY
     #   STAGING_SUPABASE_SERVICE_ROLE_KEY
     #   STAGING_E2E_USER_EMAIL / STAGING_E2E_USER_PASSWORD
     #   FLOW_E2E_API_KEY / FLOW_E2E_SECRET_KEY  (llaves de Sandbox)
+    if: >
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     needs: verify
     steps:
       - uses: actions/checkout@v4
@@ -173,14 +224,20 @@ jobs:
           FLOW_KEY: ${{ secrets.FLOW_E2E_API_KEY }}
           FLOW_SECRET: ${{ secrets.FLOW_E2E_SECRET_KEY }}
           E2E_USER: ${{ secrets.STAGING_E2E_USER_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.STAGING_E2E_USER_PASSWORD }}
         run: |
           if [ -z "$URL_STAGING" ] || [ -z "$ANON_STAGING" ] || [ -z "$SR_STAGING" ] \
-             || [ -z "$FLOW_KEY" ] || [ -z "$FLOW_SECRET" ] || [ -z "$E2E_USER" ]; then
+             || [ -z "$FLOW_KEY" ] || [ -z "$FLOW_SECRET" ] || [ -z "$E2E_USER" ] || [ -z "$E2E_PASSWORD" ]; then
             echo "listo=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Suite de pagos omitida: faltan secretos de staging o de Flow Sandbox."
-          else
-            echo "listo=true" >> "$GITHUB_OUTPUT"
+            echo "### Pagos: NO EJECUTADO — faltan secretos de staging o Flow Sandbox" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Falta configuración completa; suite de pagos no ejecutada."
+            exit 1
           fi
+          if [[ "$URL_STAGING" == *vwjdfyljacoxwabtfoco* ]]; then
+            echo "::error::Staging apunta a producción; ejecución prohibida."
+            exit 1
+          fi
+          echo "listo=true" >> "$GITHUB_OUTPUT"
 
       - name: Instalar Playwright Chromium
         if: steps.entorno.outputs.listo == 'true'
@@ -195,6 +252,7 @@ jobs:
         run: pnpm build
 
       - name: Ejecutar E2E de pagos
+        id: pruebas
         if: steps.entorno.outputs.listo == 'true'
         env:
           E2E_STAGING: "1"
@@ -215,19 +273,21 @@ jobs:
         run: |
           pnpm start > /tmp/app.log 2>&1 &
           SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do
             curl -sf http://localhost:3000/ > /dev/null && break
             sleep 2
           done
           curl -sf http://localhost:3000/ > /dev/null || (echo "El servidor no levantó" && exit 1)
 
-          npx playwright test e2e/pago-suscripcion.spec.ts --reporter=list
-          EXIT=$?
-          kill $SERVER_PID || true
-          exit $EXIT
+          npx playwright test e2e/pago-suscripcion.spec.ts --reporter=list,html
+
+      - name: Resumen pagos
+        if: always() && steps.entorno.outputs.listo == 'true'
+        run: echo "### E2E pagos (Sandbox) — ${{ steps.pruebas.outcome }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Subir reporte de Playwright
-        if: failure() && steps.entorno.outputs.listo == 'true'
+        if: always() && steps.entorno.outputs.listo == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-pagos

@@ -5,6 +5,8 @@
 | Componente | Archivo | Estado |
 |---|---|---|
 | Migración SQL (tabla `video_jobs`) | `supabase/migrations/20261222100000_video_jobs.sql` | ✅ Listo |
+| Reservas y límites de video | `supabase/migrations/20261225123000_video_reservations.sql` | ✅ Listo |
+| Heartbeat del worker | `supabase/migrations/20261226120000_video_worker_heartbeat.sql` | ✅ Listo |
 | Servicio de jobs | `lib/creative/video-jobs.ts` | ✅ Listo |
 | API de video | `app/api/creative/video/[[...path]]/route.ts` | ✅ Listo |
 | Worker del notebook | `kaggle/wan_worker.py` | ✅ Listo |
@@ -25,8 +27,9 @@ Usuario → Creative (tab Video)
   ← { status, hasVideo }
 
 Notebook Kaggle (wan_worker.py)
+  → POST /api/creative/video/heartbeat (latido cada 60 s)
   → GET /api/creative/video/next    (toma job, status=running)
-  ← { job, image_b64 }
+  ← { job, image_b64, upload }
   
   → python generate.py --task ti2v-5B ...  (Wan 2.2 TI2V)
   → ffmpeg overlay (QR del cupón + texto)
@@ -140,4 +143,9 @@ El notebook usa T4×2 (30 GB VRAM total). Con `--offload_model True --t5_cpu`:
 - Planes, precios, integraciones: sin cambios
 - El notebook de Kaggle: solo se añade una celda; las celdas de instalación y generación existentes no se modifican
 
-El notebook usa un token de subida de duración limitada al archivo del trabajo; no necesita `service_role`. La cuota mensual debe ser entre 1 y 10 por comercio. El worker debe estar activo y contar con GPU y pesos antes de habilitar video. No se ha probado la generación Wan en producción con este cambio.
+El notebook usa un token de subida de duración limitada al archivo del trabajo; no necesita `service_role`. La cuota mensual debe ser entre 1 y 10 por comercio. No se ha probado la generación Wan en producción con este cambio.
+
+## Estado actual (iteración 02)
+
+- **Video deshabilitado**: `VIDEO_ENABLED=false` y `NEXT_PUBLIC_VIDEO_ENABLED=false` hasta una prueba real aprobada. Sin latidos de worker recientes, `reserve_video_job_v1` rechaza nuevos trabajos con 503 y `sweep_stale_video_jobs_v1` libera los huérfanos.
+- Notebook trackeado y sanitizado en `kaggle/wan2-2-ti2v-5b-kaggle-p100.ipynb`. Usa WanGP (UI Gradio) en P100, no el árbol `Wan2.2/generate.py` que requiere `wan_worker.py`: esa incompatibilidad y el runbook operativo completo están en `docs/runbooks/kaggle-worker-video.md`.
