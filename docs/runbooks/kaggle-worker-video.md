@@ -42,20 +42,15 @@ Flujo del worker:
 1. `POST /api/creative/video/heartbeat` — latido del worker (cada 60 s).
 2. `GET /api/creative/video/next` — toma el siguiente job `queued` y lo
    marca `running`; también renueva el latido.
-3. `generate.py --task ti2v-5B ...` — video base.
+3. Motor detectado (`generate.py` o `wgp.py --process`) — video base.
 4. `ffmpeg` — superpone marca, oferta y QR del cupón (`kaggle/wan_worker.py`).
 5. Subida del MP4 a Supabase Storage (bucket `creative-private`) mediante la
    URL de subida firmada entregada junto al job; sin `service_role`.
 6. `POST /api/creative/video/:id/done|fail` — cierra el job.
 
-### Incompatibilidad documentada (bloqueo real)
+### Compatibilidad adaptada, pendiente de ejecución GPU real
 
-`wan_worker.py` exige `Wan2.2/generate.py` y un checkpoint en
-`/kaggle/working/Wan2.2-TI2V-5B`. El notebook P100 trackeado usa WanGP
-(`wgp.py`, UI Gradio) y **no** instala ese árbol de directorios. Antes de
-habilitar video hay que o bien usar el notebook T4×2 original referido en
-`docs/video-wan22.md`, o adaptar `wan_worker.py` para invocar la API de
-WanGP. No se contrató infraestructura alternativa en esta iteración.
+La iteración 02.1 añadió detección de `wgp.py` y `generate.py`, además de una cola JSON para el modo headless de Wan2GP. La iteración 02.2 verificó por pruebas simuladas el preflight y latido inicial, pero **no validó la invocación del modelo en una P100**. Las estructuras de cola y argumentos aún deben contrastarse con la versión instalada y un MP4 de prueba real. No se contrató infraestructura alternativa.
 
 ## Heartbeat
 
@@ -70,12 +65,11 @@ WanGP. No se contrató infraestructura alternativa en esta iteración.
 
 ## Arrancar, detener y verificar
 
-Arrancar (en el notebook con entorno compatible):
+Arrancar exclusivamente en staging aislado siguiendo [la celda revisada](../../kaggle/notebook_cell_worker.py). No usar dominio, clave u host de producción; un preview no garantiza una base aislada. No insertar jobs mediante SQL. Copiar el worker del mismo commit y configurar los secretos de staging en Kaggle.
 
 ```bash
-# secrets Kaggle: ECOCUPON_API_URL, VIDEO_WORKER_KEY,
-# SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
-python wan_worker.py --loop --poll-interval 30
+# Ejecuta como máximo un job y espera hasta 300 s por el primero.
+python wan_worker.py --wait-seconds 300 --poll-interval 10
 ```
 
 Detener: interrumpir la celda; al perderse los latidos, el servidor deja de
