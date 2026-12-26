@@ -163,7 +163,7 @@ Aprobadas (sin mocks como evidencia comercial):
 | Recuperación en build de producción: envío hidratado y pantalla neutra «Revisa tu correo» | OK |
 | Google OAuth en build de producción: llamada a `/auth/v1/authorize` con `provider=google` y `redirect_to` a `/auth/callback` | OK |
 | Endpoints sin sesión: `balance` 401; `photos`/`imports`/`generations` POST 403 (CSRF/origen antes de autenticar); video 404 con flags apagados | OK |
-| Descarga de la pieza final y asociación imagen→cupón | cubierta por la ruta `pieces/:id/download` (persistida del RC1) y por la fila `creative_photos(coupon_id)` creada en cada fuente nueva; la generación end-to-end autenticada queda en CI con staging (ver bloqueos) |
+| Descarga de la pieza final y asociación imagen→cupón | cubierta por la ruta `pieces/:id/download` (persistida del RC1) y por la fila `creative_photos(coupon_id)` creada en cada fuente nueva; la generación end-to-end autenticada queda pendiente de evidencia en staging (ver bloqueos) |
 
 Fallidas durante la sesión, con causa y resolución evidenciadas:
 
@@ -213,9 +213,9 @@ procedimiento de reconciliación del historial (`supabase migration repair` de
 las tres versiones) queda documentado paso a paso en
 `docs/runbooks/migraciones-procedimiento.md` y pendiente de autorización.
 
-## 10. Imágenes reales generadas
+## 10. PNG de prueba generados
 
-Artefactos PNG producidos por la composición local (sin IA), disponibles para
+Artefactos PNG producidos por la composición local (sin IA), con fixture geométrico, no una fotografía comercial. Demuestran dimensiones y QR, no calidad publicitaria. Disponibles para
 revisión en `docs/reports/iteration-02-assets/`:
 
 | Archivo | Bytes |
@@ -247,11 +247,7 @@ y compara carácter a carácter con el enlace de canje.
   en estado `success`, URL
   `https://ecocupon-g8n7ql9qz-ecocupon.vercel.app` (creado 2026-12-26T17:38:57Z;
   el check «Vercel» del PR pasó con «Deployment has completed»).
-- **CI del mismo run** (`actions/runs/51983844883`): `verify` success
-  (incluye lint, tipos, build, regresión de render y la nueva regresión de
-  decodificación de QR), `e2e` success y `e2e-pagos` success — suite Playwright
-  ejecutada contra staging con las credenciales autorizadas del CI, incluyendo
-  `e2e/login-sin-fuga.spec.ts`.
+- **CI del mismo run** (`actions/runs/51983844883`): `verify` success (lint, tipos, build, render y QR). **Corrección de auditoría 02.2:** los jobs `e2e` y `e2e-pagos` concluyeron success pero sus pasos de instalación de Chromium, build staging, ejecución y reporte fueron omitidos. No hay ejecución autenticada ni de pagos acreditada por este run. `e2e/login-sin-fuga.spec.ts` tampoco estaba en la lista de CI; se incluyó en `e712e2b`.
 - Bloqueos pendientes:
   1. Prueba pagada controlada de `gpt-image-2` sin credenciales autorizadas
      (sección 5): costo, duración y resultado quedan sin medir.
