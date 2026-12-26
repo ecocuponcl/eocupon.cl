@@ -1,37 +1,25 @@
 import { ImageResponse } from "next/og"
 import QRCode from "qrcode"
+import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 
 // Genera la imagen del cupón de forma determinista y gratuita (sin IA externa).
 // El nuevo Fluid Compute de Vercel corre en Node.js; next/og funciona en este runtime.
 export const dynamic = "force-dynamic"
 
-// Allowlist de hosts para el logo. El logo siempre vive en Supabase Storage
-// (bucket `logos`, público). Restringir el fetch a esos hosts evita SSRF
-// (p. ej. http://169.254.169.254/ metadata de cloud, o IPs internas).
-function isAllowedLogoHost(raw: string): boolean {
-  try {
-    const u = new URL(raw)
-    if (u.protocol !== "https:") return false
-    const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
-      ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
-      : ""
-    const allowed = ["supabase.co", supabaseHost].filter(Boolean)
-    return allowed.some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`))
-  } catch {
-    return false
-  }
-}
-
 const MAX_LOGO_BYTES = 5 * 1024 * 1024
 
 // Descarga una imagen remota y la embebe como data URL para que Satori la
 // renderice sin depender del fetch de imágenes remotas (evita problemas de CORS).
-// Solo acepta hosts de Supabase Storage y rechaza respuestas no imagen o
-// demasiado grandes.
+// Solo acepta hosts de Supabase Storage (bucket logos) y rechaza redirecciones,
+// respuestas no imagen o demasiado grandes.
 async function toDataUrl(url: string | null): Promise<string | null> {
-  if (!url || !isAllowedLogoHost(url)) return null
+  if (!url || !isAllowedSupabaseLogoUrl(url)) return null
   try {
-    const res = await fetch(url, { cache: "no-store" })
+    const res = await fetch(url, {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    })
     if (!res.ok) return null
     const len = Number(res.headers.get("content-length") || 0)
     if (len > MAX_LOGO_BYTES) return null

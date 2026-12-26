@@ -1,3 +1,4 @@
+import { createClient as createAnonClient } from "@supabase/supabase-js"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { SITE_URL } from "@/lib/site-url"
@@ -5,6 +6,8 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { aiBackground, fingerprint, formats, hash, localBackground, normalize, publishable, render } from "./renderer"
 import { readEffectivePlan } from "@/lib/plan-gate"
 import type { PlanType } from "@/lib/plans"
+import { validateSupabaseJwtClaims } from "@/lib/oauth/security"
+import { assertPublicHttpsUrl } from "@/lib/security/url.mjs"
 
 function fail(status:number, error="Recurso no disponible"):never {
   throw Response.json({error},{status})
@@ -24,14 +27,45 @@ export async function creative(req:Request, path:string[]) {
   if(!db) fail(503)
   const storage = db.storage.from("creative-private")
   const post = req.method==="POST"
-  if(post && req.headers.get("origin")!==new URL(req.url).origin) fail(403)
-  const publicRead = !post && action==="public"
+  const reqOrigin = new URL(req.url).origin
+  const siteOrigin = new URL(SITE_URL).origin
+  const originHeader = req.headers.get("origin")
   const auth = req.headers.get("authorization")
-  const bearer = auth?.startsWith("Bearer ") ? auth.slice(7) : null
+  const bearer = auth?.startsWith("Bearer ") ? auth.slice(7).trim() : null
   if (auth && (!bearer || process.env.ECOCUPON_MCP_ENABLED !== "true")) fail(401)
-  const user = publicRead ? null : bearer
-    ? (await db.auth.getUser(bearer)).data.user
-    : (await (await createClient()).auth.getUser()).data.user
+  // CSRF estricto para sesiones por cookie; con Bearer no se exige Origin (clientes
+  // CLI/MCP no lo envían), pero si llega un Origin ajeno se rechaza igualmente.
+  if (post && !bearer && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
+  if (post && bearer && originHeader !== null && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
+  const publicRead = !post && action==="public"
+  let user = null
+  if (!publicRead) {
+    if (bearer) {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
+      const claims = validateSupabaseJwtClaims(bearer, `${supabaseUrl}/auth/v1`)
+      if (!claims.ok) fail(401, claims.reason)
+      const { data } = await db.auth.getUser(bearer)
+      if (!data.user || data.user.id !== claims.payload.sub) fail(401)
+      if (claims.isOAuthClient) {
+        const anonDb = createAnonClient(
+          supabaseUrl,
+          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          {
+            global: { headers: { Authorization: `Bearer ${bearer}` } },
+            auth: { persistSession: false, autoRefreshToken: false },
+          },
+        )
+        const isChatGPT = claims.payload.client_id === "b708dc2a-b80f-4844-9475-f882802c9efa"
+        const { error: consentError } = isChatGPT
+          ? await anonDb.rpc("mcp_chatgpt_read_v1", { operation: "get_account" })
+          : await anonDb.rpc("mcp_oauth_catalog_v1", { p_provider: "jumpseller", p_offset: 0, p_size: 1 })
+        if (consentError) fail(401, "Consent OAuth revocado o expirado.")
+      }
+      user = data.user
+    } else {
+      user = (await (await createClient()).auth.getUser()).data.user
+    }
+  }
   if(!publicRead && !user) fail(401)
   const owner = user?.id
 
@@ -187,10 +221,11 @@ export async function creative(req:Request, path:string[]) {
     const {data:account}=await db.from("connect_accounts")
       .select("id,provider").eq("id",product.account_id).eq("owner_id",owner).maybeSingle()
     if(!account || account.provider!=="jumpseller") fail(404,"Producto no encontrado en tu catálogo")
-    const url=new URL(product.image_url)
-    if(url.protocol!=="https:") fail(415,"La imagen del catálogo debe servirse por HTTPS")
+    const url = await assertPublicHttpsUrl(product.image_url).catch(() =>
+      fail(415,"La imagen del catálogo debe servirse desde un destino HTTPS público"))
     const response=await fetch(url,{signal:AbortSignal.timeout(30000),redirect:"error"})
-    if(!response.ok || Number(response.headers.get("content-length")||0)>10*1024*1024) fail(415,"No se pudo descargar la imagen del catálogo")
+    const mime = (response.headers.get("content-type") || "").split(";")[0]?.trim().toLowerCase()
+    if(!response.ok || !mime.startsWith("image/") || Number(response.headers.get("content-length")||0)>10*1024*1024) fail(415,"No se pudo descargar la imagen del catálogo")
     const bytes=Buffer.from(await response.arrayBuffer())
     const photoId=await importBytes(bytes,response.headers.get("content-type")||"","catalog",couponId)
     return Response.json({photoId},{status:201})

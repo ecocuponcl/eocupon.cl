@@ -153,7 +153,7 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
   assert("get_account presente", list.json?.result?.tools?.some(t => t.name === "get_account"))
   assert("list_coupons presente", list.json?.result?.tools?.some(t => t.name === "list_coupons"))
   assert("list_catalog presente", list.json?.result?.tools?.some(t => t.name === "list_catalog"))
-  assert("7 herramientas disponibles", list.json?.result?.tools?.length === 7,
+  assert("6 herramientas disponibles", list.json?.result?.tools?.length === 6,
     `tools: ${list.json?.result?.tools?.length}`)
   const expectedAnnotations = {
     "get_account": [
@@ -174,11 +174,6 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
     "create_coupon": [
       false,
       false,
-      true
-    ],
-    "publish_to_instagram": [
-      false,
-      true,
       true
     ],
     "link_jumpseller_product": [
