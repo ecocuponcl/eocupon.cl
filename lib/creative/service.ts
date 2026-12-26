@@ -93,7 +93,7 @@ export async function creative(req:Request, path:string[]) {
         fail(503,uncertain?"Proveedor pendiente de conciliación":"No se completaron los formatos")
       }
     }
-    return Response.json({id:job.id,remaining:job.remaining})
+    return Response.json({id:job.id,remaining:Math.max(0,job.remaining-(job.fresh ? 1 : 0))})
   }
   let pieceId:string|undefined
   if(publicRead) {
