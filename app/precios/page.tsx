@@ -32,6 +32,7 @@ const plans = [
       "Enlaces compartibles por WhatsApp",
       "Publicación social con Publora",
       "Estado de cada publicación",
+      "Acceso con asistentes externos (MCP)",
     ],
     cta: "Suscribirme",
     href: "/dashboard/cuenta",
@@ -49,6 +50,7 @@ const plans = [
       "Conexión con Jumpseller",
       "Catálogo sincronizado",
       "Cupones asociados a productos",
+      "Piezas gráficas con foto del catálogo",
       "Publicación con Publora incluida",
       "Seguimiento de publicaciones",
     ],
@@ -68,6 +70,7 @@ const plans = [
       "Panel para administrar comercios",
       "Publicaciones por comercio",
       "Separación de datos y permisos",
+      "Catálogo y piezas gráficas por comercio",
       "Acompañamiento personalizado",
     ],
     cta: "Consultar disponibilidad",
@@ -175,6 +178,20 @@ export default function PreciosPage() {
                   </div>
                 </div>
               ))}
+            </div>
+
+            <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
+              <h2 className="eco-h2">Uso con asistentes externos</h2>
+              <p className="eco-lead">
+                Los planes pagados incluyen acceso al servidor MCP de Ecocupon para operar tu cuenta
+                desde asistentes verificados como Claude Code y Codex CLI: consultar cupones, crear
+                promociones y preparar piezas gráficas. El conector de ChatGPT sigue en revisión de
+                plataforma y no se ofrece como capacidad contratada.
+              </p>
+              <p className="eco-plan__note">
+                La composición automática de piezas no consume IA. La generación de imágenes con IA
+                se contrata aparte y la generación de video no se ofrece por ahora.
+              </p>
             </div>
 
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>

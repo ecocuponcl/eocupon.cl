@@ -67,9 +67,19 @@ tool("upload_photo","Carga una foto del producto en base64 sin prefijo. Máximo 
   couponId:id,mime:z.enum(["image/png","image/jpeg","image/webp"]),
   base64:z.string().min(4).max(13981016).base64()
 },"generate",({couponId,mime,base64})=>request(creative+"photos/"+couponId,Buffer.from(base64,"base64"),{"Content-Type":mime}))
-tool("generate_creative","Consume una unidad por tres formatos. Reutiliza requestId al reintentar.",{
-  photoId:id,requestId:id
-},"generate",({photoId,requestId})=>request(creative+"generations",{photoId},{"Idempotency-Key":requestId}))
+tool("create_photo_reference","Devuelve una URL de carga firmada para subir la imagen externa directamente a Supabase Storage, sin pasar base64 por el modelo.",{
+  couponId:id
+},"generate",({couponId})=>request(creative+"upload-urls/"+couponId,{}))
+tool("register_import","Registra la imagen ya subida con la URL firmada y la asocia al cupón. Requiere couponId y photoId.",{
+  couponId:id,photoId:id
+},"generate",({couponId,photoId})=>request(creative+"imports/"+photoId+"/complete",{couponId}))
+tool("import_photo","Importa una imagen externa (por ejemplo la generada por el asistente del comercio) en base64 y la asocia al cupón.",{
+  couponId:id,mime:z.enum(["image/png","image/jpeg","image/webp"]),
+  base64:z.string().min(4).max(13981016).base64()
+},"generate",({couponId,mime,base64})=>request(creative+"imports/"+couponId,Buffer.from(base64,"base64"),{"Content-Type":mime}))
+tool("generate_creative","Consume una unidad por tres formatos. mode compose usa composición automática sin IA; mode ai requiere proveedor contratado. Reutiliza requestId al reintentar.",{
+  photoId:id,requestId:id,mode:z.enum(["compose","ai"]).default("compose")
+},"generate",({photoId,requestId,mode})=>request(creative+"generations",{photoId,mode},{"Idempotency-Key":requestId}))
 tool("get_creative","Consulta formatos y estado de una generación.",{generationId:id},null,
   ({generationId})=>request(creative+"generations/"+generationId))
 tool("preview_creative","Devuelve la imagen PNG privada de un formato.",{pieceId:id},null,

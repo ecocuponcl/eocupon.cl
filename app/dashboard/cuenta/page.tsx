@@ -96,10 +96,10 @@ export default async function CuentaPage({
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
             {plan === "business" || plan === "agencia"
-              ? "Cupones ilimitados, catálogo de tienda, logo en el cupón y publicación social con Publora."
+              ? "Cupones ilimitados, catálogo de tienda con piezas gráficas por producto, logo en el cupón, publicación social con Publora y acceso con asistentes externos."
               : plan === "pro"
-                ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes, logo en el cupón y publicación social con Publora.`
-                : "Con el plan Instagram: 50 cupones al mes, logo en el cupón y publicación social con Publora."}
+                ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes, logo en el cupón, publicación social con Publora y acceso con asistentes externos.`
+                : "Con el plan Instagram: 50 cupones al mes, logo en el cupón, publicación social con Publora y acceso con asistentes externos."}
           </p>
 
           {planActive || plan === "business" || plan === "agencia" ? null : (

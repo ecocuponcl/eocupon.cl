@@ -58,7 +58,10 @@ export default function LoginPage() {
           <CardDescription>Ingresa tus credenciales para acceder a tu cuenta</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleLogin}>
+          {/* method="post" evita que una falla de hidratación envíe las
+              credenciales por GET: sin JavaScript el navegador haría POST a
+              esta misma ruta (405) en vez de exponerlas en la URL. */}
+          <form method="post" action="/auth/login" onSubmit={handleLogin}>
             <FieldGroup className="gap-3">
               <Field>
                 <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>

@@ -308,3 +308,67 @@ Verificación post-aplicación:
 
 Las filas que la ráfaga dejó en `rate_limit_hits` expiran y se podan solas al
 cabo de una hora (poda oportunista de la RPC); no requieren limpieza manual.
+
+
+---
+
+# Registro 2026-12-26 — iteración 02: `creative_modes` y `video_worker_heartbeat` (aplicadas directo)
+
+## Qué se aplicó y cómo
+
+El CLI quedó inoperativo en esta sesión (`supabase migration list --linked` y
+`db push --dry-run --linked` colgaron hasta agotar el tiempo de espera), así que
+se siguió el atajo ya documentado arriba: ejecutar el SQL del archivo con un
+cliente Postgres directo (`docker run --rm … pgvector/pgvector:pg16 psql …`)
+usando `POSTGRES_URL_NON_POOLING`, con `ON_ERROR_STOP=1` y archivos envueltos en
+`begin; … commit;`. Aplicado y verificado por SQL:
+
+| Archivo | Cambios verificados en la base |
+|---|---|
+| `20261226110000_creative_modes.sql` | `creative_photos.source` (check upload/catalog/import), `creative_generations.mode` (check compose/ai), `reserve_creative` recreada con firma de 7 parámetros (`m text default 'compose'`). |
+| `20261226120000_video_worker_heartbeat.sql` | Tabla `video_worker_heartbeats` (RLS, service_role), funciones `video_worker_alive_v1(integer)` y `sweep_stale_video_jobs_v1()`, y `reserve_video_job_v1` que rechaza con 503 la creación de jobs sin worker vivo. |
+| `20261226130000_reserve_creative_compat.sql` | Restaura la sobrecarga de 6 parámetros de `reserve_creative` delegando en la de 7 con `'compose'`. |
+
+## Incidente y corrección: firma previa de `reserve_creative`
+
+Durante la aplicación de `creative_modes` se ejecutó también
+`drop` implícito de la firma anterior al recrear la función, y además se eliminó
+manualmente la sobrecarga de 6 parámetros
+(`reserve_creative(uuid,uuid,uuid,uuid,text,integer)`). El código desplegado en
+producción (main) llama exactamente a esa firma
+(`db.rpc("reserve_creative",{u,c,p,k,h,cap})`), de modo que sin la sobrecarga
+esa llamada fallaría con «function public.reserve_creative does not exist».
+
+Corrección aplicada el mismo día: recreación de la sobrecarga de 6 parámetros
+que delega en la de 7 con el modo de composición local (comportamiento previo
+idéntico). Verificación posterior por SQL: ambas firmas coexisten en
+`pg_proc` y `pg_get_function_arguments` muestra
+`u uuid, c uuid, p uuid, k uuid, h text, cap integer` y
+`… cap integer, m text DEFAULT 'compose'::text`. Ninguna otra columna nueva es
+obligatoria sin default, y ningún `select` del código desplegado se ve afectado:
+los INSERT previos siguen funcionando con los defaults `source='upload'` y
+`mode='compose'`.
+
+## Estado del historial y reconciliación pendiente
+
+Las tres versiones nuevas están aplicadas en la base pero **sin fila** en
+`supabase_migrations.schema_migrations` (el CLI colgó antes de poder
+registrarlas), igual que el precedente del 2026-12-20. Procedimiento de
+reconciliación, **a ejecutar solo con autorización expresa** y con backup
+previo anotado:
+
+1. `supabase link --project-ref vwjdfyljacoxwabtfoco` (si la sesión expiró,
+   repetir `supabase login` interactivo).
+2. `supabase migration list --linked` y comparar solo-local vs solo-remoto.
+3. Confirmar por SQL que los objetos de las tres versiones existen
+   (columnas `source`/`mode`, tabla `video_worker_heartbeats`, las cuatro
+   funciones) antes de registrar nada.
+4. `supabase migration repair --status applied 20261226110000 20261226120000 20261226130000 --linked --yes`
+   — solo escribe filas de historial; no ejecuta DDL.
+5. `supabase db push --linked --dry-run` debe responder
+   «Remote database is up to date.» Si lista algo más, parar y revisar antes
+   de cualquier `db push`.
+
+Reversión (sin pérdida de datos): `alter table … drop column` para `source` y
+`mode`, `drop table video_worker_heartbeats`, y restaurar las funciones desde
+sus versiones previas en git.

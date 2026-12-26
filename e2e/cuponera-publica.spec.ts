@@ -12,7 +12,9 @@ test("la cuponera pública carga sin sesión", async ({ page }) => {
   await expect(page.getByRole("banner").getByRole("link", { name: "Ecocupon" })).toBeVisible()
   // El input tiene aria-label explícito, no placeholder como nombre accesible
   await expect(page.getByLabel("Buscar cupones por negocio, título o código")).toBeVisible()
-  await expect(page.getByRole("link", { name: "Iniciar sesión" })).toBeVisible()
+  // Con SiteHeader+SiteFooter compartidos hay dos links "Iniciar sesión"
+  // (cuenta y pie). Verificamos el del header (landmark banner).
+  await expect(page.getByRole("banner").getByRole("link", { name: "Iniciar sesión" })).toBeVisible()
 
   const tarjetas = await page.locator('a[href^="/cupon/"]').count()
   const estaVacia = await page

@@ -106,9 +106,9 @@ const tools = [
   {
     name: "create_coupon",
     description:
-      "Crea un cupón de descuento. Respeta los límites del plan (3/mes Gratis, " +
-      "50/mes Pro, ilimitado Business). Los campos logo_url y loyalty_goal solo " +
-      "están disponibles en Pro o Business; en Gratis serán rechazados.",
+      "Crea un cupón de descuento. Respeta los límites del plan (3/mes sin " +
+      "suscripción, 50/mes Instagram, ilimitado Jumpseller y Agencia). Los campos " +
+      "logo_url y loyalty_goal solo están disponibles en planes pagados.",
     inputSchema: {
       type: "object",
       properties: {
@@ -135,13 +135,13 @@ const tools = [
         },
         logo_url: {
           type: "string",
-          description: "URL del logo en Supabase Storage. Solo Pro/Business.",
+          description: "URL del logo en Supabase Storage. Solo planes pagados.",
         },
         loyalty_goal: {
           type: "integer",
           minimum: 2,
           maximum: 30,
-          description: "Sellos para completar tarjeta de premios. Solo Pro/Business.",
+          description: "Sellos para completar tarjeta de premios. Solo planes pagados.",
         },
         loyalty_prize: {
           type: "string",
@@ -284,13 +284,23 @@ async function toolGetAccount(
       omnisend: true,
     },
     integrations,
+    assistant_access: {
+      // Acceso MCP privado incluido en los planes pagados.
+      enabled: plan !== "free",
+      plan_required: "Instagram o superior",
+      verified_clients: ["Claude Code", "Codex CLI", "servidor stdio local"],
+      pending_approval: ["Conector ChatGPT (en revisión de plataforma)"],
+    },
     creative: {
       image_dashboard_available: process.env.CREATIVE_ENABLED === "true" &&
-        Number(process.env.CREATIVE_MONTHLY_LIMIT) > 0 &&
-        (process.env.CREATIVE_PROVIDER === "demo" || !!(process.env.CREATIVE_PROVIDER_URL && process.env.CREATIVE_PROVIDER_KEY)),
-      video_dashboard_available: process.env.VIDEO_ENABLED === "true" &&
-        !!process.env.VIDEO_WORKER_KEY && Number(process.env.VIDEO_MONTHLY_LIMIT) > 0,
-      generation_via_mcp: false,
+        Number(process.env.CREATIVE_MONTHLY_LIMIT) > 0,
+      composition_local: process.env.CREATIVE_ENABLED === "true",
+      external_import: process.env.CREATIVE_ENABLED === "true" && plan !== "free",
+      catalog_photos: plan === "business" || plan === "agencia",
+      paid_generation_available: process.env.CREATIVE_ENABLED === "true" &&
+        !!(process.env.CREATIVE_PROVIDER_URL && process.env.CREATIVE_PROVIDER_KEY),
+      generation_via_mcp: process.env.ECOCUPON_MCP_ENABLED === "true",
+      video_dashboard_available: false,
       dashboard_url: "https://www.ecocupon.cl/dashboard",
     },
     plan_labels: Object.fromEntries(
@@ -373,11 +383,11 @@ async function toolCreateCoupon(
 
   // Gate de plan: logo
   if (logo_url !== undefined && logo_url !== null && !limits.logo)
-    return toolError("El logo personalizado requiere plan Pro o Business. Tu plan actual es Gratis.")
+    return toolError("El logo personalizado requiere un plan pagado. Tu plan actual es " + PLAN_LIMITS[plan].label + ".")
 
   // Gate de plan: loyalty
   if ((loyalty_goal !== undefined && loyalty_goal !== null) && !limits.loyalty)
-    return toolError("La tarjeta de premios requiere plan Pro o Business. Tu plan actual es Gratis.")
+    return toolError("La tarjeta de premios requiere un plan pagado. Tu plan actual es " + PLAN_LIMITS[plan].label + ".")
 
   // Tokens OAuth (client_id en JWT) usan la RPC security-definer que salta
   // la policy dashboard_session_only. Los gates de plan los aplica el trigger.
@@ -445,8 +455,8 @@ async function toolPublishToInstagram(
 ) {
   if (plan === "free")
     return toolError(
-      "Publicar en Instagram requiere plan Pro o Business. " +
-      "Tu plan actual es Gratis. Actualiza en /dashboard/cuenta.",
+      "Publicar en Instagram requiere el plan Instagram o superior. " +
+      "Tu plan actual es " + PLAN_LIMITS[plan].label + ". Actualiza en /dashboard/cuenta.",
     )
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
   if (!ready("instagram"))
@@ -491,9 +501,9 @@ async function toolLinkJumpsellerProduct(
   productId: string,
   anonDb: any,
 ) {
-  if (plan !== "business")
+  if (plan !== "business" && plan !== "agencia")
     return toolError(
-      "Vincular productos de Jumpseller requiere plan Business. " +
+      "Vincular productos de Jumpseller requiere el plan Jumpseller o Agencia. " +
       `Tu plan actual es ${PLAN_LIMITS[plan].label}. Actualiza en /dashboard/cuenta.`,
     )
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
@@ -589,7 +599,7 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
-      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y ofrece ver cupones, crear una promoción o revisar resultados según sus permisos. No solicites configuración técnica. La creación de imágenes y videos todavía no está expuesta como herramienta de este servidor; no prometas generarlos aquí.",
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y ofrece ver cupones, crear una promoción o revisar resultados según sus permisos. No solicites configuración técnica. El acceso con asistentes externos está incluido en los planes pagados; la generación de video no está disponible y la generación de imágenes con IA solo opera si el comercio la contrata aparte.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
@@ -682,6 +692,26 @@ export async function POST(req: Request) {
   const tool = tools.find((t) => t.name === toolName)
   if (!tool) return err(id, -32602, `Herramienta desconocida: ${toolName}`)
 
+  // ── Plan efectivo: el acceso MCP privado es parte de los planes pagados ────
+  const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
+  const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
+  const TOOL_MINIMUM: Record<string, PlanType> = {
+    list_coupons: "pro",
+    get_coupon_metrics: "pro",
+    create_coupon: "pro",
+    publish_to_instagram: "pro",
+    link_jumpseller_product: "business",
+    list_catalog: "business",
+  }
+  const minimum = TOOL_MINIMUM[toolName]
+  if (minimum && PLAN_RANK[plan] < PLAN_RANK[minimum]) {
+    return ok(id, toolError(
+      "Esta operación requiere el plan " + PLAN_LIMITS[minimum].label +
+      " o superior. Tu plan actual es " + PLAN_LIMITS[plan].label +
+      ". Actualiza en /dashboard/cuenta.",
+    ))
+  }
+
   switch (toolName) {
     case "get_account":
       return ok(id, await toolGetAccount(user.id, anonDb, chatGPT))
@@ -700,7 +730,7 @@ export async function POST(req: Request) {
 
   // Writes: tokens OAuth usan la RPC security-definer (salta dashboard_session_only).
   // Los gates de plan se aplican tanto en el route como en el trigger de BD.
-  const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
+  // `plan` ya quedó resuelto arriba para el gate de acceso MCP.
   let result: ReturnType<typeof toolOk | typeof toolError>
   switch (toolName) {
     case "create_coupon":

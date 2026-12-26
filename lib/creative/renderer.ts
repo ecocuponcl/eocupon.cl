@@ -11,6 +11,8 @@ export type Offer = {
   discount_percentage: number
   is_public: boolean
   expires_campaign_at: string | null
+  /** Precio de referencia del producto promocionado, cuando existe. */
+  price_text?: string | null
 }
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 export const fingerprint = (offer: Offer) =>
@@ -28,18 +30,49 @@ export async function normalize(input: Buffer, mime: string) {
   return image.rotate().resize(1600,1600,{fit:"inside",withoutEnlargement:true}).png().toBuffer()
 }
 
-// Only a generic prompt leaves the server. The original product stays local.
-export async function background(id: string) {
-  if (process.env.CREATIVE_PROVIDER === "demo") {
-    return sharp({create:{width:1080,height:1080,channels:3,background:"#128271"}}).png().toBuffer()
-  }
-  const url = new URL(process.env.CREATIVE_PROVIDER_URL!)
+// Backdrop local derivado de la propia fotografía del producto: recorte,
+// desenfoque y un velo esmeralda. Determinista y sin llamadas externas.
+export async function localBackground(photo: Buffer, height: number) {
+  const canvas = await sharp(photo)
+    .resize(1080, height, { fit: "cover", position: "attention" })
+    .blur(24)
+    .modulate({ brightness: 0.72, saturation: 1.08 })
+    .png()
+    .toBuffer()
+  const veil = Buffer.from(`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#082f32" stop-opacity="0.92"/>
+        <stop offset="1" stop-color="#082f32" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="bottom" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0" stop-color="#082f32" stop-opacity="0.96"/>
+        <stop offset="1" stop-color="#082f32" stop-opacity="0.1"/>
+      </linearGradient>
+      <radialGradient id="halo" cx="0.5" cy="0.42" r="0.65">
+        <stop offset="0" stop-color="#128271" stop-opacity="0.28"/>
+        <stop offset="1" stop-color="#128271" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="1080" height="${Math.round(height * 0.42)}" fill="url(#top)"/>
+    <rect y="${height - Math.round(height * 0.46)}" width="1080" height="${Math.round(height * 0.46)}" fill="url(#bottom)"/>
+    <rect width="1080" height="${height}" fill="url(#halo)"/>
+  </svg>`)
+  return sharp(canvas).composite([{ input: veil, left: 0, top: 0 }]).png().toBuffer()
+}
+
+// Fondo generado por el proveedor de pago. Solo se invoca cuando el comercio
+// elige expresamente la modalidad de pago: nunca como paso implícito.
+export async function aiBackground(id: string) {
+  const urlValue = process.env.CREATIVE_PROVIDER_URL
+  const key = process.env.CREATIVE_PROVIDER_KEY
+  if (!urlValue || !key) throw Error("provider")
+  const url = new URL(urlValue)
   if (url.protocol !== "https:") throw Error("https")
   const response = await fetch(url, {
     method:"POST", redirect:"error", signal:AbortSignal.timeout(45000),
     headers:{"Content-Type":"application/json","Idempotency-Key":id,
-      Authorization:"Bearer " + process.env.CREATIVE_PROVIDER_KEY},
-    body:JSON.stringify({prompt:"Abstract emerald studio backdrop, subtle light rays, no objects, text or logos",size:"1024x1024"})
+      Authorization:"Bearer " + process.env.CREATIVE_PROVIDER_KEY},    body:JSON.stringify({prompt:"Abstract emerald studio backdrop, subtle light rays, no objects, text or logos",size:"1024x1024"})
   })
   if (!response.ok) throw Error("provider")
   return normalize(Buffer.from(await response.arrayBuffer()),"image/png")
@@ -70,20 +103,23 @@ async function label(value:string, bottom:number, size:number, maxWidth=925) {
 export async function render(offer:Offer, photo:Buffer, base:Buffer, height:number, site:string) {
   const product = await sharp(photo).resize(940,height-540,{fit:"contain",background:"white"}).png().toBuffer()
   const live = publishable(offer)
-  const qr = live ? await QRCode.toBuffer(site+"/cupon/"+offer.id,{width:194,margin:4}) : null
+  const qr = live ? await QRCode.toBuffer(site+"/cupon/"+offer.id,{width:220,margin:4,errorCorrectionLevel:"M"}) : null
   const overlay = Buffer.from(`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <rect width="1080" height="206" fill="#082f32"/>
     <rect y="${height-260}" width="1080" height="260" fill="#082f32"/>
   </svg>`)
+  const price = typeof offer.price_text === "string" && offer.price_text.trim()
+    ? offer.price_text.trim().slice(0,40) : null
   const labels = await Promise.all([
     label(offer.business_name,78,48),
-    label(offer.title || "Oferta especial",157,64),
+    label(offer.title || "Oferta especial",price ? 132 : 157,64),
+    ...(price ? [label(price,182,44)] : []),
     label(offer.discount_percentage+"% de descuento",height-114,132,live ? 740 : 925),
-    label(live ? "Ver condiciones en el QR" : "BORRADOR · NO PUBLICAR",height-50,36,live ? 740 : 925),
+    label(live ? "Escanea el QR y canjea tu cupón" : "BORRADOR · NO PUBLICAR",height-50,36,live ? 740 : 925),
   ])
   return sharp(base).resize(1080,height).composite([
     {input:product,left:70,top:242},{input:overlay,left:0,top:0},
     ...labels,
-    ...(qr ? [{input:qr,left:838,top:height-228}] : [])
+    ...(qr ? [{input:qr,left:828,top:height-254}] : [])
   ]).png().toBuffer()
 }

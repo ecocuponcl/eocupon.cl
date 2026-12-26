@@ -90,7 +90,8 @@ export default function RecoverPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleRecover}>
+          {/* method="post": sin hidratación el correo no viaja por GET. */}
+          <form method="post" action="/auth/recuperar" onSubmit={handleRecover}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="email">Correo electrónico</FieldLabel>

@@ -175,10 +175,10 @@ export default async function DashboardPage() {
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
           <span className="text-xs text-white/60">
             {plan === "free"
-              ? `${limits.couponsPerMonth} cupones al mes · sin logo · sin Instagram`
+              ? `${limits.couponsPerMonth} cupones al mes · sin logo · sin asistentes externos`
               : plan === "pro"
-                ? `${limits.couponsPerMonth} cupones al mes · logo · Instagram · Publora`
-                : "Cupones ilimitados · Jumpseller · Instagram · todo incluido"}
+                ? `${limits.couponsPerMonth} cupones al mes · logo · Instagram · Publora · asistentes externos`
+                : "Cupones ilimitados · Jumpseller · Instagram · asistentes externos · todo incluido"}
           </span>
           {plan !== "agencia" && (
             <Link
@@ -264,12 +264,12 @@ export default async function DashboardPage() {
             title="Oferta manual"
             description="Sube foto y describe tu producto o servicio"
           />
-          {/* Generar imagen */}
+          {/* Pieza gráfica: composición automática con la foto del comercio */}
           <QuickAction
-            href="/creative"
+            href="/dashboard/mis-cupones"
             icon={<ImageIcon className="h-5 w-5" />}
-            title="Imagen publicitaria"
-            description="Genera una pieza con IA para compartir"
+            title="Crear pieza gráfica"
+            description="Compón tu publicidad con tu foto, el catálogo o una imagen externa"
           />
           {/* Mis cupones / difusión */}
           <QuickAction
@@ -443,8 +443,8 @@ export default async function DashboardPage() {
             <div>
               <p className="text-sm font-semibold">Sin plan activo</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                El plan gratuito limita a {limits.couponsPerMonth} cupones al mes y no incluye logo ni
-                Instagram.
+                El plan gratuito limita a {limits.couponsPerMonth} cupones al mes y no incluye logo,
+                Instagram ni asistentes externos.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">

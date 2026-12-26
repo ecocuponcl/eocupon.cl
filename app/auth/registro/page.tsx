@@ -90,7 +90,8 @@ export default function RegisterPage() {
           <CardDescription>Comienza a crear cupones en minutos</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleRegister}>
+          {/* method="post": sin hidratación nunca viaja la contraseña por GET. */}
+          <form method="post" action="/auth/registro" onSubmit={handleRegister}>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="business-name">Nombre de tu negocio</FieldLabel>

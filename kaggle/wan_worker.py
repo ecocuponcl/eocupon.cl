@@ -89,6 +89,26 @@ def api_headers() -> dict:
         "Content-Type": "application/json",
     }
 
+def send_heartbeat() -> None:
+    """Registra un latido para que el servidor sepa que hay worker operativo."""
+    try:
+        requests.post(
+            f"{API_URL}/api/creative/video/heartbeat",
+            headers=api_headers(), timeout=15,
+        )
+    except Exception as exc:
+        print(f"[worker] Latido no enviado: {exc}", flush=True)
+
+def start_heartbeat_thread(interval: int = 60):
+    import threading
+    def loop():
+        while True:
+            send_heartbeat()
+            time.sleep(interval)
+    thread = threading.Thread(target=loop, daemon=True, name="ecocupon-heartbeat")
+    thread.start()
+    return thread
+
 def claim_job() -> dict | None:
     """Obtiene el siguiente job en cola. Devuelve None si no hay."""
     r = requests.get(f"{API_URL}/api/creative/video/next", headers=api_headers(), timeout=30)
@@ -261,6 +281,10 @@ def main():
     print(f"[worker] Worker ID: {WORKER_ID}", flush=True)
     print(f"[worker] API: {API_URL}", flush=True)
     print(f"[worker] Wan dir: {WAN_DIR}", flush=True)
+
+    # El servidor solo acepta trabajos mientras reciba latidos de este worker.
+    start_heartbeat_thread()
+    send_heartbeat()
 
     if not WAN_DIR.exists():
         print(f"[error] No se encontró el repo Wan2.2 en {WAN_DIR}. Ejecuta primero las celdas de instalación.")
