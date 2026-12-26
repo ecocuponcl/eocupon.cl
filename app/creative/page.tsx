@@ -6,7 +6,7 @@ import { EcoFooter } from "@/components/eco-footer"
 import { pageMetadata } from "@/lib/seo"
 import styles from "../commerce.module.css"
 
-export const metadata = pageMetadata({ title: "Creative · En desarrollo", description: "El piloto de Ecocupon Creative combina la foto de tu producto con los datos de tu cupón en formatos 1:1, 4:5 y 9:16.", path: "/creative" })
+export const metadata = pageMetadata({ title: "Creative · Publicidad para tus promociones", description: "EcoCupon Creative combina la foto de tu producto o servicio con los datos de tu cupón en formatos 1:1, 4:5 y 9:16.", path: "/creative" })
 
 const demoFormats = [
   { name: "Cuadrado", ratio: "1:1", path: "square", height: 1080 },
@@ -19,13 +19,13 @@ export default function ProductPage() {
     <EcoHeader/>
     <main className={"eco-container "+styles.main}>
       <section className={styles.detail}>
-        <p className={styles.kicker}>Creative · En desarrollo</p>
+        <p className={styles.kicker}>Creative · Publicidad para tus promociones</p>
         <h1>Una foto, tres formatos para tu promoción.</h1>
         <p>El piloto de Ecocupon Creative combina la foto de tu producto con los datos de tu cupón en formatos 1:1, 4:5 y 9:16.</p>
-        <p>Estamos probando la composición y la vista previa. La generación con IA y la conexión de un proveedor propio aún no están disponibles al público.</p>
+        <p>Desde el cupón en tu panel, revisa la composición, el QR y los datos de la oferta, y descarga la publicidad. La generación de fondos con IA está sujeta a disponibilidad, plan y saldo. Comparte la imagen junto con el enlace del cupón.</p>
         <div className={styles.actions}>
-          <Link className="eco-btn eco-btn--primary" href="/contacto">Consultar por el piloto</Link>
-          <Link href="/cuponera">Ver cuponera →</Link>
+          <Link className="eco-btn eco-btn--primary" href="/auth/login">Entrar a mi panel</Link>
+          <Link href="/auth/registro">Crear mi cuenta →</Link>
         </div>
       </section>
       <section className="mx-auto mt-9 max-w-5xl pb-8" aria-labelledby="creative-demo">
