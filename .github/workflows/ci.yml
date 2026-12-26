@@ -32,6 +32,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Creative render regression (local fixture, no provider)
+        run: node --experimental-strip-types scripts/test-creative-render.mjs
+
   e2e:
     runs-on: ubuntu-latest
     # Solo se ejecuta si hay secretos de staging configurados en el repo.
