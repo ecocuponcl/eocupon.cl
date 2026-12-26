@@ -38,7 +38,7 @@ type Data = {
     permalink?: string | null;
   }[];
   count: number;
-  coupons: { id: string; title: string; coupon_code: string; is_public: boolean; expires_campaign_at: string | null }[];
+  coupons: { id: string; title: string; coupon_code: string; is_public: boolean; expires_campaign_at: string | null; publishable: boolean }[];
   offers: { coupon_id: string; product_id: string; connect_products: { title: string } }[];
   posts: {
     coupon_id: string;
@@ -175,7 +175,7 @@ export default function Connect() {
   const account = data?.accounts.find((a) => a.provider === "instagram");
   const post = data?.posts.find((x) => x.coupon_id === coupon);
   const selectedCoupon = data?.coupons.find((x) => x.id === coupon);
-  const publicCoupon = !!selectedCoupon?.is_public && (!selectedCoupon.expires_campaign_at || Date.parse(selectedCoupon.expires_campaign_at) > Date.now());
+  const publicCoupon = !!selectedCoupon?.publishable;
   const url = SITE_URL + "/cupon/" + coupon + "?canal=" + channel;
   const offer = data?.offers.find((x) => x.coupon_id === coupon);
   const products = data?.products ?? [];
