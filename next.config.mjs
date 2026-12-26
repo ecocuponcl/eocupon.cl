@@ -9,6 +9,9 @@ const isDev = process.env.NODE_ENV !== "production"
 const CSP_SCRIPT_DEV = isDev ? " 'unsafe-eval'" : ""
 
 const nextConfig = {
+  outputFileTracingIncludes: {
+    "/api/creative/**": ["./assets/fonts/DejaVuSans-Bold.ttf"],
+  },
   images: {
     formats: ["image/avif", "image/webp"],
   },

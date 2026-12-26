@@ -1,6 +1,7 @@
 import sharp from "sharp"
 import QRCode from "qrcode"
 import { createHash } from "node:crypto"
+import { join } from "node:path"
 
 export const formats = { square: 1080, feed: 1350, story: 1920 }
 export type Offer = {
@@ -44,11 +45,26 @@ export async function background(id: string) {
   return normalize(Buffer.from(await response.arrayBuffer()),"image/png")
 }
 
-function label(value:string, y:number, size:number) {
+// Pango reads a bundled font file explicitly. Serverless hosts may have no
+// usable system fonts; SVG generic font families can produce tofu glyphs.
+const FONT_FILE = join(process.cwd(), "assets", "fonts", "DejaVuSans-Bold.ttf")
+
+async function label(value:string, bottom:number, size:number, maxWidth=925) {
   const safe = value.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
-  const fit = Math.min(size, Math.floor(925 / Math.max(1,Array.from(value).length)))
-  if (fit < 18) throw Error("long label")
-  return '<text x="56" y="'+y+'" font-size="'+fit+'">'+safe+'</text>'
+  const input = await sharp({text:{
+    text: '<span foreground="#ffffff">'+safe+'</span>',
+    font: "DejaVu Sans Bold "+size,
+    fontfile: FONT_FILE,
+    rgba: true,
+  }}).png().toBuffer()
+  const meta = await sharp(input).metadata()
+  const scale = Math.min(1, maxWidth / meta.width)
+  if (size * scale < 18) throw Error("long label")
+  const fitted = scale < 1
+    ? await sharp(input).resize({width:maxWidth,withoutEnlargement:true}).png().toBuffer()
+    : input
+  const dims = await sharp(fitted).metadata()
+  return {input:fitted,left:56,top:bottom-dims.height}
 }
 
 export async function render(offer:Offer, photo:Buffer, base:Buffer, height:number, site:string) {
@@ -58,14 +74,16 @@ export async function render(offer:Offer, photo:Buffer, base:Buffer, height:numb
   const overlay = Buffer.from(`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <rect width="1080" height="206" fill="#082f32"/>
     <rect y="${height-260}" width="1080" height="260" fill="#082f32"/>
-    <g font-family="sans-serif" font-weight="bold" fill="#fff">
-    ${label(offer.business_name,78,48)}
-    ${label(offer.title || "Oferta especial",157,64)}
-    ${label(offer.discount_percentage+"% de descuento",height-114,132)}
-    ${label(live ? "Ver condiciones en el QR" : "BORRADOR · NO PUBLICAR",height-50,36)}
-    </g></svg>`)
+  </svg>`)
+  const labels = await Promise.all([
+    label(offer.business_name,78,48),
+    label(offer.title || "Oferta especial",157,64),
+    label(offer.discount_percentage+"% de descuento",height-114,132,live ? 740 : 925),
+    label(live ? "Ver condiciones en el QR" : "BORRADOR · NO PUBLICAR",height-50,36,live ? 740 : 925),
+  ])
   return sharp(base).resize(1080,height).composite([
     {input:product,left:70,top:242},{input:overlay,left:0,top:0},
+    ...labels,
     ...(qr ? [{input:qr,left:838,top:height-228}] : [])
   ]).png().toBuffer()
 }
