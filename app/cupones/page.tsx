@@ -11,7 +11,7 @@ import { faqJsonLd, pageMetadata, softwareApplicationJsonLd } from "@/lib/seo"
 export const metadata = pageMetadata({
   title: "Cupones de descuento para tu negocio | Ecocupon",
   description:
-    "Crea cupones de descuento para tu comercio, compártelos por WhatsApp y publícalos en la cuponera de Ecocupon. Gratis para empezar.",
+    "Crea cupones de descuento para tu comercio, compártelos por WhatsApp y publícalos en la cuponera de Ecocupon. Consulta los planes y la prueba temporal.",
   path: "/cupones",
   absoluteTitle: true,
 })
@@ -43,59 +43,14 @@ const specs = [
   { name: "Rápido y simple", line: "El cupón queda listo antes de que cierres la pantalla." },
 ]
 
-const plans = [
-  {
-    name: "Gratis",
-    audience: "Para probar la plataforma",
-    price: "$0",
-    suffix: "/mes",
-    note: "7 días de Pro al registrarte, sin tarjeta",
-    features: ["3 cupones por mes", "Imagen con código QR", "Compartir por WhatsApp", "Cuponera pública"],
-    cta: "Comenzar gratis",
-    href: "/auth/registro",
-    external: false,
-    featured: false,
-  },
-  {
-    name: "Pro",
-    audience: "Para negocios en crecimiento",
-    price: "$9.000",
-    suffix: "/mes + IVA",
-    note: "o $80.000 al año + IVA (2 meses gratis)",
-    features: ["50 cupones por mes", "Logo de tu negocio en el cupón", "Soporte por WhatsApp"],
-    cta: "Suscribirse",
-    href: "/dashboard/cuenta",
-    external: false,
-    featured: true,
-  },
-  {
-    name: "Business",
-    audience: "Para empresas y agencias",
-    price: "$29.990",
-    suffix: "/mes + IVA",
-    note: "",
-    features: [
-      "Cupones ilimitados",
-      "Cupones con tu logo",
-      "Atención por WhatsApp",
-      "Acompañamiento personalizado",
-      "Soporte dedicado",
-    ],
-    cta: "Contactar ventas",
-    href: "https://wa.me/56979540471?text=Hola,%20me%20interesa%20el%20plan%20Business%20de%20Ecocupon",
-    external: true,
-    featured: false,
-  },
-]
-
 const faq = [
   {
     q: "¿Cuánto cuesta empezar?",
-    a: "Gratis: 3 cupones al mes con imagen, código QR y enlace. El plan Pro suma 50 cupones y el logo de tu negocio.",
+    a: "Consulta los planes Instagram y Jumpseller en la página de precios. Agencia está en preparación.",
   },
   {
     q: "¿Necesito tarjeta para la prueba?",
-    a: "No. Al registrarte tienes 7 días de Pro sin tarjeta, y al terminar sigues en el plan Gratis.",
+    a: "La prueba temporal disponible no requiere tarjeta; consulta sus condiciones vigentes. Al finalizar, puedes contratar uno de los planes disponibles.",
   },
   {
     q: "¿Cómo comparto el cupón?",
@@ -107,7 +62,7 @@ const faq = [
   },
   {
     q: "¿Puedo poner el logo de mi negocio?",
-    a: "Sí. En Pro y en Business el cupón sale con el logo de tu comercio.",
+    a: "Sí. Los planes Instagram y Jumpseller permiten incluir el logo de tu comercio.",
   },
 ]
 
@@ -137,7 +92,7 @@ export default function LandingPage() {
                   Ver demostración
                 </Link>
               </div>
-              <p className="eco-small">Gratis para empezar. 7 días de Pro al registrarte, sin tarjeta.</p>
+              <p className="eco-small">Prueba temporal sin tarjeta según disponibilidad.</p>
             </div>
 
             <figure className="eco-tray">
@@ -269,43 +224,8 @@ export default function LandingPage() {
                 Planes simples y transparentes
               </h2>
             </div>
-            <div className="eco-plans" style={{ marginTop: "var(--space-2xl)" }}>
-              {plans.map((plan) => (
-                <div
-                  key={plan.name}
-                  className={plan.featured ? "eco-plan eco-plan--featured" : "eco-plan"}
-                >
-                  <div className="eco-plan__head">
-                    <h3 className="eco-plan__name">{plan.name}</h3>
-                    {plan.featured ? <span className="eco-plan__tag">Más popular</span> : null}
-                  </div>
-                  <p className="eco-plan__for">{plan.audience}</p>
-                  <div>
-                    <p className="eco-plan__price">
-                      {plan.price}
-                      <small> {plan.suffix}</small>
-                    </p>
-                    {plan.note ? <p className="eco-plan__note">{plan.note}</p> : null}
-                  </div>
-                  <ul className="eco-plan__list">
-                    {plan.features.map((feature) => (
-                      <li key={feature}>{feature}</li>
-                    ))}
-                  </ul>
-                  <div className="eco-plan__action">
-                    <Link
-                      href={plan.href}
-                      className={plan.featured ? "eco-btn eco-btn--primary" : "eco-btn"}
-                      target={plan.external ? "_blank" : undefined}
-                      rel={plan.external ? "noopener noreferrer" : undefined}
-                    >
-                      {plan.cta}
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-
+            <p className="eco-lead">Instagram y Jumpseller son los planes de contratación disponibles. Agencia está en preparación.</p>
+            <Link href="/precios" className="eco-btn eco-btn--primary">Consultar planes y precios vigentes →</Link>
             <div className="eco-faq">
               <h3 className="eco-faq__title">Preguntas frecuentes</h3>
               <div className="eco-faq__list">
@@ -338,7 +258,7 @@ export default function LandingPage() {
             </div>
             <div>
               <Link href="/auth/registro" className="eco-btn">
-                Crear cuenta gratis
+                Crear cuenta
               </Link>
             </div>
           </div>
