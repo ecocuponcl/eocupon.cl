@@ -11,7 +11,7 @@ Rama: `design/commercial-onboarding` · PR #14 · Fecha: 2026-12-26.
 | `reserve_creative` PGRST203 (ambigüedad de firma PostgREST) | **Resuelto** |
 | Tres migraciones aplicadas sin registrar en el historial de Supabase | **Resuelto** |
 | HMR bloqueado en `next dev` por `connect-src` sin `ws://` local | **Resuelto** |
-| Worker Wan2GP incompatible con el notebook P100 trackeado | **Resuelto** (adaptado) |
+| Worker Wan2GP incompatible con el notebook P100 trackeado | **Adaptado; prueba GPU pendiente** |
 | Prueba pagada de `gpt-image-2` sin credenciales autorizadas | **Bloqueo manual** (sin cambio) |
 | Video comercial deshabilitado hasta prueba real aprobada | **Mantenido apagado** |
 
@@ -128,24 +128,11 @@ El worker anterior llamaba a `generate.py` (árbol Wan2.2 oficial), que no exist
 - `_build_wgp_queue_json()`: genera el JSON de cola que `wgp.py --process` entiende (`model_type=ti2v_2_2`, sin DEFAULT ambiguo).
 - El modo headless de Wan2GP (`--process queue.json --output-dir /tmp`) procesa la generación sin UI Gradio.
 
-### Instrucción exacta para Pedro
+### Instrucción exacta para Pedro (actualizada en 02.2)
 
-Archivo con las instrucciones completas: `kaggle/notebook_cell_worker.py`.
+Seguir `kaggle/notebook_cell_worker.py`: requiere un entorno de staging confirmado, secretos propios de ese entorno y el worker revisado del mismo commit. Nunca copiar la configuración de producción ni insertar jobs mediante SQL. El worker espera un máximo de 300 segundos y procesa un solo job, con fallo explícito si no se genera el video. Sin staging, la prueba GPU se realiza separada de la aplicación.
 
-**Resumen**:
-
-1. Abrir `https://www.kaggle.com/code/smarteros/wan2-2-ti2v-5b-kaggle-p100`
-2. Settings → **GPU P100 x1** + **Internet ON**
-3. Añadir Secrets (Add-ons → Secrets):
-   - `ECOCUPON_API_URL` = `https://www.eocupon.cl`
-   - `VIDEO_WORKER_KEY` = valor de `.env.local`
-   - `SUPABASE_URL` = `https://vwjdfyljacoxwabtfoco.supabase.co`
-   - `SUPABASE_PUBLISHABLE_KEY` = `NEXT_PUBLIC_SUPABASE_ANON_KEY` de `.env.local`
-4. Ejecutar **celda 0** (Environment Setup) y **celda 1** (Clone Wan2GP + pip install)
-5. **NO** ejecutar celda 2 (wgp.py --listen). En su lugar, ejecutar el contenido de `kaggle/notebook_cell_worker.py` como nueva celda.
-6. El worker descarga el modelo (~10 GB primera vez) y procesa el primer job en cola.
-
-**Costo estimado**: GPU Kaggle gratuita (~15–20 min/job dentro de cuota). Storage ~20–50 MB/MP4 en el plan Supabase existente.
+Costo y duración **no medidos**. No se acredita cuota gratuita para procesamiento comercial.
 
 **Video comercial en producción**: NO habilitado. `VIDEO_ENABLED=false`.
 
@@ -178,7 +165,7 @@ La política de producción (`wss://` para Supabase Realtime, `https://` para an
 | `iteration-02-draft-story.png` | 1080×1920 | 9:16 ✓ | sin QR ✓ | barras emerald ✓ | 103 |
 | `iteration-02-qr-square.png` | 220×220 | 1:1 ✓ | ✓ | n/a | 120 |
 
-Todos los formatos correctos. QR decodificado con jsQR en los tres publicables. Borradores sin QR. Sin textos cortados ni deformaciones. El dominante blanco del story (`248,248,248`) corresponde al fondo difuminado de la foto — las barras de marca emerald `(8,47,50)` están presentes en el 29.5% de los píxeles.
+Formatos correctos según las regresiones. QR decodificado con jsQR en tres PNG publicables; borradores sin QR. **Auditoría visual 02.2:** fixture geométrico con espacios blancos extensos (especialmente en story), título y marca densos. No acredita una pieza publicitaria lista para un comercio ni el flujo con foto real de catálogo.
 
 Evidencias en `docs/reports/iteration-02-assets/`.
 
@@ -199,7 +186,7 @@ Evidencias en `docs/reports/iteration-02-assets/`.
 | `mcp/server.test.mjs` | 2/2 PASS |
 | Smoke commerce (preview `ef06ffc`) | 14/14 PASS (375 y 1440 px) |
 | Smoke commerce (preview `f179f17`) | 14/14 PASS |
-| E2E Playwright (staging CI) | Requiere staging — bloqueo de diseño. Último run CI `51983844883`: `verify` + `e2e` + `e2e-pagos` success. |
+| E2E Playwright (staging CI) | NO EJECUTADO. Runs `51983844883` y `51994903460`: `verify` success, pasos de E2E y pagos skipped por falta de secretos; no se aprobó la prueba. |
 
 ---
 
@@ -210,7 +197,7 @@ Evidencias en `docs/reports/iteration-02-assets/`.
 | `ef06ffc` | `https://ecocupon-gc5ceuaxf-ecocupon.vercel.app` | **Ready** (16 s) |
 | `f179f17` | `https://ecocupon-g8n7ql9qz-ecocupon.vercel.app` | Ready |
 
-CI pendiente para `ef06ffc` — se activa al push y verificará lint/tipos/build/tests de la suite completa.
+CI histórico: el run posterior verificó lint/tipos/build/render/QR, pero no Playwright autenticado ni pagos; ver auditoría 02.2.
 
 ---
 
@@ -239,12 +226,12 @@ CI pendiente para `ef06ffc` — se activa al push y verificará lint/tipos/build
 1. Seguir las instrucciones exactas en `kaggle/notebook_cell_worker.py` (Sección 4 arriba).
 2. Ejecutar celda 0 + celda 1 del notebook, luego pegar y ejecutar el contenido de `notebook_cell_worker.py`.
 3. Verificar que el worker imprime `[worker] Motor detectado: wgp`.
-4. Insertar un job de prueba en `video_jobs` o habilitar `VIDEO_ENABLED=true` en staging.
+4. Crear un único job de prueba desde la interfaz de staging aislado; no insertar directamente por SQL. Mantener video apagado en producción.
 5. Reportar: duración, resolución, tamaño del MP4 y cualquier error de Wan2GP.
 
 **Lo que el worker hace automáticamente**: heartbeat, descarga modelo, generación, composición ffmpeg (marca + QR), subida a Supabase Storage, cierre del job.
 
-### C. Proyecto Supabase de staging (prioridad baja)
+### C. Entorno Supabase de staging (bloqueo del lanzamiento)
 
 Los e2e de escritura requieren un proyecto Supabase de staging (`ecocupon-staging`). Sin él, el guard en `e2e/global-setup.ts` bloquea la suite completa localmente. Decisión de costo y autorización de Pedro.
 
