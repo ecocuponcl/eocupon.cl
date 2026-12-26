@@ -1,6 +1,4 @@
 import Link from "next/link"
-import Image from "next/image"
-import QRCode from "qrcode"
 import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
@@ -9,9 +7,9 @@ import { SITE_URL } from "@/lib/site-url"
 import styles from "./commerce.module.css"
 
 export const metadata = pageMetadata({
-  title: "Campaña de Navidad · Ecocupon",
+  title: "EcoCupon.cl · Promociones que conectan con tus clientes",
   absoluteTitle: true, path: "/",
-  description: "Impulsa tus ventas navideñas. Convierte seguidores de Instagram en clientes con cupones digitales, stickers QR y medición de cupones obtenidos y canjeados. Comienza gratis, sin tienda online.",
+  description: "Convierte productos y servicios en promociones digitales. Conecta tu catálogo o crea un cupón con QR, comparte tus ofertas y mide los canjes.",
   image: {url: SITE_URL+"/fotos/mercado-stand-in.jpg",alt:"Comercios en un mercado al aire libre"},
 })
 
@@ -24,37 +22,29 @@ const uses = [
   ["Reciclaje", "Recompensa la entrega de materiales en los puntos de tu programa.", "/reciclaje"],
 ] as const
 
-function Sticker() {
-  const grid=QRCode.create(SITE_URL+"/cuponera",{errorCorrectionLevel:"M"}).modules
-  const cells=Array.from(grid.data,(bit,i)=>bit ? `M${i%grid.size} ${Math.floor(i/grid.size)}h1v1h-1z` : "").join("")
-  return <Link href="/cuponera" className={styles.sticker} aria-label="Abrir la cuponera de Ecocupon">
-    <strong>Ecocupon</strong>
-    <svg aria-hidden="true" viewBox={`-4 -4 ${grid.size+8} ${grid.size+8}`} shapeRendering="crispEdges">
-      <path d={cells} fill="#092f28"/>
-    </svg>
-    <span>Ver descuentos ↗</span>
-  </Link>
-}
-
 export default function HomePage() {
   return <EcoPage>
     <EcoHeader/>
     <main className={"eco-container "+styles.main}>
       <section className={styles.hero}>
         <div>
-          <p className={styles.kicker}>Campaña de Navidad</p>
-          <h1>¡Impulsa tus ventas navideñas!</h1>
-          <p>Convierte seguidores de Instagram en clientes con cupones de descuento.</p>
-          <p>Crea promociones digitales, compártelas en Instagram y WhatsApp, utiliza stickers QR y mide los cupones obtenidos y canjeados.</p>
+          <p className={styles.kicker}>Marketing para comercios y servicios</p>
+          <h1>Tu catálogo. Más oportunidades de venta.</h1>
+          <p>Convierte tus productos y servicios en promociones que atraen clientes.</p>
+          <p>Conecta tu catálogo o crea una oferta propia. Comparte tus cupones y mide las visualizaciones y los canjes.</p>
           <p className={styles.note}>Comienza gratis con Ecocupon. No necesitas una tienda online.</p>
           <div className={styles.actions}>
             <Link className="eco-btn eco-btn--primary" href="/auth/registro">Crear mi cuenta gratis</Link>
-            <Link className="eco-btn eco-btn--quiet" href="/cuponera">Explorar cupones</Link>
+            <Link className="eco-btn eco-btn--quiet" href="/integraciones">Ver integraciones</Link>
           </div>
         </div>
-        <div className={styles.photo}>
-          <Image src="/imagenes/campana-navidad-ecocupon.png" fill preload sizes="(max-width: 800px) 92vw, 46vw" alt="Comerciante prepara una promoción navideña en su tienda"/>
-          <Sticker/>
+        <div className="rounded-3xl bg-[#142d24] p-6 text-white sm:p-10">
+          <p className="text-sm font-semibold text-lime-300">DEL PRODUCTO A LA PROMOCIÓN</p>
+          <div className="mt-6 grid gap-3">
+            <div className="rounded-xl bg-white/10 p-4"><strong>01 · Tu producto o servicio</strong><p className="mt-1 text-sm text-white/80">Catálogo conectado o fotografía propia.</p></div>
+            <div className="rounded-xl bg-white/10 p-4"><strong>02 · Tu oferta</strong><p className="mt-1 text-sm text-white/80">Beneficio, vigencia, imagen y destino comercial.</p></div>
+            <div className="rounded-xl bg-lime-200 p-4 text-[#142d24]"><strong>03 · Tu cliente</strong><p className="mt-1 text-sm">Compra en tu tienda o canjea mediante QR.</p></div>
+          </div>
         </div>
       </section>
       <section className={styles.steps} aria-label="Cómo funciona">
@@ -63,12 +53,12 @@ export default function HomePage() {
         <div><strong>03 · Fideliza</strong>Registra obtenciones y canjes; sincroniza emails autorizados con Omnisend.</div>
       </section>
       <section className={styles.uses}>
-        <h2>¿Dónde pondrías tu primer sticker?</h2>
+        <h2>Promociones para cada tipo de negocio</h2>
         <div className={styles.grid}>{uses.map(([title,body,href])=>
           <Link key={title} href={href}><strong>{title} ↗</strong>{body}</Link>)}</div>
       </section>
       <section className={styles.bottom}>
-        <h2>Instagram atrae. Ecocupon incentiva. Omnisend ayuda a fidelizar.</h2>
+        <h2>Con tienda online o sin ella, empieza con una oferta.</h2>
         <p>El cliente puede solicitar el cupón sin compartir su email. Si acepta recibir novedades del comercio, Ecocupon registra el consentimiento y puede enviar el contacto autorizado a Omnisend. Social Capture de Omnisend es una opción avanzada de pago.</p>
         <div className={styles.actions}>
           <Link href="/auth/registro">Crear mi cuenta gratis →</Link>
