@@ -43,10 +43,12 @@ export async function POST(req:Request) {
       mode:"public_demo",
       accountStatus:"not_checked",
       welcome:"¡Bienvenido a EcoCupon.cl! ¿Qué quieres promocionar?",
-      nextStep:"Para crear publicidad, abre la plataforma y elige un producto, una foto o un servicio.",
+      nextStep:"Para gestionar tu comercio, inicia sesión en la web o conecta un cliente MCP con OAuth. Elige un producto sincronizado o carga tus propios datos y fotografía.",
       platformUrl:SITE_URL,
+      registrationUrl:SITE_URL+"/auth/registro",
+      merchantMcpUrl:SITE_URL+"/api/mcp/coupons",
       availableActions:[{name:"list_public_coupons",label:"Ver promociones públicas"}],
-      commercialActions:["Promocionar un producto","Crear publicidad desde una foto","Crear un video promocional","Administrar mis cupones"],
+      commercialActions:["Promocionar un producto","Crear publicidad desde una foto en el panel","Administrar mis cupones"],
       commercialActionsAvailableViaMcp:false,
       integrationsUrl:SITE_URL+"/integraciones"
     }
