@@ -233,27 +233,32 @@ y compara carácter a carácter con el enlace de canje.
 
 ## 11. Commits
 
-- `feat(creative): composición local sin IA, importación externa, planes y heartbeat de video — iteración 02`
-  (incluye: renderer + servicio de modalidades, migraciones, gating de planes y
-  MCP, UI de Creative, notebook sanitizado, worker con heartbeat, not-found,
-  formularios POST-safe, pruebas y documentación).
+- `9ef6f22` — `feat(creative): composición local sin IA, importación externa, planes y heartbeat de video — iteración 02`
+  (45 archivos, +1509/−186: renderer y servicio de modalidades, tres migraciones,
+  gating de planes y MCP, UI de Creative, notebook sanitizado, worker con
+  heartbeat, `app/not-found.tsx`, formularios POST-safe, pruebas QR/e2e y
+  documentación).
+- Commit posterior solo-documentación que registra la evidencia de preview/CI
+  de esta misma sección (sin cambios de código).
 
-El hash exacto y el estado del preview de Vercel se registran en la sección 12.
+## 12. Preview de Vercel, CI y bloqueos
 
-## 12. Preview de Vercel y bloqueos
-
-- Preview del PR #14 verificado tras el push (estado del deployment y URL del
-  preview) — ver «Resultado del push y preview» adjunto al reporte en el PR.
+- **Preview verificado** para `9ef6f22`: deployment `Preview` id `8866301959`
+  en estado `success`, URL
+  `https://ecocupon-g8n7ql9qz-ecocupon.vercel.app` (creado 2026-12-26T17:38:57Z;
+  el check «Vercel» del PR pasó con «Deployment has completed»).
+- **CI del mismo run** (`actions/runs/51983844883`): `verify` success
+  (incluye lint, tipos, build, regresión de render y la nueva regresión de
+  decodificación de QR), `e2e` success y `e2e-pagos` success — suite Playwright
+  ejecutada contra staging con las credenciales autorizadas del CI, incluyendo
+  `e2e/login-sin-fuga.spec.ts`.
 - Bloqueos pendientes:
   1. Prueba pagada controlada de `gpt-image-2` sin credenciales autorizadas
-     (sección 5).
-  2. Suite Playwright autenticada pendiente del run de CI con staging y
-     credenciales autorizadas (`STAGING_*`), incluida la nueva
-     `login-sin-fuga.spec.ts`.
-  3. Reconciliación del historial de migraciones (sección 9) con autorización.
-  4. Video comercial inhabilitado hasta prueba real aprobada con worker
+     (sección 5): costo, duración y resultado quedan sin medir.
+  2. Reconciliación del historial de migraciones (sección 9) con autorización.
+  3. Video comercial inhabilitado hasta prueba real aprobada con worker
      compatible (incompatibilidad WanGP vs `generate.py` documentada).
-  5. `connect-src` del CSP no incluye `ws://127.0.0.1:*`, lo que rompe el HMR
+  4. `connect-src` del CSP no incluye `ws://127.0.0.1:*`, lo que rompe el HMR
      del `next dev` local; no afecta a producción. Corrección opcional futura.
 
 Sin merge a main y sin trabajo de las iteraciones Jumpseller/Instagram/ChatGPT.
