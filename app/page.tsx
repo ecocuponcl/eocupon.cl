@@ -232,6 +232,33 @@ export default function HomePage() {
           </ul>
         </section>
 
+        <section className={styles.channels} aria-label="EcoCupon Agencia">
+          <div className={styles.channelsText}>
+            <h2>Para quienes hacen marketing de varios negocios</h2>
+            <p>
+              EcoCupon Agencia es nuestra próxima etapa: coordinar campañas de clientes
+              con asistentes IA, desde la investigación hasta las promociones y sus resultados.
+            </p>
+            <p className={styles.note}>En preparación. Gestión multicomercio y conectores de análisis sujetos a certificación.</p>
+            <div className={styles.actions}>
+              <Link className="eco-btn eco-btn--primary" href="/precios#agencia">Conocer Plan Agencia</Link>
+              <Link className="eco-btn eco-btn--quiet" href="/integraciones#agencia">Ver cómo funcionará →</Link>
+            </div>
+          </div>
+          <ul className={styles.channelList}>
+            {[
+              { label: "Investiga", detail: "Detecta oportunidades comerciales y visibilidad", icon: "🔎" },
+              { label: "Crea y comparte", detail: "Promociones, publicidad con QR y enlaces", icon: "🎯" },
+              { label: "Mide y mejora", detail: "Visitas, canjes y análisis de tráfico autorizado", icon: "📈" },
+            ].map(({ label, detail, icon }) => (
+              <li key={label} className={styles.channelItem}>
+                <span className={styles.channelIcon} aria-hidden="true">{icon}</span>
+                <div><strong>{label}</strong><span>{detail}</span></div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {/* ── Casos de uso ──────────────────────────────────────────────── */}
         <section className={styles.uses}>
           <h2>Promociones para cada tipo de negocio</h2>
