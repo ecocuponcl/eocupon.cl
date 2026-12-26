@@ -6,7 +6,7 @@ import {
   randomBytes,
   timingSafeEqual,
 } from "node:crypto";
-import { SITE_URL } from "@/lib/site-url";
+import { parsePublicHttpsUrl } from "../security/url.mjs";
 
 export type Provider = "jumpseller" | "instagram" | "omnisend" | "publora";
 export type Hook = { event: string; key: string; id?: number };
@@ -25,7 +25,9 @@ export type Account = {
   external_id: string;
   secret: string;
 };
-export const base = process.env.CONNECT_BASE_URL || SITE_URL;
+export const base =
+  process.env.CONNECT_BASE_URL ||
+  (process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl").replace(/\/$/, "");
 const graph = "https://graph.facebook.com/v27.0/";
 const js = "https://api.jumpseller.com/v1/";
 const env = process.env;
@@ -72,15 +74,14 @@ export function open(a: Account): Credentials {
   );
 }
 export class Failure extends Error {
-  constructor(
-    message: string,
-    public status = 400,
-  ) {
+  status: number;
+  constructor(message: string, status = 400) {
     super(message);
+    this.status = status;
   }
 }
 export function ready(p: Provider) {
-  if (p === "publora") return !!(env.CONNECT_KEY && env.PUBLORA_API_KEY)
+  if (p === "publora") return !!(env.CONNECT_KEY && env.PUBLORA_CONNECT_ENABLED === "true");
   return !!(
     env.CONNECT_KEY &&
     (p === "omnisend"
@@ -102,7 +103,7 @@ function params(p: Provider) {
   };
 }
 export function authorize(p: Provider, state: string) {
-  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
+  if (p === "omnisend" || p === "publora") throw new Failure("Este proveedor usa conexión por API key");
   const q = new URLSearchParams({ ...params(p), state, response_type: "code" });
   if (p === "jumpseller") {
     q.set("scope", "read_store read_products read_hooks write_hooks");
@@ -143,8 +144,8 @@ export function api(
   body?: Record<string, unknown>,
   method = body ? "POST" : "GET",
 ) {
-  if (p === "omnisend")
-    throw new Failure("Usa la API oficial de Omnisend");
+  if (p === "omnisend" || p === "publora")
+    throw new Failure("Usa la API oficial del proveedor");
   return request((p === "jumpseller" ? js : graph) + path, {
     method,
     headers: {
@@ -159,7 +160,7 @@ export async function exchange(
   code: string,
   refresh = false,
 ): Promise<Credentials> {
-  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
+  if (p === "omnisend" || p === "publora") throw new Failure("Este proveedor usa conexión por API key");
   const q = new URLSearchParams({
     ...params(p),
     client_secret: (p === "jumpseller"
@@ -188,7 +189,7 @@ export async function exchange(
   };
 }
 export async function identity(p: Provider, c: Credentials) {
-  if (p === "omnisend") throw new Failure("Omnisend usa conexión por API key");
+  if (p === "omnisend" || p === "publora") throw new Failure("Este proveedor usa conexión por API key");
   if (p === "jumpseller") {
     const { store } = await api(p, c.token, "store/info.json");
     if (!store?.code) throw new Failure("Tienda sin identificar");
@@ -235,13 +236,8 @@ type Product = Variant & {
   variants?: Variant[];
 };
 function httpsUrl(raw?: string | null): string | null {
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === "https:" ? parsed.toString().slice(0, 500) : null;
-  } catch {
-    return null;
-  }
+  const parsed = raw ? parsePublicHttpsUrl(raw) : null;
+  return parsed ? parsed.toString().slice(0, 500) : null;
 }
 function plainDescription(raw?: string | null): string | null {
   if (!raw) return null;

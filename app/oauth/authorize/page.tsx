@@ -29,8 +29,11 @@
  */
 
 import { redirect } from "next/navigation"
+import { cookies } from "next/headers"
 import { createClient } from "@/lib/supabase/server"
 import { SITE_URL } from "@/lib/site-url"
+import { buildVerifiedClientErrorUrl, isValidUuid } from "@/lib/oauth/security"
+import { getVerifiedOAuthRedirectUri } from "@/lib/oauth/approve"
 import Link from "next/link"
 
 /** Nombres amigables para los scopes que solicitarán los agentes. */
@@ -90,10 +93,20 @@ export default async function OAuthAuthorizePage({
     .filter(Boolean)
     .filter((s) => s in SCOPE_LABELS)
 
-  // Construir la URL de denegación (vuelve al cliente con error).
-  const denyUrl = redirectUri
-    ? `${redirectUri}${redirectUri.includes("?") ? "&" : "?"}error=access_denied&error_description=${encodeURIComponent("El usuario denegó el acceso")}&state=${encodeURIComponent(state)}`
-    : SITE_URL
+  // Construir la URL de denegación solo contra un redirect_uri verificado
+  // en Supabase Auth para este authorization_id (evita XSS javascript: y Open Redirect).
+  const cookieHeader = (await cookies()).toString()
+  const verifiedRedirectUri = isValidUuid(authId)
+    ? await getVerifiedOAuthRedirectUri(authId, cookieHeader)
+    : null
+  const denyUrl = buildVerifiedClientErrorUrl({
+    siteUrl: SITE_URL,
+    fallbackPath: "/oauth/consent",
+    verifiedRedirectUri,
+    errorCode: "access_denied",
+    description: "El usuario denegó el acceso",
+    state,
+  })
 
   // La confirmación la procesa la ruta API adjunta (/api/oauth/authorize).
   const confirmAction = `/api/oauth/authorize`

@@ -38,6 +38,15 @@ jobs:
       - name: Creative QR decode regression (real decoder, local fixture)
         run: node --experimental-strip-types --test tests/creative-qr.test.mjs tests/creative.test.mjs
 
+      - name: MCP RC1 scope and public links
+        run: node --experimental-strip-types scripts/test-mcp-rc1-scope.mjs
+
+      - name: Publora read-only connection regression (mock provider)
+        run: node --experimental-strip-types --test scripts/test-publora-connection.mjs
+
+      - name: RC1 security negative tests (OAuth, SSRF, Creative auth & backups)
+        run: node --experimental-strip-types --test scripts/test-rc1-security.mjs
+
   e2e:
     runs-on: ubuntu-latest
     # Este job levanta Supabase CLI local, provisiona usuarios y cupones de prueba

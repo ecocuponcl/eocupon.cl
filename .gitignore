@@ -38,3 +38,6 @@ founder/
 
 # Hallmark (redesign): capturas y registros del linter
 .hallmark/
+
+# Respaldos locales de base de datos (nunca subir dumps al repo)
+backups/

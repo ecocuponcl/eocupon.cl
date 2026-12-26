@@ -8,31 +8,41 @@
  *
  * Retorna PNG binario.
  *
- * Soporta gpt-image-1 (retorna b64_json) y dall-e-3 (retorna url).
- *
- * Para usar:
- *   CREATIVE_PROVIDER_URL=https://www.ecocupon.cl/api/creative/ai-background
- *   CREATIVE_PROVIDER_KEY=<la misma OPENAI_API_KEY>
- *   OPENAI_API_KEY=sk-proj-...
+ * Soporta b64_json y url temporal. Las credenciales internas (CREATIVE_PROVIDER_KEY)
+ * son independientes de OPENAI_API_KEY; nunca deben coincidir.
  */
+
+import { timingSafeEqual } from "node:crypto"
+import { assertPublicHttpsUrl } from "../../../../lib/security/url.mjs"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-const ALLOWED_KEY = process.env.CREATIVE_PROVIDER_KEY
+function matchesSecret(actual: string, expected: string): boolean {
+  const a = Buffer.from(actual)
+  const b = Buffer.from(expected)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
 
 export async function POST(req: Request) {
-  const auth = req.headers.get("authorization")
-  if (!auth?.startsWith("Bearer ") || !ALLOWED_KEY) {
-    return new Response(null, { status: 401 })
+  const allowedKey = process.env.CREATIVE_PROVIDER_KEY
+  const openaiKey = process.env.OPENAI_API_KEY
+
+  if (!allowedKey || !openaiKey) {
+    return Response.json({ error: "Servicio de fondo IA no configurado" }, { status: 503 })
   }
-  if (auth.slice(7) !== ALLOWED_KEY) {
-    return new Response(null, { status: 403 })
+  if (matchesSecret(allowedKey, openaiKey)) {
+    console.error("[ai-background] CREATIVE_PROVIDER_KEY no puede ser igual a OPENAI_API_KEY")
+    return Response.json({ error: "Configuración de credenciales inválida" }, { status: 503 })
   }
 
-  const openaiKey = process.env.OPENAI_API_KEY
-  if (!openaiKey) {
-    return Response.json({ error: "OPENAI_API_KEY no configurada" }, { status: 503 })
+  const auth = req.headers.get("authorization") ?? ""
+  if (!auth.startsWith("Bearer ")) {
+    return new Response(null, { status: 401 })
+  }
+  const token = auth.slice(7)
+  if (!matchesSecret(token, allowedKey)) {
+    return new Response(null, { status: 403 })
   }
 
   let body: { prompt?: string; size?: string }
@@ -42,11 +52,13 @@ export async function POST(req: Request) {
     return new Response(null, { status: 400 })
   }
 
-  const prompt = (body.prompt ?? "Abstract emerald studio backdrop, subtle light rays, no objects, no text").slice(0, 1000)
+  const prompt = (
+    typeof body.prompt === "string" && body.prompt.trim()
+      ? body.prompt
+      : "Abstract emerald studio backdrop, subtle light rays, no objects, no text"
+  ).slice(0, 1000)
   const size = "1024x1024"
 
-  // gpt-image-1 (nueva API de EcoCupon) devuelve b64_json.
-  // dall-e-3 (anterior) devuelve url. El proxy soporta ambos.
   const openaiRes = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: {
@@ -59,20 +71,19 @@ export async function POST(req: Request) {
       n: 1,
       size,
     }),
+    redirect: "error",
     signal: AbortSignal.timeout(55000),
   })
 
   if (!openaiRes.ok) {
-    const err = await openaiRes.text()
-    console.error("[ai-background] OpenAI error:", openaiRes.status, err.slice(0, 300))
-    return Response.json({ error: "proveedor", detail: err.slice(0, 200) }, { status: 502 })
+    console.error("[ai-background] OpenAI error:", openaiRes.status)
+    return Response.json({ error: "No se pudo generar el fondo" }, { status: 502 })
   }
 
-  const json = await openaiRes.json() as {
+  const json = (await openaiRes.json()) as {
     data?: Array<{ b64_json?: string; url?: string }>
   }
 
-  // gpt-image-1 retorna b64_json
   const b64 = json.data?.[0]?.b64_json
   if (b64) {
     const pngBytes = Buffer.from(b64, "base64")
@@ -82,15 +93,25 @@ export async function POST(req: Request) {
     })
   }
 
-  // dall-e-3 retorna url temporal
   const imgUrl = json.data?.[0]?.url
   if (!imgUrl) {
-    return Response.json({ error: "sin imagen en respuesta", raw: JSON.stringify(json).slice(0, 200) }, { status: 502 })
+    return Response.json({ error: "No se pudo generar el fondo" }, { status: 502 })
   }
 
-  const imgRes = await fetch(imgUrl, { signal: AbortSignal.timeout(30000) })
+  let safeUrl: URL
+  try {
+    safeUrl = await assertPublicHttpsUrl(imgUrl)
+  } catch {
+    return Response.json({ error: "Origen de imagen externo rechazado" }, { status: 502 })
+  }
+
+  const imgRes = await fetch(safeUrl, {
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(30000),
+  })
   if (!imgRes.ok) {
-    return Response.json({ error: "descarga falló", status: imgRes.status }, { status: 502 })
+    return Response.json({ error: "No se pudo descargar el fondo generado" }, { status: 502 })
   }
   const pngBytes = Buffer.from(await imgRes.arrayBuffer())
   return new Response(pngBytes, {

@@ -10,7 +10,6 @@
  *   list_coupons           — cupones propios (paginados)
  *   get_coupon_metrics     — métricas de un cupón (vistas, compartidos, canjes)
  *   create_coupon          — crear cupón respetando límites y permisos del plan
- *   publish_to_instagram   — publicar cupón en Instagram (Pro/Business)
  *   link_jumpseller_product— vincular cupón a producto de Jumpseller (Business)
  *
  * Seguridad:
@@ -32,8 +31,10 @@ import {
   type PlanType,
 } from "@/lib/plans"
 import { readEffectivePlan } from "@/lib/plan-gate"
-import { checked, db, publish } from "@/lib/connect/service"
+import { withPublicCouponLink } from "@/lib/mcp/public-coupon-link"
 import { ready } from "@/lib/connect/providers"
+import { validateSupabaseJwtClaims } from "@/lib/oauth/security"
+import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 
 export const dynamic = "force-dynamic"
 
@@ -75,7 +76,7 @@ const tools = [
     name: "list_coupons",
     description:
       "Lista los cupones del comercio autenticado (paginados, 25 por página). " +
-      "Devuelve id, título, código, descuento, estado público y vencimiento.",
+      "Devuelve id, título, código, descuento, estado público, vencimiento y enlace público cuando está vigente.",
     inputSchema: {
       type: "object",
       properties: {
@@ -153,22 +154,6 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-  },
-  {
-    name: "publish_to_instagram",
-    description:
-      "Publica el cupón en la cuenta de Instagram conectada. " +
-      "Requiere plan Pro o Business y una conexión de Instagram autorizada. " +
-      "En plan Gratis devuelve error 403.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        coupon_id: { type: "string", description: "UUID del cupón a publicar." },
-      },
-      required: ["coupon_id"],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
   },
   {
     name: "link_jumpseller_product",
@@ -260,8 +245,8 @@ async function toolGetAccount(
   }
 
   // Marcar disponibilidad según plan (agencia incluye todos los permisos de business)
-  integrations.instagram.available =
-    (plan === "pro" || plan === "business" || plan === "agencia") && ready("instagram")
+  // La publicación automática queda fuera del alcance MCP RC1.
+  integrations.instagram.available = false
   integrations.jumpseller.available =
     (plan === "business" || plan === "agencia") && ready("jumpseller")
   integrations.omnisend.available = ready("omnisend")
@@ -280,7 +265,7 @@ async function toolGetAccount(
       loyalty: limits.loyalty,
     },
     plan_features: {
-      instagram: plan === "pro" || plan === "business" || plan === "agencia",
+      instagram: false,
       jumpseller: plan === "business" || plan === "agencia",
       omnisend: true,
     },
@@ -300,7 +285,7 @@ async function toolGetAccount(
       catalog_photos: plan === "business" || plan === "agencia",
       paid_generation_available: process.env.CREATIVE_ENABLED === "true" &&
         !!(process.env.CREATIVE_PROVIDER_URL && process.env.CREATIVE_PROVIDER_KEY),
-      generation_via_mcp: process.env.ECOCUPON_MCP_ENABLED === "true",
+      generation_via_mcp: false,
       video_dashboard_available: false,
       dashboard_url: "https://www.ecocupon.cl/dashboard",
     },
@@ -318,7 +303,7 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, chat
       operation: "list_coupons", page_offset: offset,
     })
     if (error || !Array.isArray(data)) return toolError("No se pudieron leer los cupones autorizados.")
-    return toolOk({ coupons: data })
+    return toolOk({ coupons: data.map((row: unknown) => withPublicCouponLink(row)) })
   }
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
   const start = Math.max(0, offset)
@@ -330,7 +315,7 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, chat
     .order("id")
     .range(start, start + 24)
   if (error) return toolError("No se pudieron leer los cupones.")
-  return toolOk({ coupons: data ?? [] })
+  return toolOk({ coupons: (data ?? []).map((row: unknown) => withPublicCouponLink(row)) })
 }
 
 async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any, chatGPT: boolean) {
@@ -385,6 +370,11 @@ async function toolCreateCoupon(
   // Gate de plan: logo
   if (logo_url !== undefined && logo_url !== null && !limits.logo)
     return toolError("El logo personalizado requiere un plan pagado. Tu plan actual es " + PLAN_LIMITS[plan].label + ".")
+  if (logo_url !== undefined && logo_url !== null) {
+    if (typeof logo_url !== "string" || !isAllowedSupabaseLogoUrl(logo_url)) {
+      return toolError("La URL del logo debe pertenecer al almacenamiento de EcoCupon (bucket logos).")
+    }
+  }
 
   // Gate de plan: loyalty
   if ((loyalty_goal !== undefined && loyalty_goal !== null) && !limits.loyalty)
@@ -418,7 +408,7 @@ async function toolCreateCoupon(
         return toolError(error.message)
       return toolError("No se pudo crear el cupón: " + error.message)
     }
-    return toolOk(data)
+    return toolOk(withPublicCouponLink(data))
   }
 
   const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
@@ -445,54 +435,7 @@ async function toolCreateCoupon(
       return toolError("Ya existe un cupón con ese código para este comercio.")
     return toolError("No se pudo crear el cupón: " + error.message)
   }
-  return toolOk(data)
-}
-
-async function toolPublishToInstagram(
-  userId: string,
-  plan: PlanType,
-  couponId: string,
-  anonDb: any,
-) {
-  if (plan === "free")
-    return toolError(
-      "Publicar en Instagram requiere el plan Instagram o superior. " +
-      "Tu plan actual es " + PLAN_LIMITS[plan].label + ". Actualiza en /dashboard/cuenta.",
-    )
-  if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
-  if (!ready("instagram"))
-    return toolError("La integración de Instagram no está configurada en este servidor.")
-
-  const admin = createAdminClient()
-  if (!admin) return toolError("Servicio no disponible.")
-
-  // Verificar que el cupón pertenece al usuario
-  const { data: coupon } = await anonDb
-    .from("coupons")
-    .select("id,title,coupon_code,business_name,discount_percentage,expires_campaign_at")
-    .eq("user_id", userId)
-    .eq("id", couponId)
-    .maybeSingle()
-  if (!coupon) return toolError("Cupón no encontrado o no pertenece a este comercio.")
-
-  const { data: account } = await admin
-    .from("connect_accounts")
-    .select()
-    .eq("owner_id", userId)
-    .eq("provider", "instagram")
-    .maybeSingle()
-  if (!account)
-    return toolError(
-      "No hay cuenta de Instagram conectada. Ve a /integraciones para autorizar.",
-    )
-
-  try {
-    await publish(account, coupon)
-    return toolOk({ ok: true, coupon_id: coupon.id, platform: "instagram" })
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : "Error al publicar"
-    return toolError(msg)
-  }
+  return toolOk(withPublicCouponLink(data))
 }
 
 async function toolLinkJumpsellerProduct(
@@ -600,7 +543,7 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
-      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y ofrece ver cupones, crear una promoción o revisar resultados según sus permisos. No solicites configuración técnica. El acceso con asistentes externos está incluido en los planes pagados; la generación de video no está disponible y la generación de imágenes con IA solo opera si el comercio la contrata aparte.",
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y ofrece ver cupones, crear una promoción o revisar resultados según sus permisos. No solicites configuración técnica. Las imágenes se gestionan desde el dashboard. No prometas generación de imágenes, videos ni publicación automatizada mediante MCP.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
@@ -637,32 +580,12 @@ export async function POST(req: Request) {
 
   const token = auth.slice(7)
 
-  // Decodificamos el JWT para verificar issuer y expiración antes de llamar
-  // a Supabase (evita una llamada de red innecesaria con tokens malformados).
-  let tokenPayload: Record<string, unknown> | null = null
-  try {
-    const parts = token.split(".")
-    if (parts.length === 3) {
-      tokenPayload = JSON.parse(
-        Buffer.from(parts[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString(),
-      )
-    }
-  } catch {
-    return unauthorized("Token con formato inválido.")
-  }
-
-  // Verificar issuer: debe ser el AS de Supabase de este proyecto.
   const expectedIssuer = `${SUPABASE_URL}/auth/v1`
-  if (tokenPayload?.iss !== expectedIssuer) {
-    return unauthorized(`Token emitido por un issuer no autorizado. Esperado: ${expectedIssuer}`)
+  const claims = validateSupabaseJwtClaims(token, expectedIssuer)
+  if (!claims.ok) {
+    return unauthorized(claims.reason)
   }
-
-  // Verificar expiración por adelantado (Supabase también lo hace, pero
-  // devolver un mensaje claro mejora la experiencia del agente).
-  const exp = typeof tokenPayload?.exp === "number" ? tokenPayload.exp : 0
-  if (exp > 0 && exp <= Math.floor(Date.now() / 1000)) {
-    return unauthorized("Token expirado. El agente debe renovarlo con el refresh_token.")
-  }
+  const tokenPayload = claims.payload
 
   // Validar con Supabase (firma criptográfica + RLS).
   const anonDb = createAnonClient(
@@ -675,17 +598,28 @@ export async function POST(req: Request) {
   )
 
   const { data: { user } } = await anonDb.auth.getUser(token)
-  if (!user)
+  if (!user || user.id !== tokenPayload.sub)
     return unauthorized("Token inválido o sesión expirada. El agente debe reautenticarse.")
 
   // ── Fin de autenticación ─────────────────────────────────────────────────
 
   // Lecturas con client_id del conector ChatGPT usan la RPC con scope estricto.
-  const chatGPT = tokenPayload?.client_id === "b708dc2a-b80f-4844-9475-f882802c9efa"
+  const chatGPT = tokenPayload.client_id === "b708dc2a-b80f-4844-9475-f882802c9efa"
 
   // Cualquier token con client_id OAuth va por RPCs que validan consent activo.
   // Esto cubre Kiro, Codex, ChatGPT y clientes registrados dinámicamente.
-  const oauthClient = typeof tokenPayload?.client_id === "string" && tokenPayload.client_id.length > 0
+  const oauthClient = claims.isOAuthClient
+
+  if (oauthClient && !chatGPT) {
+    const { error: consentError } = await anonDb.rpc("mcp_oauth_catalog_v1", {
+      p_provider: "jumpseller",
+      p_offset: 0,
+      p_size: 1,
+    })
+    if (consentError) {
+      return unauthorized("Consent OAuth revocado o expirado. El agente debe reautenticarse.")
+    }
+  }
 
   const toolName: string = msg.params?.name
   const args: Record<string, unknown> = msg.params?.arguments ?? {}
@@ -700,7 +634,6 @@ export async function POST(req: Request) {
     list_coupons: "pro",
     get_coupon_metrics: "pro",
     create_coupon: "pro",
-    publish_to_instagram: "pro",
     link_jumpseller_product: "business",
     list_catalog: "business",
   }
@@ -736,11 +669,6 @@ export async function POST(req: Request) {
   switch (toolName) {
     case "create_coupon":
       result = await toolCreateCoupon(user.id, plan, args, anonDb, oauthClient)
-      break
-    case "publish_to_instagram":
-      result = await toolPublishToInstagram(
-        user.id, plan, String(args.coupon_id ?? ""), anonDb,
-      )
       break
     case "link_jumpseller_product":
       result = await toolLinkJumpsellerProduct(

@@ -2,6 +2,7 @@ import sharp from "sharp"
 import QRCode from "qrcode"
 import { createHash } from "node:crypto"
 import { join } from "node:path"
+import { assertPublicHttpsUrl } from "../security/url.mjs"
 
 export const formats = { square: 1080, feed: 1350, story: 1920 }
 export type Offer = {
@@ -67,12 +68,12 @@ export async function aiBackground(id: string) {
   const urlValue = process.env.CREATIVE_PROVIDER_URL
   const key = process.env.CREATIVE_PROVIDER_KEY
   if (!urlValue || !key) throw Error("provider")
-  const url = new URL(urlValue)
-  if (url.protocol !== "https:") throw Error("https")
+  const url = await assertPublicHttpsUrl(urlValue)
   const response = await fetch(url, {
     method:"POST", redirect:"error", signal:AbortSignal.timeout(45000),
     headers:{"Content-Type":"application/json","Idempotency-Key":id,
-      Authorization:"Bearer " + process.env.CREATIVE_PROVIDER_KEY},    body:JSON.stringify({prompt:"Abstract emerald studio backdrop, subtle light rays, no objects, text or logos",size:"1024x1024"})
+      Authorization:"Bearer " + key},
+    body:JSON.stringify({prompt:"Abstract emerald studio backdrop, subtle light rays, no objects, text or logos",size:"1024x1024"})
   })
   if (!response.ok) throw Error("provider")
   return normalize(Buffer.from(await response.arrayBuffer()),"image/png")
