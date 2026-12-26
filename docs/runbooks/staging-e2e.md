@@ -5,10 +5,8 @@
 - Los e2e **no** corren contra producción: `e2e/global-setup.ts` aborta la corrida
   si `.env.local` o `NEXT_PUBLIC_SUPABASE_URL` apuntan al proyecto de producción,
   salvo que se exporte `E2E_ALLOW_PROD=1`.
-- En CI el job `e2e` existe pero está desactivado: los secretos `STAGING_*` están
-  comentados en `.github/workflows/ci.yml`.
-- No hay proyecto Supabase de staging. Crear uno es una decisión de costo y
-  requiere autorización.
+- En PR internos y main, CI ejecuta E2E cuando los secretos STAGING_* están completos; si faltan, falla el preflight con NO EJECUTADO. Los PR externos no acceden a secretos.
+- No hay un entorno de staging aislado confirmado para esta suite. Antes de reutilizar otro proyecto, verificar que no contenga datos reales ni sirva tráfico. Crear un proyecto remoto puede tener costo y requiere autorización.
 
 ## Qué tests escriben datos
 
@@ -27,7 +25,7 @@
 ## Opción recomendada: proyecto Supabase de staging
 
 1. Crear un proyecto Supabase (`ecocupon-staging`) — costo y autorización.
-2. Aplicar `supabase/migrations/0001..0019` contra ese proyecto.
+2. Aplicar las migraciones completas de la rama contra ese proyecto, sin copiar datos de clientes.
 3. Configurar en `.env.local` (copia local para pruebas) o en los secretos del CI:
 
 ```
@@ -39,8 +37,7 @@ E2E_NEW_USER_EMAIL                      # registro; correo desechable
 E2E_COUPON_ID                           # cupón de staging
 ```
 
-4. Habilitar el job `e2e` en `.github/workflows/ci.yml` descomentando los
-   secretos `STAGING_*` y pasándolos al paso de Playwright.
+4. Configurar los secretos `STAGING_*` en GitHub Actions y ejecutar CI del PR. La prueba debe mostrar ejecución real y artefacto de Playwright, no solo conclusión del job.
 5. Nunca cargar esos secretos como `NEXT_PUBLIC_*` de producción.
 
 ## Opción sin costo: Supabase local
@@ -86,8 +83,7 @@ no se ejercita es la entrega desde Flow.
 ## CI
 
 El job `e2e-pagos` de `.github/workflows/ci.yml` detecta si están los secretos de
-staging y de Flow Sandbox. Si faltan, escribe un `warning` y termina sin ejecutar
-pruebas (no finge una corrida). Secretos: `STAGING_*`, `STAGING_E2E_USER_*`,
+staging y de Flow Sandbox. Si faltan o la URL apunta a producción, falla el preflight explícitamente y no ejecuta pruebas. Los PR externos omiten los jobs que necesitan secretos. Secretos: `STAGING_*`, `STAGING_E2E_USER_*`,
 `FLOW_E2E_API_KEY`, `FLOW_E2E_SECRET_KEY`.
 
 **No usar `E2E_ALLOW_PROD=1`**: la suite nunca debe correr contra producción.
