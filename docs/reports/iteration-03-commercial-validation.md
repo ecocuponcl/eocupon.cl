@@ -59,9 +59,12 @@ Studio: http://127.0.0.1:54323
 
 **Script**: `scripts/generate-commercial-images.mjs`
 
-**Recorrido A — Sin ecommerce: Cafetería Origen**
-- Fotografía: espresso doble, fondo café oscuro, mesa de madera, granos, vapor.
+**Recorrido A — Sin ecommerce: Cafetería Origen** ⚠️ *Ilustración SVG de prueba, no fotografía real*
+- Fotografía: ilustración vectorial (SVG) de espresso con gradientes; válida para verificar el motor de composición, no acredita calidad fotográfica comercial.
 - Oferta: "Espresso doble + brownie · 20% de descuento · $4.990 · vigencia 30 días"
+- UUID del cupón QA: `d4d739b2-1b4b-42d1-a2b6-a0700736b4e7`
+
+> **Nota para el lanzamiento**: estas imágenes demuestran que la composición Sharp funciona con cualquier fotografía aportada. Para publicar materiales comerciales se deben sustituir por fotografías reales del producto o servicio, tomadas o autorizadas por el comercio.
 - UUID del cupón QA: `d4d739b2-1b4b-42d1-a2b6-a0700736b4e7`
 
 | Formato | Archivo | Dimensiones | Bytes | QR |
@@ -71,8 +74,8 @@ Studio: http://127.0.0.1:54323
 | 9:16 | `iteration-03-cafe-story.png` | 1080×1920 | 215 KB | ✓ |
 | Borrador 1:1 | `iteration-03-cafe-draft-square.png` | 1080×1080 | 171 KB | sin QR ✓ |
 
-**Recorrido B — Con Jumpseller: TechStore Chile**
-- Fotografía: laptop MacBook Air, pantalla con UI de EcoCupon, teclado, trackpad.
+**Recorrido B — Con Jumpseller: TechStore Chile** ⚠️ *Ilustración SVG de prueba, no fotografía real*
+- Fotografía: ilustración vectorial (SVG) de laptop con pantalla de EcoCupon; válida para verificar composición, no acredita calidad comercial.
 - Oferta: "MacBook Air M3 reacondicionado · 15% de descuento · $799.990 · vigencia 7 días"
 - UUID del cupón: `e5e849c3-2c5c-53e2-b3c7-b1811847c5f8`
 
