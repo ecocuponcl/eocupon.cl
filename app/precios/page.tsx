@@ -110,7 +110,7 @@ export default function PreciosPage() {
   ) : faq
   return (
     <EcoPage>
-      <JsonLd data={softwareApplicationJsonLd()} />
+      <JsonLd data={softwareApplicationJsonLd({ instagram: FLOW_PLANS.pro.mensual!.amount, jumpseller: FLOW_PLANS.business.mensual!.amount })} />
       <JsonLd data={faqJsonLd(visibleFaq)} />
       <JsonLd
         data={breadcrumbJsonLd([
