@@ -160,7 +160,7 @@ const tools = [
     description:
       "Vincula un cupón a un producto del catálogo de Jumpseller. " +
       "Requiere plan Business y una conexión de Jumpseller autorizada. " +
-      "En planes Gratis o Pro devuelve error 403.",
+      "Requiere Ecommerce o Agencia con autorización activa.",
     inputSchema: {
       type: "object",
       properties: {
@@ -206,10 +206,10 @@ const tools = [
 async function toolGetAccount(
   userId: string,
   anonDb: any,
-  chatGPT: boolean,
+  oauthClient: boolean,
 ) {
-  const { data: profile, error } = chatGPT
-    ? await anonDb.rpc("mcp_chatgpt_read_v1", { operation: "get_account" })
+  const { data: profile, error } = oauthClient
+    ? await anonDb.rpc("mcp_oauth_read_v1", { operation: "get_account" })
     : await anonDb
     .from("profiles")
     .select("plan_type, trial_ends_at, plan_ends_at, email, business_name")
@@ -295,11 +295,11 @@ async function toolGetAccount(
   })
 }
 
-async function toolListCoupons(userId: string, offset: number, anonDb: any, chatGPT: boolean) {
+async function toolListCoupons(userId: string, offset: number, anonDb: any, oauthClient: boolean) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647)
     return toolError("Offset inválido.")
-  if (chatGPT) {
-    const { data, error } = await anonDb.rpc("mcp_chatgpt_read_v1", {
+  if (oauthClient) {
+    const { data, error } = await anonDb.rpc("mcp_oauth_read_v1", {
       operation: "list_coupons", page_offset: offset,
     })
     if (error || !Array.isArray(data)) return toolError("No se pudieron leer los cupones autorizados.")
@@ -318,10 +318,10 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, chat
   return toolOk({ coupons: (data ?? []).map((row: unknown) => withPublicCouponLink(row)) })
 }
 
-async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any, chatGPT: boolean) {
+async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any, oauthClient: boolean) {
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
-  if (chatGPT) {
-    const { data, error } = await anonDb.rpc("mcp_chatgpt_read_v1", {
+  if (oauthClient) {
+    const { data, error } = await anonDb.rpc("mcp_oauth_read_v1", {
       operation: "get_coupon_metrics", requested_coupon: couponId,
     })
     if (error) return toolError("No se pudieron consultar las métricas autorizadas.")
@@ -603,22 +603,21 @@ export async function POST(req: Request) {
 
   // ── Fin de autenticación ─────────────────────────────────────────────────
 
-  // Lecturas con client_id del conector ChatGPT usan la RPC con scope estricto.
-  const chatGPT = tokenPayload.client_id === "b708dc2a-b80f-4844-9475-f882802c9efa"
-
-  // Cualquier token con client_id OAuth va por RPCs que validan consent activo.
-  // Esto cubre Kiro, Codex, ChatGPT y clientes registrados dinámicamente.
+  // Every OAuth client uses the same restricted read RPC. RLS continues to
+  // deny direct dashboard table access to tokens with client_id.
   const oauthClient = claims.isOAuthClient
-
-  if (oauthClient && !chatGPT) {
-    const { error: consentError } = await anonDb.rpc("mcp_oauth_catalog_v1", {
-      p_provider: "jumpseller",
-      p_offset: 0,
-      p_size: 1,
+  let oauthPlan: PlanType | undefined
+  if (oauthClient) {
+    const { data: profile, error: consentError } = await anonDb.rpc("mcp_oauth_read_v1", {
+      operation: "get_account",
     })
-    if (consentError) {
+    if (consentError?.code === "42501") {
       return unauthorized("Consent OAuth revocado o expirado. El agente debe reautenticarse.")
     }
+    if (consentError || !profile) {
+      return ok(id, toolError("No se pudo consultar el perfil autorizado. No se ejecutó la operación."))
+    }
+    oauthPlan = effectivePlan(profile.plan_type, profile.trial_ends_at, profile.plan_ends_at)
   }
 
   const toolName: string = msg.params?.name
@@ -628,7 +627,7 @@ export async function POST(req: Request) {
   if (!tool) return err(id, -32602, `Herramienta desconocida: ${toolName}`)
 
   // ── Plan efectivo: el acceso MCP privado es parte de los planes pagados ────
-  const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
+  const plan = oauthPlan ?? await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
   const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
   const TOOL_MINIMUM: Record<string, PlanType> = {
     list_coupons: "pro",
@@ -648,11 +647,11 @@ export async function POST(req: Request) {
 
   switch (toolName) {
     case "get_account":
-      return ok(id, await toolGetAccount(user.id, anonDb, chatGPT))
+      return ok(id, await toolGetAccount(user.id, anonDb, oauthClient))
     case "list_coupons":
-      return ok(id, await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb, chatGPT))
+      return ok(id, await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb, oauthClient))
     case "get_coupon_metrics":
-      return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, chatGPT))
+      return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, oauthClient))
     case "list_catalog":
       return ok(id, await toolListCatalog(
         user.id,
