@@ -44,3 +44,22 @@ test("el login con Google completa el consentimiento y vuelve a /dashboard", asy
   await page.getByRole("button", { name: /siguiente|next/i }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
 })
+
+test("login por correo solicita OTP sin crear usuario y conserva destino OAuth", async ({page})=>{
+  const id="12345678-1234-1234-1234-123456789abc"
+  const next="/oauth/consent?authorization_id="+id
+  let requestBody: Record<string,unknown> | null = null
+  let requestUrl = ""
+  await page.route("**/auth/v1/otp**",async route=>{
+    requestBody=route.request().postDataJSON()
+    requestUrl=route.request().url()
+    await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({})})
+  })
+  await page.goto("/auth/login?next="+encodeURIComponent(next))
+  await page.getByPlaceholder("tu@email.com").fill("qa@test.local")
+  await page.getByRole("button",{name:"Entrar con enlace o código por correo"}).click()
+  await expect(page.getByText("Si tu cuenta existe",{exact:false})).toBeVisible()
+  expect(requestBody).toMatchObject({email:"qa@test.local",create_user:false})
+  expect(decodeURIComponent(requestUrl)).toContain("/auth/callback?next=")
+  expect(decodeURIComponent(requestUrl)).toContain("/oauth/consent")
+})

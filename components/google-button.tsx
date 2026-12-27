@@ -4,7 +4,8 @@ import { useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { SITE_URL } from "@/lib/site-url"
-import { browserTrialReturnTo, trialAuthLink } from "@/lib/trial/navigation"
+import { trialAuthLink } from "@/lib/trial/navigation"
+import { browserAuthReturnTo } from "@/lib/auth-return"
 
 function GoogleIcon() {
   return (
@@ -38,7 +39,7 @@ export function GoogleButton({ onError }: { onError?: (msg: string) => void }) {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: trialAuthLink(SITE_URL + "/auth/callback", browserTrialReturnTo()),
+        redirectTo: trialAuthLink(SITE_URL + "/auth/callback", browserAuthReturnTo()),
       },
     })
     if (error) {
