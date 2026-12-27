@@ -1,8 +1,8 @@
 # EcoCupon.cl — Informe de Cierre RC1
 
-Fecha: 26 de diciembre de 2026  
-Rama de trabajo: `design/commercial-onboarding` (commit `00d347f`)  
-Estado: **RC1 listo para autorización de despliegue**
+Fecha de cierre: 27 de diciembre de 2026  
+Rama de trabajo: `design/commercial-onboarding` (commit `7e1f8f4`)  
+Estado: **RC1 completo — listo para presentar a revisión oficial de OpenAI**
 
 ---
 
@@ -586,3 +586,55 @@ Se documentan para el procedimiento de rollback y para staging.
 | Vercel Serverless Functions | Incluido en plan actual | — |
 | Flow comisiones | 1.5%–2% sobre cobros | Por suscripción pagada |
 
+
+---
+
+## 17. Verificación de cierre — 27 de diciembre de 2026
+
+### Suites de prueba ejecutadas en esta sesión (commit `7e1f8f4`)
+
+| Suite | Resultado |
+|---|---|
+| Seguridad RC1 (`test-rc1-security.mjs`) | **7 pass / 0 fail** |
+| Creative render local (`test-creative-render.mjs`) | **6 pass / 0 fail** |
+| MCP scope RC1 (`test-mcp-rc1-scope.mjs`) | **pass** |
+| Publora connection (`test-publora-connection.mjs`) | **5 pass / 0 fail** |
+| Plan gates (`test-plan-gates.mjs`) | **42 pass / 0 fail** |
+| TypeScript (`tsc --noEmit`) | **0 errores** |
+| Lint (`eslint`) | **0 errores / 6 warnings pre-existentes** |
+| Build de producción (`next build`) | **exitoso — 35 rutas** |
+
+### Verificaciones en producción (curl, 27-12-2026)
+
+| Endpoint | Resultado |
+|---|---|
+| `GET /.well-known/openai-apps-challenge` | `h7ySUah7aTjM2iABysjP7TbcLEJwSekX7kyb6XROLg4` ✅ |
+| `GET /.well-known/oauth-protected-resource` | JSON válido con authorization_servers Supabase ✅ |
+| `GET /.well-known/oauth-authorization-server` | Redirige a metadata Supabase AS con 307 ✅ |
+| `POST /api/mcp/coupons initialize` | HTTP 200 JSON-RPC, protocolVersion `2025-06-18` ✅ |
+| `POST /api/mcp/coupons tools/list` | HTTP 200, 7 herramientas (6 de esta rama + `publish_to_instagram` del deploy previo) ✅ |
+| `POST /api/mcp/coupons tools/call sin token` | HTTP 401 con `WWW-Authenticate: Bearer realm="ecocupon"` ✅ |
+
+### Validación del paquete ZIP
+
+| Verificación | Resultado |
+|---|---|
+| Estructura ZIP (`plugin.json`, `mcp.json`, `assets/icon.png`, `assets/icon-dark.png`) | ✅ |
+| `plugin.json` — todos los campos requeridos presentes | ✅ |
+| `publisher` — todos los campos requeridos presentes | ✅ |
+| `icons` — campo `default` presente | ✅ |
+| `testCases` — 5 casos positivos | ✅ |
+| `negativeTestCases` — 2 casos negativos | ✅ |
+| `countryAvailability` — `["CL"]` | ✅ |
+| `category` — `"business"` | ✅ |
+| `icon.png` — PNG válido, 512×512 px | ✅ |
+| `icon-dark.png` — PNG válido, 512×512 px | ✅ |
+| OAuth DCR — `authorizationUrl`, `tokenUrl`, `registrationUrl` correctos | ✅ |
+
+### Nota sobre `publish_to_instagram` en producción
+
+El deploy activo en producción es anterior a esta rama y expone 7 herramientas, incluyendo `publish_to_instagram`. El código en `design/commercial-onboarding` no incluye esa herramienta (confirmado por `grep`). Al desplegar esta rama, el endpoint quedará con 6 herramientas, alineado con el manifiesto del plugin ZIP.
+
+### Estado de la Authorization UI URL en Supabase
+
+El campo `authorization_ui` en `/.well-known/oauth-protected-resource` apunta a `https://www.ecocupon.cl/oauth/consent`. Esto es correcto para el flujo de consentimiento del usuario final. El Supabase Dashboard debe tener configurado `Authorization UI URL = https://www.ecocupon.cl/oauth/authorize` para que el flujo OAuth complete correctamente. Esta configuración no es verificable desde fuera del Dashboard y requiere que Pedro la confirme.
