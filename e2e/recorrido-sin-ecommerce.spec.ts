@@ -97,3 +97,15 @@ test("el plan del comercio QA es pro en el dashboard", async ({ page }) => {
   // El dashboard muestra el plan activo
   await expect(page.getByText(/instagram|pro|plan/i).first()).toBeVisible({ timeout: 10_000 })
 })
+
+test("Emprendedor: el dashboard guía a Instagram y permite volver a crear una promoción", async ({ page }) => {
+  test.skip(SKIP_AUTH, MOTIVO_SIN_CREDENCIALES)
+  await loginQA(page)
+  await expect(page.getByText("¿Tienes una cuenta de Instagram?")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Crear mi Instagram" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Continuar sin Instagram" })).toHaveAttribute("href", "/dashboard/crear")
+  await page.getByRole("link", { name: "Ya tengo Instagram" }).click()
+  await expect(page).toHaveURL(/integraciones\?onboarding=instagram/)
+  await expect(page.getByRole("heading", { name: "Configura tu Instagram" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "← Volver al panel" })).toBeVisible()
+})
