@@ -375,13 +375,14 @@ function MerchantStart({ plan, trialLeft, firstPromotion }: { plan: PlanType; tr
           <p className="font-semibold">Crea, comparte y mide</p>
           <ol className="mt-2 space-y-2 text-sm text-muted-foreground">
             <li>1. Toma una foto y define una oferta para que tus clientes vuelvan.</li>
-            <li>2. Desde el cupón, sube una imagen propia, de Canva o de tu asistente, o usa Creative según disponibilidad.</li>
+            <li>2. Desde el cupón, sube una imagen propia o de Canva, o pide ayuda a tu asistente externo.</li>
             <li>3. Descarga la publicidad, comparte el enlace y registra canjes con QR.</li>
           </ol>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button asChild size="sm"><Link href="/dashboard/crear">Crear promoción</Link></Button>
             <Button asChild size="sm" variant="outline"><Link href="/dashboard/mis-cupones">Mis promociones</Link></Button>
             <Button asChild size="sm" variant="outline"><Link href="/integraciones#canva">Diseñar con Canva</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link href="/dashboard/preparar">Preparar con asistente</Link></Button>
           </div>
         </div>
       </div>

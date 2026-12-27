@@ -54,8 +54,71 @@ test("products maps Jumpseller catalog fields and strips HTML safely", () => {
   assert.equal(rows[0].image_url, "https://cdnx.jumpseller.com/4time/1.jpg");
   assert.equal(rows[0].discount_price, 21990);
   assert.equal(rows[0].permalink, "https://4timerepuestos.cl/pastillas");
-  assert.equal(rows[1].image_url, null);
-  assert.equal(rows[1].stock, null);
+  assert.equal(rows[1].image_url, null); // http inseguro → null
+  assert.equal(rows[1].stock, null);     // stock_unlimited → null
+});
+
+// Caso Motul: variante sin imagen propia; la imagen solo está en p.images.
+// Reproduce el bug histórico donde image_url era null sin expand=images.
+test("products usa imagen del producto cuando la variante no tiene imagen propia (caso Motul)", () => {
+  const rows = products(
+    [
+      {
+        product: {
+          id: 7100,
+          name: "Motul 7100 4T 10W-40",
+          description: "<p>Aceite sintético para moto 4 tiempos</p>",
+          permalink: "https://4timerepuestos.cl/motul-7100",
+          // La imagen está en el producto, NO en las variantes
+          images: [
+            { url: "https://cdnx.jumpseller.com/4time/motul.jpg", position: 1 },
+          ],
+          variants: [
+            {
+              id: 7101,
+              sku: "MOT-7100-1L",
+              price: 29990,
+              stock: 3,
+              // Sin campo image → debe usar la del producto
+            },
+            {
+              id: 7102,
+              sku: "MOT-7100-4L",
+              price: 89990,
+              stock: 1,
+              // Sin campo image → debe usar la del producto
+            },
+          ],
+        },
+      },
+    ],
+    "acc-motul",
+    "batch-motul",
+  );
+
+  assert.equal(rows.length, 2, "Debe haber 2 variantes del Motul");
+
+  // La imagen del producto debe propagarse a ambas variantes
+  assert.equal(
+    rows[0].image_url,
+    "https://cdnx.jumpseller.com/4time/motul.jpg",
+    "Variante 1L debe heredar imagen del producto",
+  );
+  assert.equal(
+    rows[1].image_url,
+    "https://cdnx.jumpseller.com/4time/motul.jpg",
+    "Variante 4L debe heredar imagen del producto",
+  );
+
+  // Descripción y URL se propagan correctamente
+  assert.equal(rows[0].description, "Aceite sintético para moto 4 tiempos");
+  assert.equal(rows[0].permalink, "https://4timerepuestos.cl/motul-7100");
+  assert.equal(rows[1].description, "Aceite sintético para moto 4 tiempos");
+  assert.equal(rows[1].permalink, "https://4timerepuestos.cl/motul-7100");
+
+  // SKU correcto por variante
+  assert.equal(rows[0].sku, "MOT-7100-1L");
+  assert.equal(rows[1].sku, "MOT-7100-4L");
 });
 
 test("Omnisend verify, activated and redeemed send expected API calls and tags", async () => {

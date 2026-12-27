@@ -153,10 +153,19 @@ export function isBillingPeriod(value: unknown): value is BillingPeriod {
  * son distintos de los IDs de Flow: no cambies los planId sin antes asegurarte
  * de que el plan correspondiente exista en Flow o de borrarlo.
  *
- *   pro      → plan Instagram · mensual $9.900 | anual $99.000
- *              Flow planId legacy: ecocupon-pro-mensual / ecocupon-pro-anual
- *   business → plan Jumpseller · solo mensual $29.900
- *              Flow planId: ecocupon-jumpseller-mensual (nuevo, se crea en Flow)
+ *   pro      → plan Emprendedor · mensual $9.000 | anual $80.000
+ *              Flow planId verificados en portal: ecocupon-pro-mensual / ecocupon-pro-anual
+ *              IVA: Flow emite boleta con IVA incluido. El monto configurado ($9.000)
+ *              es el cobrado por Flow. No existe un plan Ecommerce ni Agencia en Flow;
+ *              el plan Jumpseller se crea automáticamente si no existe.
+ *   business → plan Ecommerce · solo mensual $29.900
+ *              Flow planId: ecocupon-jumpseller-mensual (se crea en Flow si no existe)
+ *
+ * Suscripciones existentes: los suscriptores a ecocupon-pro-mensual y
+ * ecocupon-pro-anual conservan sus condiciones económicas ($9.000 y $80.000).
+ * El callback valida flowAmounts() — si se cambia un monto aquí, los cobros de
+ * suscripciones existentes al importe anterior quedarán marcados como "amount"
+ * ignorado. No cambiar los importes de planes vigentes sin verificar suscriptores.
  *
  * Los precios se pueden mover por variable de entorno sin tocar código.
  */
@@ -169,13 +178,18 @@ export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
   pro: {
     mensual: {
       planId: process.env.FLOW_PLAN_ID_INSTAGRAM_MONTHLY ?? "ecocupon-pro-mensual",
-      name: "Ecocupon Instagram mensual",
-      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_MONTHLY ?? process.env.FLOW_PRICE_MONTHLY ?? 9900),
+      name: "Ecocupon Emprendedor mensual",
+      // Precio verificado en el portal de Flow: $9.000 (IVA incluido).
+      // No era $9.900 — ese era un valor de referencia sin verificar.
+      // flowAmounts() lo usa para validar cobros del callback; cambiar este
+      // valor rompe la conciliación de suscripciones existentes.
+      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_MONTHLY ?? process.env.FLOW_PRICE_MONTHLY ?? 9000),
       interval: 3,
     },
     anual: {
       planId: process.env.FLOW_PLAN_ID_INSTAGRAM_ANNUAL ?? "ecocupon-pro-anual",
-      name: "Ecocupon Instagram anual",
+      name: "Ecocupon Emprendedor anual",
+      // Precio verificado en el portal de Flow: $80.000 (IVA incluido).
       amount: Number(process.env.FLOW_PRICE_INSTAGRAM_ANNUAL ?? process.env.FLOW_PRICE_ANNUAL ?? 80000),
       interval: 4,
     },
@@ -183,7 +197,7 @@ export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
   business: {
     mensual: {
       planId: process.env.FLOW_PLAN_ID_JUMPSELLER_MONTHLY ?? "ecocupon-jumpseller-mensual",
-      name: "Ecocupon Jumpseller mensual",
+      name: "Ecocupon Ecommerce mensual",
       amount: Number(process.env.FLOW_PRICE_JUMPSELLER_MONTHLY ?? 29900),
       interval: 3,
     },

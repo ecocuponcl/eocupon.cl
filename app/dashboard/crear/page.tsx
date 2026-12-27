@@ -60,18 +60,28 @@ export default function CreateCouponPage() {
   const initialProductId = query.get("producto") || ""
   const selectedProductTitle = query.get("titulo")?.slice(0, 60) || ""
   const selectedProductSku = query.get("sku") || ""
+  // Params del wizard de preparación (vienen de /dashboard/preparar)
+  const wizardTitulo = query.get("titulo")?.slice(0, 60) || ""
+  const wizardDescuento = query.get("descuento") || ""
+  const wizardVigencia = query.get("vigencia") || ""
+  const wizardCondiciones = query.get("condiciones")?.slice(0, 300) || ""
+
   const [title, setTitle] = useState(() =>
-    query.has("producto") ? query.get("titulo")?.slice(0, 60) || "" : ""
+    query.has("producto") ? query.get("titulo")?.slice(0, 60) || "" : (wizardTitulo || "")
   )
   const [description, setDescription] = useState("")
-  const [conditions, setConditions] = useState("")
-  const [discountPercentage, setDiscountPercentage] = useState("20")
+  const [conditions, setConditions] = useState(() => wizardCondiciones || "")
+  const [discountPercentage, setDiscountPercentage] = useState(() =>
+    wizardDescuento && Number(wizardDescuento) >= 1 && Number(wizardDescuento) <= 100
+      ? wizardDescuento
+      : "20"
+  )
   const [couponCode, setCouponCode] = useState("")
   const [businessName, setBusinessName] = useState("")
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [uploading, setUploading] = useState(false)
   const [redemptionPeriod, setRedemptionPeriod] = useState("once")
-  const [expiresAt, setExpiresAt] = useState("")
+  const [expiresAt, setExpiresAt] = useState(() => wizardVigencia || "")
   const [maxRedemptions, setMaxRedemptions] = useState("")
   const [loyaltyEnabled, setLoyaltyEnabled] = useState(false)
   const [loyaltyGoal, setLoyaltyGoal] = useState("10")

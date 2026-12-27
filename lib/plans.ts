@@ -1,10 +1,17 @@
 /**
  * Límites por plan. Fuente única para la interfaz y para el servidor.
  *
- * Modelo comercial 2026-12-21:
- *   Plan Emprendedor → slug 'pro'      · $9.900/mes
- *   Plan Ecommerce   → slug 'business' · $29.900/mes
- *   Plan Agencia    → slug 'agencia'  · $59.900/mes (habilitación pendiente)
+ * Modelo comercial 2026-12-27 (precios verificados en portal de Flow):
+ *   Plan Emprendedor → slug 'pro'      · $9.000/mes (IVA incluido) | $80.000/año
+ *                      Flow planId: ecocupon-pro-mensual / ecocupon-pro-anual
+ *   Plan Ecommerce   → slug 'business' · $29.900/mes (IVA incluido)
+ *                      Flow planId: ecocupon-jumpseller-mensual
+ *   Plan Agencia    → slug 'agencia'  · $59.900/mes (referencia, cobro no habilitado)
+ *
+ * Nota IVA: los importes en Flow son con IVA incluido (boleta electrónica).
+ * No existe plan Ecommerce ni Agencia en el portal de Flow; solo los planes
+ * ecocupon-pro-mensual ($9.000) y ecocupon-pro-anual ($80.000) están confirmados.
+ * El plan Jumpseller se crea automáticamente desde el código si no existe.
  *
  * 'free' deja de ser una oferta pública. Permanece como estado interno de una
  * cuenta sin suscripción vigente (o con la prueba vencida) y conserva sus topes

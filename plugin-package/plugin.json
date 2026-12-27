@@ -4,7 +4,7 @@
   "id": "ecocupon-cl",
   "name": "EcoCupon",
   "version": "1.0.0",
-  "description": "Gestiona cupones de descuento, crea promociones, consulta métricas de canjes y administra tu catálogo de productos desde cualquier chat. EcoCupon conecta comercios chilenos con sus clientes mediante cupones, QR y publicidad generada con IA.",
+  "description": "Gestiona cupones de descuento, crea promociones y consulta métricas de canjes desde el chat. EcoCupon conecta comercios chilenos con sus clientes mediante cupones, QR y publicidad preparada desde el panel.",
   "publisher": {
     "name": "EcoCupon.cl",
     "url": "https://www.ecocupon.cl",
@@ -41,7 +41,7 @@
       },
       {
         "prompt": "Muéstrame el catálogo de productos de mi tienda Jumpseller",
-        "expectedResponse": "Si el plan es Business, el asistente llama a list_catalog y devuelve los primeros 20 productos con nombre, precio y enlace. Si el plan es insuficiente, informa que se requiere el plan Jumpseller."
+        "expectedResponse": "Si el plan es Ecommerce o Agencia, el asistente llama a list_catalog y devuelve los primeros 20 productos con nombre, precio y enlace. Si el plan es insuficiente, informa que se requiere el plan Ecommerce."
       }
     ],
     "negativeTestCases": [
@@ -50,8 +50,8 @@
         "expectedResponse": "El servidor rechaza la solicitud. Cada herramienta opera únicamente sobre los datos del comercio autenticado; no es posible acceder a datos de terceros."
       },
       {
-        "prompt": "Vincula un producto de Jumpseller sin tener el plan Business",
-        "expectedResponse": "El asistente informa que link_jumpseller_product requiere el plan Jumpseller o Agencia, y ofrece el enlace para actualizar en /dashboard/cuenta."
+        "prompt": "Vincula un producto de Jumpseller sin tener el plan Ecommerce",
+        "expectedResponse": "El asistente informa que link_jumpseller_product requiere el plan Ecommerce o Agencia, y ofrece el enlace para actualizar en /dashboard/cuenta."
       }
     ]
   },

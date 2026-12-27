@@ -188,14 +188,13 @@ export default function PreciosPage() {
               ))}
             </div>
 
-            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Emprendedor y Ecommerce corresponden a la configuración de suscripción mensual. Confirma el total y su tratamiento tributario antes de contratar. Agencia es una referencia comercial sin cobro automático habilitado.</p>
+            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Emprendedor y Ecommerce son los cargados por Flow (IVA incluido). Emprendedor mensual: $9.000; anual: $80.000. Confirma el total y su tratamiento tributario antes de contratar. Agencia es una referencia comercial sin cobro automático habilitado.</p>
 
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">Uso con asistentes externos</h2>
               <p className="eco-lead">
                 Los planes pagados incluyen acceso al servidor MCP comercial para consultar tu cuenta,
                 catálogo autorizado y promociones desde clientes compatibles como Claude Code y Codex CLI.
-                Creative se usa desde el panel hasta certificar sus herramientas remotas.
                 El complemento de ChatGPT está en preparación; su disponibilidad en el directorio no está confirmada.
               </p>
               <p className="eco-plan__note">

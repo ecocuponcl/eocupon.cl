@@ -24,7 +24,7 @@ const withEcommerce = [
   "Conecta tu tienda Jumpseller",
   "Selecciona el producto que quieres promocionar",
   "Define el descuento, la vigencia y las condiciones",
-  "Prepara una imagen en Creative o Canva y compártela",
+  "Prepara una imagen en Canva o sube la tuya y compártela",
   "El cliente abre la promoción en EcoCupon y puede continuar a tu tienda",
 ]
 
@@ -172,7 +172,7 @@ export default function HomePage() {
                 <h3>Importa tu catálogo y promociona</h3>
                 <p>
                   Conecta Jumpseller y selecciona el producto que quieres
-                  promocionar. EcoCupon autocompleta los datos del catálogo y conserva la referencia a su foto. Puedes crear tu publicidad en Creative o importar una imagen de Canva.
+                  promocionar. EcoCupon autocompleta los datos del catálogo y conserva la referencia a su foto. Puedes crear tu publicidad en Canva o subir una imagen propia.
                 </p>
               </header>
               <ol className={styles.journeyList}>
