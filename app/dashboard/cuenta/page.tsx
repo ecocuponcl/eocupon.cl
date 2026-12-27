@@ -99,7 +99,7 @@ export default async function CuentaPage({
               ? "Cupones ilimitados, catálogo Jumpseller, piezas gráficas por producto, logo, descarga y difusión manual, y asistentes compatibles."
               : plan === "pro"
                 ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes, logo en el cupón, publicidad descargable, difusión manual y asistentes compatibles.`
-                : "Con Emprendedor: 50 cupones al mes, logo en el cupón, publicación social con Publora y acceso con asistentes externos."}
+                : "Con Emprendedor: 50 cupones al mes, logo en el cupón, diseños de Canva mediante importación y acceso con asistentes externos. Comparte manualmente tus promociones."}
           </p>
 
           {planActive || plan === "business" || plan === "agencia" ? null : (

@@ -103,9 +103,21 @@ test("Emprendedor: el dashboard guía a Instagram y permite volver a crear una p
   await loginQA(page)
   await expect(page.getByText("¿Tienes una cuenta de Instagram?")).toBeVisible()
   await expect(page.getByRole("link", { name: "Crear mi Instagram" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Diseñar con Canva" })).toHaveAttribute("href", "/integraciones#canva")
   await expect(page.getByRole("link", { name: "Continuar sin Instagram" })).toHaveAttribute("href", "/dashboard/crear")
   await page.getByRole("link", { name: "Ya tengo Instagram" }).click()
   await expect(page).toHaveURL(/integraciones\?onboarding=instagram/)
   await expect(page.getByRole("heading", { name: "Configura tu Instagram" })).toBeVisible()
   await expect(page.getByRole("link", { name: "← Volver al panel" })).toBeVisible()
+})
+
+
+test("Canva es un flujo externo de ambos planes y video permanece en beta interna", async ({ page }) => {
+  await page.goto("/precios")
+  await expect(page.getByText("Diseña en Canva con tu cuenta e importa la imagen")).toBeVisible()
+  await expect(page.getByText("Canva: prepara publicidad con imágenes de tus productos")).toBeVisible()
+  await expect(page.getByText(/Video publicitario: beta interna, aún no disponible/)).toBeVisible()
+  await page.goto("/integraciones#canva")
+  await expect(page.getByRole("heading", { name: "Diseña con Canva" })).toBeVisible()
+  await expect(page.getByRole("link", { name: "Abrir Canva", exact: true })).toHaveAttribute("href", "https://www.canva.com/")
 })

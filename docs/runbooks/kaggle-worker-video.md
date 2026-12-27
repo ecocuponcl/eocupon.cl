@@ -1,6 +1,6 @@
 # Worker de video en Kaggle · estado real y operación
 
-Estado a 2026-12-26: **experimental**. EcoCupon.cl funciona con Kaggle
+Estado a 2026-12-27: **beta interna de validación; no certificada ni disponible comercialmente**. EcoCupon.cl funciona con Kaggle
 completamente apagado: sin worker no se aceptan trabajos de video y los
 controles de video permanecen ocultos hasta que exista una prueba real
 aprobada.
@@ -87,9 +87,16 @@ Y por HTTP (requiere VIDEO_WORKER_KEY): un POST válido a
 
 ## Relevancia comercial y condiciones de uso
 
-Kaggle se usa solo como entorno experimental y de validación, independiente
+Kaggle se usa exclusivamente para una prueba de aceptación acotada, independiente
 de producción. Revisar las condiciones de uso vigentes de Kaggle antes de
 cualquier procesamiento comercial con este notebook; el uso masivo o
 automatizado del GPU gratuito puede violarlas. El producto no depende de
 Kaggle: video deshabilitado (`VIDEO_ENABLED=false`) hasta una prueba real
 aprobada con costo, duración y resultado registrados.
+
+## Puerta de salida de la beta (RC1+)
+- La integración ChatGPT no depende de esta prueba. Mantener VIDEO_ENABLED y NEXT_PUBLIC_VIDEO_ENABLED desactivados en producción; activar solo en staging aislado, con clave específica y cuota 1.
+- Verificar licencia de modelo, recursos y condiciones comerciales de Kaggle antes de ejecutar. No gastar ni habilitar un proveedor de pago sin autorización.
+- Una sesión GPU de prueba, máximo un trabajo real (un producto de prueba), con límite operativo de 30 minutos tras la preparación del entorno. Si falla, permitir una sola corrección puntual y una segunda ejecución en otra sesión; no mantener ciclos de experimentación indefinidos.
+- Aceptación: MP4 reproducible vertical 1080×1920 (composición FFmpeg si el modelo genera otro tamaño), oferta y logo correctos, QR decodificado y funcional, imagen sin alteración comercial, archivo privado persistido y accesible solo al propietario, latido/reintentos controlados, coste y duración documentados. Verificar fallo controlado/ausencia de worker y que no afecte Creative ni cupones.
+- Si aprueba, documentar evidencia y decidir infraestructura operativa sostenible antes de activar beta comercial, con alcance, disponibilidad y cuotas separados. Avisar del lanzamiento solo después de certificar. Si falla tras los intentos acotados, retirar la vía Kaggle del flujo del producto (conservar respaldo y evidencia, no borrar datos irreversiblemente); evaluar composición FFmpeg existente como alternativa, sin bloquear el complemento.

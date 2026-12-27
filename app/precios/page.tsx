@@ -34,6 +34,7 @@ const plans = [
       "50 promociones al mes",
       "Con o sin Instagram: usa tu propia imagen o la de tu asistente",
       "Piezas gráficas y cupones con QR",
+      "Diseña en Canva con tu cuenta e importa la imagen",
       "Enlaces compartibles por WhatsApp",
       "Descarga de publicidad para compartir en redes",
       "Visualizaciones y canjes registrados",
@@ -57,6 +58,7 @@ const plans = [
       "Catálogo sincronizado",
       "Cupones asociados a productos",
       "Piezas gráficas con foto del catálogo",
+      "Canva: prepara publicidad con imágenes de tus productos",
       "Difusión manual con imagen y enlace",
       "Seguimiento de visitas y canjes",
     ],
@@ -198,9 +200,9 @@ export default function PreciosPage() {
               </p>
               <p className="eco-plan__note">
                 La composición automática de piezas no consume IA. Puedes usar tus propias herramientas
-                para crear o importar imágenes; sus posibles costos son independientes del plan.
+                para crear o importar imágenes, incluido Canva con tu propia cuenta. Sus posibles costos son independientes del plan; Canva Pro no está incluido.
                 La generación de imágenes con IA está sujeta a disponibilidad, plan y saldo.
-                La publicación automatizada y el video requieren certificación separada.
+                La publicación automatizada requiere certificación separada. Video publicitario: beta interna, aún no disponible. Anunciaremos su lanzamiento si supera las pruebas.
               </p>
               <p className="eco-plan__note">
                 Si vendes en Mercado Libre, Falabella, Google u otros canales, también puedes

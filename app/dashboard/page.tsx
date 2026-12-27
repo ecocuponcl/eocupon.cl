@@ -375,15 +375,17 @@ function MerchantStart({ plan, trialLeft, firstPromotion }: { plan: PlanType; tr
           <p className="font-semibold">Crea, comparte y mide</p>
           <ol className="mt-2 space-y-2 text-sm text-muted-foreground">
             <li>1. Define tu producto, servicio u oferta y el beneficio.</li>
-            <li>2. Desde el cupón, sube una imagen propia o de tu asistente, o usa Creative según disponibilidad.</li>
+            <li>2. Desde el cupón, sube una imagen propia, de Canva o de tu asistente, o usa Creative según disponibilidad.</li>
             <li>3. Descarga la publicidad, comparte el enlace y registra canjes con QR.</li>
           </ol>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button asChild size="sm"><Link href="/dashboard/crear">Crear promoción</Link></Button>
             <Button asChild size="sm" variant="outline"><Link href="/dashboard/mis-cupones">Mis promociones</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link href="/integraciones#canva">Diseñar con Canva</Link></Button>
           </div>
         </div>
       </div>
+      <p className="mt-4 text-xs text-muted-foreground"><strong>Video publicitario · Beta interna.</strong> Todavía no disponible; anunciaremos su lanzamiento si supera las pruebas.</p>
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <Link href={hasStore ? "/integraciones?onboarding=jumpseller#comercios" : "/integraciones?onboarding=instagram#comercios"} className="font-medium text-primary underline">Gestionar conexiones</Link>
         <Link href="/integraciones#asistentes" className="font-medium text-primary underline">Usar mi asistente IA</Link>

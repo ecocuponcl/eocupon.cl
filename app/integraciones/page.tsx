@@ -38,11 +38,11 @@ export default async function Integrations(){
           </div>
           <h2>¿Qué quieres promocionar?</h2>
           <details open><summary>Vendo por Instagram o todavía no tengo tienda</summary>
-            <p>Empieza con Emprendedor. Conecta una cuenta profesional si ya tienes una, o crea una en Instagram. También puedes empezar sin redes: crea tu promoción, añade una imagen propia o de tu asistente y comparte el enlace y QR por el canal que prefieras.</p>
+            <p>Empieza con Emprendedor. Conecta una cuenta profesional si ya tienes una, o crea una en Instagram. También puedes empezar sin redes: crea tu promoción, añade una imagen propia, de Canva o de tu asistente y comparte el enlace y QR por el canal que prefieras.</p>
             <Link href={user ? "/integraciones?onboarding=instagram#comercios" : "/auth/registro"}>Empezar con Instagram →</Link>
           </details>
           <details><summary>Tengo una tienda Jumpseller</summary>
-            <p>Conecta la tienda autorizada, sincroniza y selecciona un producto con su foto, descripción, precio y disponibilidad. Revisa los datos, define el beneficio y crea la publicidad desde el cupón. El QR abre EcoCupon; desde allí el cliente puede continuar a tu tienda. Los descuentos no se aplican automáticamente en el checkout.</p>
+            <p>Conecta la tienda autorizada, sincroniza y selecciona un producto con su foto, descripción, precio y disponibilidad. Revisa los datos, define el beneficio y crea la publicidad desde el cupón, o importa un diseño de Canva con la foto de tu producto. El QR abre EcoCupon; desde allí el cliente puede continuar a tu tienda. Los descuentos no se aplican automáticamente en el checkout.</p>
             <Link href="/integraciones?onboarding=jumpseller#comercios">Conectar o sincronizar tienda →</Link>
           </details>
           <details><summary>Vendo por Mercado Libre, Falabella, Google u otro canal</summary>
@@ -62,6 +62,13 @@ export default async function Integrations(){
       </div>
       <Connect/>
       <div className={s.body}>
+        <section id="canva">
+          <h2>Diseña con Canva</h2>
+          <p>Disponible como flujo externo en Emprendedor (Instagram) y Ecommerce (Jumpseller). Usa tu propia cuenta de Canva; no necesitas una suscripción Pro para empezar con sus funciones compatibles. Canva y sus planes son independientes de EcoCupon.</p>
+          <ol><li>Crea una promoción en EcoCupon, desde tu producto o desde el catálogo autorizado.</li><li>Prepara la imagen en Canva sin inventar precios, logos ni QR. Descarga PNG o JPG.</li><li>En Mis promociones, abre Crear pieza gráfica → Importar imagen externa. Selecciona tu archivo y compón la publicidad con el QR real del cupón. Revisa el resultado y compártelo con su enlace.</li></ol>
+          <p>En un asistente compatible puedes conectar Canva por separado y usar sus herramientas después de consultar tus datos autorizados de EcoCupon. No es una conexión automática entre los dos servicios; el complemento de EcoCupon para ChatGPT continúa en revisión de alcance y certificación.</p>
+          <div className={s.actions}><a className="eco-btn eco-btn--primary" href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">Abrir Canva</a><a href="https://www.canva.com/help/connect-chatgpt-to-canva/" target="_blank" rel="noopener noreferrer">Guía oficial: Canva en ChatGPT ↗</a><Link href={user ? "/dashboard/mis-cupones" : "/auth/registro"}>Volver a mis promociones →</Link></div>
+        </section>
         <section id="asistentes">
           <h2>Gestiona tu comercio desde un asistente</h2>
           <p>Tu cuenta y tus promociones son las mismas en la web y en los clientes MCP autorizados. El acceso comercial requiere iniciar sesión y autorizar permisos. No compartas contraseñas ni tokens en un chat.</p>
@@ -126,7 +133,7 @@ export default async function Integrations(){
         </section>
         <section>
           <h2>De la promoción a las personas</h2>
-          <p>Comparte manualmente la imagen y el enlace por los canales que ya utilizas. La publicación automatizada y el video requieren certificación separada antes de ofrecerse como parte del lanzamiento.</p>
+          <p>Comparte manualmente la imagen y el enlace por los canales que ya utilizas. La publicación automatizada sigue pendiente de certificación. Video publicitario: beta interna, sin acceso ni cobro comercial. Avisaremos si las pruebas permiten lanzar el servicio.</p>
           <div className={s.actions}><Link className="eco-btn eco-btn--primary" href={start}>Comenzar →</Link><Link href="/precios">Consultar planes</Link></div>
         </section>
       </div>

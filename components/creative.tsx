@@ -114,13 +114,13 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
       <DialogHeader>
         <DialogTitle>Pieza gráfica para tu promoción</DialogTitle>
         <DialogDescription>
-          Elige la fotografía, compón la pieza y descárgala o publícala por tus canales.
+          Elige la fotografía, compón la pieza y descárgala para compartirla por tus canales.
         </DialogDescription>
       </DialogHeader>
       <Tabs defaultValue="images">
         <TabsList className="w-full">
           <TabsTrigger value="images" className="flex-1">Imágenes</TabsTrigger>
-          {videoEnabled && <TabsTrigger value="video" className="flex-1">Video</TabsTrigger>}
+          {videoEnabled && <TabsTrigger value="video" className="flex-1">Video · Beta</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="images" className="flex flex-col gap-3 mt-3">
@@ -144,7 +144,15 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
                   job.current = { key: "", photo: "", id: "" }
                 }} />
             )}
-            {source === "import" && <p className="text-xs text-muted-foreground">Trae la imagen que preparó tu asistente: se valida, se asocia a esta promoción y se compone con el QR del cupón.</p>}
+            {source === "import" && <p className="text-xs text-muted-foreground">Trae la imagen que preparaste en Canva o con tu asistente. Se valida, se asocia a esta promoción y se compone con su QR real.</p>}
+            <div className="rounded-md border p-3 text-sm">
+              <p className="font-medium">¿Diseñas en Canva?</p>
+              <p className="text-xs text-muted-foreground">Abre tu cuenta de Canva, exporta PNG o JPG y vuelve a importar la imagen. No se envían datos automáticamente ni se incluye Canva Pro.</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <a href="https://www.canva.com/" target="_blank" rel="noopener noreferrer" className="underline">Abrir Canva ↗</a>
+                {source !== "import" && <Button size="sm" variant="outline" onClick={() => chooseSource("import")}>Importar diseño de Canva</Button>}
+              </div>
+            </div>
             {source === "catalog" && (
               <label className="flex flex-col gap-1 text-sm">
                 Producto del catálogo

@@ -24,7 +24,7 @@ const withEcommerce = [
   "Conecta tu tienda Jumpseller",
   "Selecciona el producto que quieres promocionar",
   "Define el descuento, la vigencia y las condiciones",
-  "Genera la imagen publicitaria y compártela",
+  "Prepara una imagen en Creative o Canva y compártela",
   "El cliente abre la promoción en EcoCupon y puede continuar a tu tienda",
 ]
 
@@ -149,7 +149,7 @@ export default function HomePage() {
                 <h3>Importa tu catálogo y promociona</h3>
                 <p>
                   Conecta Jumpseller y selecciona el producto que quieres
-                  promocionar. EcoCupon autocompleta los datos del catálogo y conserva la referencia a su foto.
+                  promocionar. EcoCupon autocompleta los datos del catálogo y conserva la referencia a su foto. Puedes crear tu publicidad en Creative o importar una imagen de Canva.
                 </p>
               </header>
               <ol className={styles.journeyList}>
@@ -176,7 +176,7 @@ export default function HomePage() {
                 <h3>Crea tu oferta desde cero</h3>
                 <p>
                   Sube una foto de tu producto o servicio, describe el beneficio
-                  y EcoCupon genera el cupón con QR listo para compartir.
+                  y EcoCupon genera el cupón con QR listo para compartir. También puedes preparar tu imagen en Canva con tu propia cuenta.
                 </p>
               </header>
               <ol className={styles.journeyList}>
@@ -205,6 +205,7 @@ export default function HomePage() {
               un sticker QR para tu local. Consulta las visualizaciones y los canjes
               registrados por cada cupón.
             </p>
+            <p>Video publicitario · Beta interna. Anunciaremos su disponibilidad si supera las pruebas.</p>
             <div className={styles.actions}>
               <Link className="eco-btn eco-btn--primary" href="/auth/registro">
                 Empezar ahora
