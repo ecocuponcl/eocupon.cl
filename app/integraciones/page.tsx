@@ -57,7 +57,7 @@ export default async function Integrations(){
             <p>El Plan Agencia está en preparación, con objetivo de hasta 10 comercios aislados para profesionales y equipos de marketing. El objetivo es coordinar promociones de clientes, investigación y análisis con herramientas autorizadas, sin compartir credenciales entre comercios.</p>
             <a href="#agencia">Conocer el onboarding de Agencia →</a>
           </details>
-          <p>La composición publicitaria utiliza los datos reales de tu cupón. Revisa y descarga la pieza en Creative desde el panel; comparte la imagen junto con el enlace. La generación está sujeta al plan, disponibilidad y saldo.</p>
+          <p>La composición publicitaria utiliza los datos reales de tu cupón. Revisa y descarga la pieza desde «Crear publicidad» en el panel; comparte la imagen junto con el enlace. La generación está sujeta al plan, disponibilidad y saldo.</p>
         </section>
       </div>
       <Connect/>
@@ -109,7 +109,7 @@ export default async function Integrations(){
             </details>
             <h3>Primera petición</h3>
             <Copy value={merchantPrompt}/>
-            <p>Comprueba que el comercio corresponde a tu cuenta. Para generar y revisar una pieza publicitaria, continúa en <Link href={user ? "/dashboard" : "/auth/login"}>tu panel</Link>. No se anuncia aún la generación Creative por MCP.</p>
+            <p>Comprueba que el comercio corresponde a tu cuenta. Para preparar una pieza publicitaria, continúa en <Link href={user ? "/dashboard" : "/auth/login"}>tu panel</Link>. No se anuncia aún la generación de publicidad por MCP.</p>
           </section>
         </section>
         <section id="agencia">
@@ -118,7 +118,7 @@ export default async function Integrations(){
           <ol>
             <li>Identifica el comercio autorizado y consulta su catálogo o define una oferta propia.</li>
             <li>Conecta, por separado, las herramientas de investigación, Search Console o Analytics que tu asistente admita. Autoriza únicamente las propiedades de ese comercio, inicialmente en modo lectura.</li>
-            <li>Usa EcoCupon para preparar la promoción, revisar Creative y compartir su enlace.</li>
+            <li>Usa EcoCupon para preparar la promoción, crear la publicidad y compartir su enlace.</li>
             <li>Compara visitas y canjes con datos de visibilidad y tráfico cuando estén disponibles; conserva sus fuentes y períodos.</li>
           </ol>
           <p>No requiere instalar todos los conectores. Cada conexión externa tiene sus propios permisos, condiciones y posibles costes. El espacio multicomercio y los informes integrados se habilitarán solo cuando estén certificados.</p>

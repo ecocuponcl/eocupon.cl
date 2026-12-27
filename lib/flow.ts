@@ -134,11 +134,11 @@ export function flowDate(value: string): Date | null {
 }
 
 /** Precios y planes. El monto se puede mover por entorno sin tocar código. */
-export type PaidPlan = "pro" | "business"
+export type PaidPlan = "pro" | "business" | "agencia"
 export type BillingPeriod = "mensual" | "anual"
 
 export function isPaidPlan(value: unknown): value is PaidPlan {
-  return value === "pro" || value === "business"
+  return value === "pro" || value === "business" || value === "agencia"
 }
 
 export function isBillingPeriod(value: unknown): value is BillingPeriod {
@@ -202,6 +202,10 @@ export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
       interval: 3,
     },
   },
+  // Agencia no tiene cobro automático habilitado en Flow; se contrata por
+  // WhatsApp y se activa manualmente. No definir ningún periodo aquí:
+  // subscribe.ts rechaza planes sin entrada en FLOW_PLANS[plan][period].
+  agencia: {},
 }
 
 /** Todos los importes configurados: la validación del callback los acepta. */
@@ -251,7 +255,17 @@ export interface FlowPaymentStatus {
   paymentData?: { date?: string }
 }
 
-/** Crea el plan si todavía no existe en la cuenta de Flow. */
+export interface FlowPlan {
+  planId: string
+  name: string
+  amount: number
+  currency: string
+  interval: number
+  interval_count: number
+  status?: number
+}
+
+/** Crea el plan si todavía no existe en la cuenta de Flow; avisa si el importe difiere. */
 export async function ensurePlan(
   plan: PaidPlan,
   period: BillingPeriod,
@@ -261,13 +275,29 @@ export async function ensurePlan(
     throw new Error(`El plan ${plan} no ofrece el periodo ${period}.`)
   }
 
+  let existing: FlowPlan | null = null
   try {
-    await flowCall("plans/get", { planId: entry.planId })
-    return entry
+    existing = await flowCall<FlowPlan>("plans/get", { planId: entry.planId })
   } catch (error) {
     // Código 1001 = plan no existe en Flow: lo creamos.
     // Cualquier otro error (401, 5xx, red) no es un plan faltante y se propaga.
     if (!(error instanceof FlowError) || error.code !== 1001) throw error
+  }
+
+  if (existing) {
+    // Plan encontrado: verificar que el importe coincide. Una discrepancia
+    // indica que el portal de Flow fue modificado manualmente y el código
+    // no lo sabe — el callback podría estar rechazando cobros reales.
+    const flowAmount = Number(existing.amount)
+    if (Number.isFinite(flowAmount) && flowAmount !== entry.amount) {
+      console.error("[flow] discrepancia de importe en plan existente", {
+        planId: entry.planId,
+        configurado: entry.amount,
+        enFlow: flowAmount,
+        accion: "ajustar FLOW_PRICE_* en variables de entorno o modificar el plan en Flow",
+      })
+    }
+    return entry
   }
 
   await flowCall(

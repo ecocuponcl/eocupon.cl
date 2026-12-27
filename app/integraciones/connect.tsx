@@ -294,7 +294,7 @@ export default function Connect() {
                     ? "Conexión avanzada para publicación automatizada; pendiente de certificación comercial."
                     : omn
                       ? "Envía eventos de activación y canje a tu cuenta Omnisend respetando el consentimiento."
-                      : "Consulta la conexión de tu cuenta profesional. Para publicidad Creative, descarga y comparte la pieza de forma manual."}
+                      : "Consulta la conexión de tu cuenta profesional. Para preparar publicidad, descarga y comparte la pieza de forma manual desde el panel."}
               </p>
 
               {/* Tarjeta conectada */}

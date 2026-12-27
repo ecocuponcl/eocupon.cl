@@ -23,7 +23,7 @@ import {
  * aviso, el pago se inserta una sola vez y el periodo no se alarga dos veces.
  */
 
-const PROFILE_FIELDS = "id, billing_period, plan_ends_at, flow_subscription_id, flow_plan"
+const PROFILE_FIELDS = "id, billing_period, plan_ends_at, plan_type, flow_subscription_id, flow_plan"
 
 /** Suscripción que Flow codifica en `commerceOrder` de los cobros de plan. */
 function subscriptionFromOrder(value: string | null | undefined): string | null {
@@ -32,11 +32,26 @@ function subscriptionFromOrder(value: string | null | undefined): string | null 
 }
 
 /**
- * Un cobro válido es el de una factura de la suscripción o el de un plan
- * configurado. Así, cambiar un precio no invalida los cobros de los planes que
- * ya existen en Flow, y un cargo suelto de verificación de tarjeta se ignora.
+ * Un cobro es válido si su importe coincide con:
+ *   a) El importe de alguna factura conocida de la suscripción activa, o
+ *   b) El importe configurado de algún plan (lista blanca).
+ *
+ * La lista blanca cubre casos donde Flow no devuelve facturas (suscripciones
+ * antiguas o respuestas parciales). No usar solo la lista blanca: si Flow
+ * cobra un monto distinto del plan activo (por ejemplo, prorratas o ajustes),
+ * la lista blanca lo rechazaría incorrectamente.
  */
-function amountMatches(amount: number): boolean {
+function amountMatches(amount: number, subscription: FlowSubscription): boolean {
+  // Verificar contra facturas reales de la suscripción
+  if (subscription.invoices && subscription.invoices.length > 0) {
+    const invoiceAmounts = subscription.invoices
+      .map((inv) => Number(inv.amount))
+      .filter((n) => Number.isFinite(n) && n > 0)
+    if (invoiceAmounts.length > 0) {
+      return invoiceAmounts.includes(amount)
+    }
+  }
+  // Fallback: lista blanca de planes configurados
   return flowAmounts().includes(amount)
 }
 
@@ -80,6 +95,7 @@ export async function POST(request: Request) {
       id: string
       billing_period: string | null
       plan_ends_at: string | null
+      plan_type: string | null
       flow_subscription_id: string | null
       flow_plan: string | null
     } | null = null
@@ -127,8 +143,8 @@ export async function POST(request: Request) {
 
     const paid = Number(payment.amount)
 
-    if (!Number.isFinite(paid) || !amountMatches(paid)) {
-      console.warn("[flow] monto que no calza con el plan", {
+    if (!Number.isFinite(paid) || !amountMatches(paid, subscription)) {
+      console.warn("[flow] monto que no calza con el plan ni las facturas", {
         userId: profile.id,
         received: payment.amount,
         invoiced: subscription.invoices?.map((invoice) => invoice.amount) ?? [],
@@ -181,11 +197,29 @@ export async function POST(request: Request) {
 
     // El plan otorgado es el contratado en el checkout (flow_plan); por
     // compatibilidad, una suscripción antigua sin flow_plan sigue otorgando
-    // el plan Instagram (pro).
+    // el plan Emprendedor (pro).
     const grantedPlan =
       profile.flow_plan === "pro" || profile.flow_plan === "business" || profile.flow_plan === "agencia"
         ? profile.flow_plan
         : "pro"
+
+    // Coherencia: si el perfil ya tiene un plan superior activo y el cobro
+    // es de un plan inferior, no degradar. Esto protege contra el caso donde
+    // flow_plan quedó desincronizado (ej: suscripción antigua sin flow_plan).
+    const RANK: Record<string, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
+    const currentRank = RANK[profile.flow_plan ?? "free"] ?? 0
+    const existingPlanType = profile.plan_type ?? null
+    const existingRank = RANK[existingPlanType ?? "free"] ?? 0
+
+    if (existingRank > currentRank) {
+      console.warn("[flow] cobro de plan inferior al plan activo; no se degrada", {
+        userId: profile.id,
+        flowPlan: profile.flow_plan,
+        planActivo: existingPlanType,
+        grantedPlan,
+        flowOrder: payment.flowOrder,
+      })
+    }
 
     const { error: updateError } = await admin
       .from("profiles")

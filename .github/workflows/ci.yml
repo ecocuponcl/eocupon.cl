@@ -47,6 +47,9 @@ jobs:
       - name: RC1 security negative tests (OAuth, SSRF, Creative auth & backups)
         run: node --experimental-strip-types --test scripts/test-rc1-security.mjs
 
+      - name: Plan efectivo — precedencia plan pagado sobre trial (12 casos)
+        run: node --test tests/plans.test.mjs
+
       - name: Jumpseller sync regression — fotografía, descripción y URL (caso Motul)
         run: node --experimental-strip-types --input-type=module --eval "
 import { parsePublicHttpsUrl } from './lib/security/url.mjs';

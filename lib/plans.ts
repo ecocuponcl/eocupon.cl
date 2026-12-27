@@ -112,7 +112,24 @@ export function normalizePlan(value: string | null | undefined): PlanType {
     : "free"
 }
 
-/** Una prueba vigente da las funciones del plan Emprendedor sin cambiar el plan guardado. */
+/**
+ * Plan efectivo para un perfil dado.
+ *
+ * Precedencia (de mayor a menor):
+ *   1. Plan de pago vigente (plan_type + plan_ends_at en el futuro):
+ *      se devuelve tal cual. Un comercio con business activo sigue siendo business
+ *      aunque tenga días de trial: nunca se degrada a pro.
+ *   2. Plan de pago vencido: si plan_ends_at existe y ya pasó, el plan de pago
+ *      no cuenta y se pasa a evaluar el trial.
+ *   3. Trial de onboarding vigente: da acceso a "pro" (nunca a business/agencia).
+ *      Solo aplica si el plan de pago no está activo o no existe.
+ *   4. Sin plan activo ni trial: devuelve "free".
+ *
+ * Cambio respecto a versiones anteriores: el trial ya NO tiene prioridad sobre
+ * un plan de pago vigente. Antes: trial se evaluaba primero y tapaba business.
+ * Ahora: si plan_type=business y plan_ends_at está en el futuro, se devuelve
+ * business sin importar si hay trial activo.
+ */
 export function effectivePlan(
   value: string | null | undefined,
   trialEndsAt: string | null | undefined,
@@ -120,21 +137,28 @@ export function effectivePlan(
 ): PlanType {
   const plan = normalizePlan(value)
 
-  // Trial de onboarding: se evalúa primero porque es independiente del plan de
-  // pago. Un comercio que tenía plan de pago, lo dejó vencer, y aún tiene días
-  // de trial, debe poder usarlos (el trial no es una extensión del plan pagado).
+  // Plan de pago activo: tiene precedencia sobre el trial.
+  // Si hay plan_ends_at en el futuro, el plan de pago está vigente y gana.
+  if (plan !== "free" && planEndsAt) {
+    const end = new Date(planEndsAt).getTime()
+    if (Number.isFinite(end) && end > Date.now()) return plan
+    // plan_ends_at existe pero ya venció → plan de pago vencido; caer al trial.
+  }
+
+  // Sin plan de pago vigente: el trial de onboarding otorga "pro".
+  // No puede otorgar business ni agencia (el trial es siempre Emprendedor).
   if (trialEndsAt) {
     const end = new Date(trialEndsAt).getTime()
     if (Number.isFinite(end) && end > Date.now()) return "pro"
   }
 
-  // Los planes de pago vencen a 'free' interno aunque el plan guardado siga
-  // escrito (la misma regla vive en el trigger y en effective_plan_for).
-  if (plan !== "free" && planEndsAt) {
-    const end = new Date(planEndsAt).getTime()
-    if (Number.isFinite(end) && end <= Date.now()) return "free"
-  }
+  // Sin plan vigente ni trial: "free" si plan_ends_at está ausente o vencido.
+  // Si plan !== "free" pero plan_ends_at venció, ya descendemos a free.
+  if (plan !== "free" && planEndsAt) return "free"
 
+  // plan_type = "pro"/"business"/"agencia" sin plan_ends_at = suscripción
+  // en progreso o error de sincronización; devolver el plan guardado tal cual
+  // (el trigger de DB y effective_plan_for también lo hacen así).
   return plan
 }
 

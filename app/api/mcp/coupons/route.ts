@@ -35,6 +35,7 @@ import { withPublicCouponLink } from "@/lib/mcp/public-coupon-link"
 import { ready } from "@/lib/connect/providers"
 import { validateSupabaseJwtClaims } from "@/lib/oauth/security"
 import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
+import { buildProductPrepState } from "@/lib/product-prep"
 
 export const dynamic = "force-dynamic"
 
@@ -528,7 +529,21 @@ async function toolListCatalog(
     p_size: pageSize,
   })
   if (error) return toolError("No se pudo consultar el catálogo: " + error.message)
-  return toolOk(data)
+
+  // Enriquecer cada producto con el estado de preparación comercial.
+  // Separación explícita: fotografía de catálogo vs creatividad publicitaria.
+  const enriched = Array.isArray(data) ? data.map((p: Record<string, unknown>) => {
+    const state = buildProductPrepState({ product: p as Parameters<typeof buildProductPrepState>[0]["product"] })
+    return {
+      ...p,
+      prep_photo_source: state.photoSource,
+      prep_photo_available: state.catalogPhotoUrl !== null,
+      prep_ad_status: state.adCreativeStatus,
+      prep_limitations: state.limitations,
+    }
+  }) : data
+
+  return toolOk(enriched)
 }
 
 // ---------------------------------------------------------------------------
@@ -560,7 +575,7 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
-      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y explicar su plan. En Emprendedor, ofrece crear una promoción manual o con una imagen propia desde el panel; Instagram es opcional. En Ecommerce, ofrece consultar el catálogo Jumpseller autorizado si está conectado, o crear una oferta manual. Guía hacia compartir el enlace/QR y revisar métricas según permisos. No solicites configuración técnica. Las imágenes se gestionan desde el dashboard. No prometas generación de imágenes, videos ni publicación automatizada mediante MCP.",
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y explicar su plan. En Emprendedor ($9.000/mes o $80.000/año), el comercio crea promociones manuales con imagen propia o de Canva; Instagram es opcional y se gestiona desde integraciones. En Ecommerce ($29.900/mes), consulta el catálogo Jumpseller autorizado si está conectado y precompara el estado de cada producto (fotografía de catálogo vs pieza publicitaria). Guía hacia compartir el enlace o QR y revisar métricas según el plan. No solicites configuración técnica. La preparación de publicidad se hace en el panel (Crear publicidad). No prometas generación de imágenes, videos ni publicación automatizada desde MCP.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
