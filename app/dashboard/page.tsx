@@ -1,5 +1,4 @@
 import Link from "next/link"
-import Image from "next/image"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
 import { effectivePlan, limitsFor, PLAN_LIMITS, trialDaysLeft, type PlanType } from "@/lib/plans"
@@ -11,81 +10,10 @@ import {
   EmptyDescription, EmptyMedia, EmptyContent,
 } from "@/components/ui/empty"
 import {
-  AlertCircle, Plus, Ticket, Eye, QrCode, ArrowRight, Lock,
-  CheckCircle2, Sparkles, Store, Image as ImageIcon, Share2,
-  BarChart3, Settings,
+  AlertCircle, Plus, Ticket, Eye, QrCode, Lock,
+  Store, Image as ImageIcon, Share2,
 } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
-
-// ────────────────────────────────────────────────────────────────────────────
-// Integraciones disponibles por plan
-// ────────────────────────────────────────────────────────────────────────────
-const INTEGRATIONS: Array<{
-  id: string
-  name: string
-  logo: React.ReactNode
-  description: string
-  features: string[]
-  href: string
-  requiredPlan: PlanType
-  badge?: string
-}> = [
-  {
-    id: "instagram",
-    name: "Instagram",
-    logo: (
-      <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-white ring-1 ring-rose-100">
-        <Image src="/integrations/instagram.svg" alt="" width={22} height={22} />
-      </span>
-    ),
-    description: "Publica tus cupones en Instagram directamente desde el panel.",
-    features: ["Cuenta profesional vinculada", "Publicación con imagen del cupón", "Seguimiento de publicaciones"],
-    href: "/integraciones#comercios",
-    requiredPlan: "pro",
-  },
-  {
-    id: "jumpseller",
-    name: "Jumpseller",
-    logo: (
-      <Image src="/integrations/jumpseller.svg" alt="Jumpseller" width={130} height={32}
-        className="h-7 w-auto object-contain object-left" />
-    ),
-    description: "Importa tu catálogo para crear cupones asociados a productos reales.",
-    features: ["Productos, precios y variantes", "Autocompletado al crear cupón", "Publicación social incluida"],
-    href: "/integraciones#comercios",
-    requiredPlan: "business",
-  },
-  {
-    id: "publora",
-    name: "Publora",
-    logo: (
-      <span className="text-[1.1rem] font-black tracking-tight text-[#1a1a2e]">Publora</span>
-    ),
-    description: "Programa y publica contenido en múltiples redes desde un solo lugar.",
-    features: ["15 publicaciones al mes", "3 cuentas sociales", "Programación hasta 7 días"],
-    href: "/integraciones#comercios",
-    requiredPlan: "pro",
-    badge: "Publicación social",
-  },
-  {
-    id: "omnisend",
-    name: "Omnisend",
-    logo: (
-      <Image src="/integrations/omnisend.svg" alt="Omnisend" width={110} height={30}
-        className="h-7 w-auto object-contain object-left" />
-    ),
-    description: "Email marketing con eventos de activación y canje de cupones.",
-    features: ["Eventos de activación y canje", "Solo con consentimiento del cliente", "Clave cifrada en servidor"],
-    href: "/integraciones#comercios",
-    requiredPlan: "free",
-    badge: "Add-on",
-  },
-]
-
-const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
-function planCovers(user: PlanType, required: PlanType) {
-  return PLAN_RANK[user] >= PLAN_RANK[required]
-}
 
 // ────────────────────────────────────────────────────────────────────────────
 // Página principal del dashboard
@@ -98,7 +26,7 @@ export default async function DashboardPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("plan_type, trial_ends_at, plan_ends_at, billing_period, rut, business_name")
+    .select("plan_type, trial_ends_at, plan_ends_at, billing_period, rut, business_name, flow_subscription_id")
     .eq("id", user.id)
     .single()
 
@@ -107,6 +35,7 @@ export default async function DashboardPage() {
   const trialLeft = trialDaysLeft(profile?.trial_ends_at)
   const paidUntil = profile?.plan_ends_at ? new Date(profile.plan_ends_at) : null
   const planActive = plan !== "free" && paidUntil !== null && paidUntil > new Date()
+  const hasSubscription = Boolean(profile?.flow_subscription_id) && planActive
 
   const businessName =
     profile?.business_name ||
@@ -152,9 +81,9 @@ export default async function DashboardPage() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-lime-300">
               {PLAN_LIMITS[plan].label}
-              {trialLeft > 0 && ` · ${trialLeft} días de prueba`}
-              {planActive && paidUntil &&
-                ` · vigente hasta ${paidUntil.toLocaleDateString("es-CL", { day: "2-digit", month: "long" })}`}
+              {trialLeft > 0 ? ` · Prueba activa: ${trialLeft} ${trialLeft === 1 ? "día" : "días"}` : hasSubscription ? " · Suscripción activa" : plan === "free" ? "" : " · Acceso habilitado"}
+              {trialLeft === 0 && planActive && paidUntil &&
+                ` hasta ${paidUntil.toLocaleDateString("es-CL", { day: "2-digit", month: "long" })}`}
             </p>
             <h1 className="mt-1 text-2xl font-bold leading-tight">
               {businessName}
@@ -175,21 +104,23 @@ export default async function DashboardPage() {
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
           <span className="text-xs text-white/60">
             {plan === "free"
-              ? `${limits.couponsPerMonth} cupones al mes · sin logo · sin asistentes externos`
+              ? "Acceso limitado · elige un plan cuando lo necesites"
               : plan === "pro"
-                ? `${limits.couponsPerMonth} cupones al mes · logo · Instagram · Publora · asistentes externos`
-                : "Cupones ilimitados · Jumpseller · Instagram · asistentes externos · todo incluido"}
+                ? `${limits.couponsPerMonth} cupones al mes · logo · publicidad para compartir · asistentes compatibles`
+                : "Cupones ilimitados · catálogo Jumpseller · publicidad y asistentes compatibles"}
           </span>
           {plan !== "agencia" && (
             <Link
               href="/dashboard/cuenta"
               className="ml-auto text-xs font-semibold text-lime-300 hover:underline"
             >
-              {planActive ? "Gestionar plan →" : plan === "free" ? "Suscribirme →" : "Activar plan →"}
+              {hasSubscription ? "Gestionar mi suscripción →" : "Ver mi plan →"}
             </Link>
           )}
         </div>
       </div>
+
+      <MerchantStart plan={plan} trialLeft={trialLeft} firstPromotion={stats.total === 0} />
 
       {/* ── Métricas reales ────────────────────────────────────────────── */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -249,12 +180,12 @@ export default async function DashboardPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Crear desde catálogo */}
           <QuickAction
-            href={limits.jumpseller ? "/dashboard/crear?origen=catalogo" : "/dashboard/cuenta"}
+            href={limits.jumpseller ? "/integraciones?onboarding=jumpseller#comercios" : "/dashboard/cuenta"}
             icon={<Store className="h-5 w-5" />}
             title="Desde catálogo"
             description="Importa un producto de Jumpseller"
             locked={!limits.jumpseller}
-            lockLabel="Plan Jumpseller"
+            lockLabel="Plan Ecommerce"
             accent
           />
           {/* Crear oferta manual */}
@@ -278,119 +209,6 @@ export default async function DashboardPage() {
             title="Mis promociones"
             description="Ver, editar y compartir tus cupones activos"
           />
-        </div>
-      </section>
-
-      {/* ── Canales conectados ───────────────────────────────────────── */}
-      <section aria-labelledby="integrations-title" className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 id="integrations-title" className="text-lg font-semibold">
-              Canales conectados
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Las marcadas con{" "}
-              <Lock className="inline h-3.5 w-3.5 text-muted-foreground/60" aria-hidden />
-              {" "}requieren un plan superior.
-            </p>
-          </div>
-          <Link
-            href="/integraciones"
-            className="text-sm font-medium text-primary hover:underline"
-          >
-            Gestionar →
-          </Link>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {INTEGRATIONS.map((integ) => {
-            const available = planCovers(plan, integ.requiredPlan)
-            const isComingSoon = integ.badge === "Próximamente"
-            return (
-              <Card
-                key={integ.id}
-                className={`border transition-colors ${
-                  available
-                    ? "border-border hover:border-primary/40"
-                    : "border-dashed border-muted-foreground/30 opacity-70"
-                }`}
-              >
-                <CardContent className="flex h-full flex-col gap-3 p-4">
-                  <div className="flex min-h-8 items-center justify-between gap-2">
-                    {integ.logo}
-                    <div className="flex items-center gap-1.5">
-                      {integ.badge && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            integ.badge === "Próximamente"
-                              ? "bg-muted text-muted-foreground"
-                              : integ.badge === "Add-on"
-                                ? "bg-sky-50 text-sky-700 ring-1 ring-sky-200"
-                                : "bg-primary/10 text-primary"
-                          }`}
-                        >
-                          {integ.badge}
-                        </span>
-                      )}
-                      {available && !isComingSoon ? (
-                        <CheckCircle2
-                          className="h-4 w-4 text-primary"
-                          aria-label="disponible"
-                        />
-                      ) : !available ? (
-                        <Lock
-                          className="h-4 w-4 text-muted-foreground/50"
-                          aria-label={`requiere plan ${PLAN_LIMITS[integ.requiredPlan].label}`}
-                        />
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex-1">
-                    <p className="mb-1 text-sm font-semibold">{integ.name}</p>
-                    <p className="text-xs leading-5 text-muted-foreground">
-                      {integ.description}
-                    </p>
-                  </div>
-                  {!available && !isComingSoon ? (
-                    <div className="mt-auto space-y-1.5">
-                      <p className="text-xs text-muted-foreground">
-                        Requiere plan{" "}
-                        <strong>{PLAN_LIMITS[integ.requiredPlan].label}</strong>
-                        {" · "}
-                        {integ.requiredPlan === "pro"
-                          ? `$${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes`
-                          : `$${FLOW_PLANS.business.mensual!.amount.toLocaleString("es-CL")}/mes`}
-                      </p>
-                      <Link href="/dashboard/cuenta">
-                        <Button size="sm" className="w-full text-xs" variant="outline">
-                          Suscribirme →
-                        </Button>
-                      </Link>
-                    </div>
-                  ) : isComingSoon ? (
-                    <span className="mt-auto text-xs text-muted-foreground">
-                      Disponible pronto
-                    </span>
-                  ) : (
-                    <Link
-                      href={integ.href}
-                      target={integ.href.startsWith("http") ? "_blank" : undefined}
-                      rel={
-                        integ.href.startsWith("http") ? "noopener noreferrer" : undefined
-                      }
-                    >
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="mt-auto w-full justify-between"
-                      >
-                        Gestionar <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-                  )}
-                </CardContent>
-              </Card>
-            )
-          })}
         </div>
       </section>
 
@@ -443,8 +261,7 @@ export default async function DashboardPage() {
             <div>
               <p className="text-sm font-semibold">Sin plan activo</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                El plan gratuito limita a {limits.couponsPerMonth} cupones al mes y no incluye logo,
-                Instagram ni asistentes externos.
+                Tu acceso está limitado a {limits.couponsPerMonth} cupones al mes. Contrata Emprendedor o Ecommerce para ampliar las funciones.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -452,7 +269,7 @@ export default async function DashboardPage() {
                 <>
                   <Link href="/dashboard/cuenta">
                     <Button size="sm" variant="default">
-                      Activar plan Instagram · ${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes
+                      Activar Emprendedor · ${FLOW_PLANS.pro.mensual!.amount.toLocaleString("es-CL")}/mes
                     </Button>
                   </Link>
                   <Link href="/prueba">
@@ -520,24 +337,58 @@ function QuickAction({
   )
 }
 
-// ────────────────────────────────────────────────────────────────────────────
-// Botón de suscripción (server component que redirige a la cuenta)
-// El pago real sucede en /dashboard/cuenta mediante FlowSubscribe (client).
-// ────────────────────────────────────────────────────────────────────────────
-function SubscribeButton({
-  planKey,
-  label,
-  price: _price,
-}: {
-  planKey: "pro" | "business"
-  label: string
-  price: number
-}) {
+
+function MerchantStart({ plan, trialLeft, firstPromotion }: { plan: PlanType; trialLeft: number; firstPromotion: boolean }) {
+  const hasStore = plan === "business" || plan === "agencia"
   return (
-    <Link href="/dashboard/cuenta">
-      <Button size="sm" variant={planKey === "pro" ? "outline" : "default"}>
-        {label}
-      </Button>
-    </Link>
+    <section aria-labelledby="merchant-start-title" className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Empecemos con tu primera promoción" : "Siguiente paso para vender más"}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {trialLeft > 0 ? "Tu prueba de Emprendedor no requiere tarjeta ni se renueva automáticamente." :
+              hasStore ? "Usa un producto real de tu tienda o crea una oferta con tus propios datos." :
+              plan === "free" ? "Explora el recorrido y elige un plan cuando quieras ampliar tus funciones." :
+              "Crea la oferta, prepara tu imagen y compártela con tu enlace o QR."}
+          </p>
+        </div>
+        <Link href="/dashboard/cuenta" className="text-sm font-semibold text-primary underline">Ver condiciones de mi plan</Link>
+      </div>
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        <div className="rounded-xl border border-emerald-100 bg-background p-4">
+          <p className="font-semibold">{hasStore ? "¿Ya tienes una tienda online?" : "¿Tienes una cuenta de Instagram?"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{hasStore ? "Conecta Jumpseller para recuperar fotos, descripción, precio y disponibilidad. Si vendes por otro canal, puedes crear una promoción manual." : "Puedes promocionar sin tienda online. La conexión profesional es opcional; también puedes compartir tu publicidad manualmente."}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {hasStore ? <>
+              <Button asChild size="sm"><Link href="/integraciones?onboarding=jumpseller#comercios">Ya tengo Jumpseller</Link></Button>
+              <Button asChild size="sm" variant="outline"><a href="https://jumpseller.com?ref=eded027841" target="_blank" rel="sponsored noopener noreferrer">Crear tienda</a></Button>
+              <Link href="/dashboard/crear" className="self-center text-sm font-medium text-primary underline">Vendo en otro canal</Link>
+              <p className="basis-full text-xs text-muted-foreground">EcoCupon puede recibir una comisión por el enlace de creación de tienda.</p>
+            </> : <>
+              <Button asChild size="sm"><Link href={plan === "free" ? "/dashboard/cuenta" : "/integraciones?onboarding=instagram#comercios"}>Ya tengo Instagram</Link></Button>
+              <Button asChild size="sm" variant="outline"><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Crear mi Instagram</a></Button>
+              <Link href="/dashboard/crear" className="self-center text-sm font-medium text-primary underline">Continuar sin Instagram</Link>
+            </>}
+          </div>
+        </div>
+        <div className="rounded-xl border border-emerald-100 bg-background p-4">
+          <p className="font-semibold">Crea, comparte y mide</p>
+          <ol className="mt-2 space-y-2 text-sm text-muted-foreground">
+            <li>1. Define tu producto, servicio u oferta y el beneficio.</li>
+            <li>2. Desde el cupón, sube una imagen propia o de tu asistente, o usa Creative según disponibilidad.</li>
+            <li>3. Descarga la publicidad, comparte el enlace y registra canjes con QR.</li>
+          </ol>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button asChild size="sm"><Link href="/dashboard/crear">Crear promoción</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link href="/dashboard/mis-cupones">Mis promociones</Link></Button>
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <Link href={hasStore ? "/integraciones?onboarding=jumpseller#comercios" : "/integraciones?onboarding=instagram#comercios"} className="font-medium text-primary underline">Gestionar conexiones</Link>
+        <Link href="/integraciones#asistentes" className="font-medium text-primary underline">Usar mi asistente IA</Link>
+        <a href="https://wa.me/56979540471" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Necesito ayuda</a>
+      </div>
+    </section>
   )
 }
