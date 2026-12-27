@@ -170,7 +170,7 @@ export const FLOW_PLANS: Record<PaidPlan, Partial<Record<BillingPeriod, {
     mensual: {
       planId: process.env.FLOW_PLAN_ID_INSTAGRAM_MONTHLY ?? "ecocupon-pro-mensual",
       name: "Ecocupon Instagram mensual",
-      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_MONTHLY ?? process.env.FLOW_PRICE_MONTHLY ?? 9000),
+      amount: Number(process.env.FLOW_PRICE_INSTAGRAM_MONTHLY ?? process.env.FLOW_PRICE_MONTHLY ?? 9900),
       interval: 3,
     },
     anual: {
