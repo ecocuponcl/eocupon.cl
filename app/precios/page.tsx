@@ -24,14 +24,17 @@ const formatClp = (amount: number) => "$" + amount.toLocaleString("es-CL")
 
 const plans = [
   {
-    name: "Instagram",
-    description: "Crea promociones y compártelas en redes",
+    key: "pro",
+    name: "Emprendedor",
+    description: "Para personas y pequeños negocios, con o sin Instagram",
     price: formatClp(FLOW_PLANS.pro.mensual!.amount),
     suffix: "/mes",
-    note: "Prueba temporal sin tarjeta según disponibilidad.",
+    note: "Prueba inicial de 7 días sin tarjeta, sin renovación automática.",
     features: [
-      "Creación de contenido promocional",
+      "50 promociones al mes",
+      "Con o sin Instagram: usa tu propia imagen o la de tu asistente",
       "Piezas gráficas y cupones con QR",
+      "Diseña en Canva con tu cuenta e importa la imagen",
       "Enlaces compartibles por WhatsApp",
       "Descarga de publicidad para compartir en redes",
       "Visualizaciones y canjes registrados",
@@ -43,17 +46,19 @@ const plans = [
     featured: true,
   },
   {
-    name: "Jumpseller",
-    description: "Tu ecommerce conectado a la promoción",
+    key: "business",
+    name: "Ecommerce",
+    description: "Para comercios que venden con tienda online o marketplace",
     price: formatClp(FLOW_PLANS.business.mensual!.amount),
     suffix: "/mes",
     note: "",
     features: [
-      "Todo lo del plan Instagram",
-      "Conexión con Jumpseller",
+      "Todo lo de Emprendedor",
+      "Conexión directa con Jumpseller",
       "Catálogo sincronizado",
       "Cupones asociados a productos",
       "Piezas gráficas con foto del catálogo",
+      "Canva: prepara publicidad con imágenes de tus productos",
       "Difusión manual con imagen y enlace",
       "Seguimiento de visitas y canjes",
     ],
@@ -63,14 +68,15 @@ const plans = [
     featured: false,
   },
   {
+    key: "agencia",
     name: "Agencia",
     description: "Marketing asistido por IA para agencias y varios comercios",
     price: "$59.900",
     suffix: "/mes (referencia)",
-    note: "Precio de referencia. Plan en preparación, sujeto a certificación del espacio multicomercio.",
+    note: "Referencia sin contratación automática. Capacidad multicomercio y condiciones de reventa pendientes de certificación.",
     features: [
-      "Base promocional del plan Jumpseller",
-      "En preparación: gestión de varios comercios con permisos separados",
+      "Base promocional del plan Ecommerce",
+      "Objetivo del piloto: hasta 10 comercios con permisos separados",
       "En preparación: coordinación de asistentes y conectores MCP",
       "En preparación: análisis de visibilidad y oportunidades",
       "En preparación: informes comerciales por cliente",
@@ -97,7 +103,7 @@ const faq = [
   },
   {
     q: "¿Necesito tarjeta para la prueba?",
-    a: "No. Al registrarte tienes días de prueba del plan Instagram sin tarjeta.",
+    a: "No. Al registrarte tienes 7 días de prueba de Emprendedor sin tarjeta ni renovación automática.",
   },
 ]
 
@@ -105,7 +111,7 @@ export default function PreciosPage() {
   const trialEnabled = Boolean(trialCampaignLimit()) && !trialPilotRestricted()
   const visibleFaq = trialEnabled ? faq.map((item) =>
     item.q === "¿Necesito tarjeta para la prueba?"
-      ? { ...item, a: "No. Valida tu correo y recibe un cupón para probar Instagram o Jumpseller. No hay cobro ni renovación automática." }
+      ? { ...item, a: "No. Valida tu correo y recibe un cupón para probar Emprendedor o Ecommerce. No hay cobro ni renovación automática." }
       : item
   ) : faq
   return (
@@ -128,14 +134,14 @@ export default function PreciosPage() {
                 Planes y precios
               </h1>
               <p className="eco-lead">
-                Elige Instagram o Jumpseller según tu negocio. Agencia está en preparación. No ofrecemos un plan gratuito permanente.
+                Empieza con Emprendedor aunque no tengas tienda. Si ya vendes online, elige Ecommerce. Agencia está en preparación.
               </p>
             </div>
 
             <div className="eco-plans" style={{ marginTop: "var(--space-2xl)" }}>
               {plans.map((plan) => (
                 <div
-                  key={plan.name}
+                  key={plan.key}
                   className={plan.featured ? "eco-plan eco-plan--featured" : "eco-plan"}
                 >
                   <div className="eco-plan__head">
@@ -156,10 +162,10 @@ export default function PreciosPage() {
                     ))}
                   </ul>
                   <div className="eco-plan__action gap-2">
-                    {trialEnabled && (plan.name === "Instagram" || plan.name === "Jumpseller") && (
+                    {trialEnabled && (plan.key === "pro" || plan.key === "business") && (
                       <>
                         <Link
-                          href={trialPath(null, plan.name === "Instagram" ? "pro" : "business")}
+                          href={trialPath(null, plan.key === "pro" ? "pro" : "business")}
                           className="eco-btn eco-trial-cta"
                         >
                           Probar {plan.name} sin tarjeta
@@ -182,7 +188,7 @@ export default function PreciosPage() {
               ))}
             </div>
 
-            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Instagram y Jumpseller corresponden a la configuración de suscripción mensual. Confirma el total y su tratamiento tributario antes de contratar. Agencia es una referencia comercial sin cobro automático habilitado.</p>
+            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Emprendedor y Ecommerce corresponden a la configuración de suscripción mensual. Confirma el total y su tratamiento tributario antes de contratar. Agencia es una referencia comercial sin cobro automático habilitado.</p>
 
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">Uso con asistentes externos</h2>
@@ -194,9 +200,9 @@ export default function PreciosPage() {
               </p>
               <p className="eco-plan__note">
                 La composición automática de piezas no consume IA. Puedes usar tus propias herramientas
-                para crear o importar imágenes; sus posibles costos son independientes del plan.
+                para crear o importar imágenes, incluido Canva con tu propia cuenta. Sus posibles costos son independientes del plan; Canva Pro no está incluido.
                 La generación de imágenes con IA está sujeta a disponibilidad, plan y saldo.
-                La publicación automatizada y el video requieren certificación separada.
+                La publicación automatizada requiere certificación separada. Video publicitario: beta interna, aún no disponible. Anunciaremos su lanzamiento si supera las pruebas.
               </p>
               <p className="eco-plan__note">
                 Si vendes en Mercado Libre, Falabella, Google u otros canales, también puedes
@@ -214,7 +220,7 @@ export default function PreciosPage() {
                 <li>Consultar tráfico y conversiones configuradas con Google Analytics.</li>
                 <li>Relacionar estos indicadores con las promociones y canjes de cada comercio.</li>
               </ul>
-              <p className="eco-plan__note">Hoja de ruta, no prestación contratada: los conectores externos requieren autorización y compatibilidad propias; pueden tener costos independientes. No incluye todavía un panel multiempresa certificado ni informes automáticos. Las métricas de visitas y canjes no equivalen a ventas confirmadas.</p>
+              <p className="eco-plan__note">Modelo propuesto: SaaS gestionado para agencias, con facturación anual opcional y soporte acordado. Marca blanca y despliegue propio se evalúan como servicios adicionales, no incluidos. Hoja de ruta, no prestación contratada: los conectores externos requieren autorización y compatibilidad propias; pueden tener costos independientes. No incluye todavía un panel multiempresa certificado ni informes automáticos. Las métricas de visitas y canjes no equivalen a ventas confirmadas.</p>
               <div><Link className="eco-btn" href="/integraciones#agencia">Conocer el recorrido de Agencia →</Link></div>
             </section>
 

@@ -111,7 +111,7 @@ export function CreativeVideo({ couponId }: { couponId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        Genera un video corto con Wan 2.2 TI2V-5B. El QR de tu cupón se añade automáticamente.
+        Beta interna: prueba controlada de vídeo corto. El QR del cupón se compone al final; no es un servicio comercial certificado.
         La generación tarda entre 3 y 10 minutos.
       </p>
 
@@ -145,7 +145,7 @@ export function CreativeVideo({ couponId }: { couponId: string }) {
         disabled={busy || !prompt.trim() || (job.status === "queued" || job.status === "running")}
         onClick={() => void submit()}
       >
-        {busy ? "Enviando…" : "Generar video · Wan 2.2"}
+        {busy ? "Enviando…" : "Generar video · Beta"}
       </Button>
 
       {job.status !== "idle" && (

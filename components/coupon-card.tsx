@@ -2,6 +2,7 @@
 
 import type { CouponDashboardSource } from "@/lib/coupon-navigation"
 import { useState } from "react"
+import { couponArtworkUrl } from "@/lib/coupon-artwork-url"
 import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -21,6 +22,7 @@ interface Coupon {
   coupon_code: string
   business_name: string
   generated_image_url: string | null
+  logo_url?: string | null
   is_public: boolean
   views: number
   shares_count: number
@@ -36,6 +38,7 @@ interface CouponCardProps {
 
 export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }: CouponCardProps) {
   const [copied, setCopied] = useState(false)
+  const artwork = couponArtworkUrl(coupon)
 
   const handleCopyLink = () => {
     const link = `${window.location.origin}/cupon/${coupon.id}`
@@ -50,10 +53,8 @@ export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }:
   }
 
   const handleDownload = async () => {
-    if (!coupon.generated_image_url) return
-    
     try {
-      const response = await fetch(coupon.generated_image_url)
+      const response = await fetch(artwork)
       const blob = await response.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
@@ -71,21 +72,13 @@ export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }:
   return (
     <Card className="group overflow-hidden border-border transition-shadow hover:shadow-lg">
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
-        {coupon.generated_image_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
+        {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src={coupon.generated_image_url}
+            src={artwork}
             alt={coupon.title}
             className="absolute inset-0 h-full w-full object-cover transition-transform group-hover:scale-105"
           />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-gradient-to-br from-primary/20 to-secondary/30">
-            <span className="text-4xl font-bold text-primary">{coupon.discount_percentage}%</span>
-          </div>
-        )}
-        <div className="absolute right-3 top-3 rounded-full bg-primary px-3 py-1 text-sm font-bold text-primary-foreground">
-          -{coupon.discount_percentage}%
-        </div>
+
         {coupon.is_public && (
           <div className="absolute left-3 top-3 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground">
             Publicado
@@ -97,7 +90,7 @@ export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }:
           <h3 className="font-semibold text-foreground line-clamp-1">{coupon.title}</h3>
           <p className="text-sm text-muted-foreground">{coupon.business_name}</p>
         </div>
-        <div className="mb-4 rounded-lg bg-secondary/50 p-2 text-center">
+        <div className="mb-4 rounded-lg bg-[#fff2e8] p-2 text-center">
           <span className="font-mono text-sm font-bold text-secondary-foreground">{coupon.coupon_code}</span>
         </div>
         <div className="mb-4 flex items-center gap-4 text-xs text-muted-foreground">

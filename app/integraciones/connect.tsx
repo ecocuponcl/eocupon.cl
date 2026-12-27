@@ -76,9 +76,9 @@ const PROVIDER_PLAN_REQUIRED: Record<string, PlanType | null> = {
 };
 const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 };
 const PLAN_DISPLAY: Record<PlanType, string> = {
-  free: "Básica",
-  pro: "Instagram",
-  business: "Jumpseller",
+  free: "Sin plan activo",
+  pro: "Emprendedor",
+  business: "Ecommerce",
   agencia: "Agencia",
 };
 function planAllows(userPlan: PlanType, required: PlanType | null) {
@@ -103,9 +103,12 @@ export default function Connect() {
   const [publoraKey, setPubloraKey] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
+  const [onboardingProvider, setOnboardingProvider] = useState<"instagram" | "jumpseller" | null>(null);
 
   useEffect(() => {
     const u = new URL(location.href);
+    const requested = u.searchParams.get("onboarding");
+    if (requested === "instagram" || requested === "jumpseller") queueMicrotask(() => setOnboardingProvider(requested));
     if (u.searchParams.has("error")) {
       const error = u.searchParams.get("error");
       queueMicrotask(() =>
@@ -179,7 +182,6 @@ export default function Connect() {
   }
 
   const userPlan: PlanType = data?.plan ?? "free";
-  const account = data?.accounts.find((a) => a.provider === "instagram");
   const post = data?.posts.find((x) => x.coupon_id === coupon);
   const selectedCoupon = data?.coupons.find((x) => x.id === coupon);
   const publicCoupon = !!selectedCoupon?.publishable;
@@ -194,10 +196,14 @@ export default function Connect() {
   const isLoggedOut = data === null;
   const visibleAccounts =
     isLoading ? [] :
-    isLoggedOut ? anonymous :
-    data.accounts.filter(a =>
-      VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])
-    );
+    isLoggedOut ? anonymous.filter(a => a.provider !== "publora") :
+    data.accounts.filter(a => {
+      if (!VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])) return false;
+      if (onboardingProvider) return a.provider === onboardingProvider;
+      if (a.provider === "publora") return Boolean(a.label);
+      if (a.provider === "jumpseller") return planAllows(userPlan, "business") || Boolean(a.label);
+      return true;
+    });
 
   return (
     <section className={s.panel} id="comercios">
@@ -205,15 +211,18 @@ export default function Connect() {
         <b>INTEGRACIONES</b>
         <a href="#asistentes">Asistentes IA y MCP ↓</a>
       </div>
-      <h2>Conexiones de tu comercio</h2>
-      <p>
-        Sincroniza tu catálogo si tienes Jumpseller. Tu tienda conserva los productos y el stock; EcoCupon administra la promoción y los canjes.
-      </p>
+      <h2>{onboardingProvider === "instagram" ? "Configura tu Instagram" : onboardingProvider === "jumpseller" ? "Conecta tu tienda" : "Conexiones de tu comercio"}</h2>
+      <p>{onboardingProvider === "instagram" || userPlan === "pro" ? "Instagram es opcional. Crea tu promoción y comparte la imagen y el enlace manualmente, incluso si todavía no tienes una cuenta profesional." : "Sincroniza tu catálogo Jumpseller: tu tienda conserva productos y stock, EcoCupon administra la promoción y los canjes."}</p>
       <ol className={s.flow} aria-label="Flujo de una promoción">
-        <li><span>1</span><strong>Conecta</strong><small>Autoriza tu tienda</small></li>
-        <li><span>2</span><strong>Elige</strong><small>Importa y selecciona un producto</small></li>
-        <li><span>3</span><strong>Promociona</strong><small>Crea el cupón y compártelo</small></li>
+        <li><span>1</span><strong>{onboardingProvider === "instagram" || userPlan === "pro" ? "Prepara tu canal" : "Conecta"}</strong><small>{onboardingProvider === "instagram" || userPlan === "pro" ? "Opcional: conecta Instagram" : "Autoriza tu tienda"}</small></li>
+        <li><span>2</span><strong>Promociona</strong><small>Crea una oferta y su publicidad</small></li>
+        <li><span>3</span><strong>Comparte</strong><small>Enlace y QR, visitas y canjes</small></li>
       </ol>
+      {data && <div className={s.row}>
+        <Link href="/dashboard">← Volver al panel</Link>
+        <Link href="/dashboard/crear">Crear promoción →</Link>
+        {onboardingProvider && <Link href="/integraciones#comercios" onClick={() => setOnboardingProvider(null)}>Ver mis conexiones</Link>}
+      </div>}
 
       {/* Plan activo del comercio autenticado */}
       {data && (
@@ -229,7 +238,7 @@ export default function Connect() {
           )}
           {(userPlan === "pro" || userPlan === "free") && (
             <Link href="/dashboard/cuenta" className={s.planUpgradeLink}>
-              {userPlan === "free" ? "Suscribirme al plan Instagram" : "Cambiar a Jumpseller o Agencia"}
+              {userPlan === "free" ? "Conocer Emprendedor" : "Conocer Ecommerce o Agencia"}
             </Link>
           )}
         </div>
@@ -250,7 +259,7 @@ export default function Connect() {
           const planGated = !isLoggedOut && !isLoading && !allowed;
 
           return (
-            <article key={a.provider} className={s.card}>
+            <article key={a.provider} id={"conexion-" + a.provider} className={s.card}>
               <div className={s.providerHead}>
                 {shop ? (
                   <Image src="/integrations/jumpseller.svg" alt="Jumpseller" width={142} height={34} className={s.wordmark} />
@@ -337,10 +346,10 @@ export default function Connect() {
                 <div className={s.planGate}>
                   <p className={s.planGateMsg}>
                     {shop
-                      ? "Conectar Jumpseller es parte del plan Jumpseller o Agencia."
+                      ? "Conectar Jumpseller requiere el plan Ecommerce o Agencia."
                       : pub
-                        ? "Publicar con Publora requiere el plan Instagram o superior."
-                        : "Conectar Instagram requiere el plan Instagram o superior."}
+                        ? "Publora está pendiente de certificación."
+                        : "Conectar Instagram requiere Emprendedor o superior."}
                   </p>
                   <Link href="/precios" className={s.planGateLink}>
                     Ver planes y precios →
@@ -412,6 +421,8 @@ export default function Connect() {
                 </div>
               )}
 
+              {a.provider === "instagram" && !a.label && <p>¿No tienes Instagram? <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Crea tu cuenta ↗</a><br /><small>También puedes <Link href="/dashboard/crear">crear tu promoción sin Instagram</Link>.</small></p>}
+
               {/* Enlace para crear tienda en Jumpseller si no tiene */}
               {shop && !a.label && (
                 <p>
@@ -469,18 +480,7 @@ export default function Connect() {
                         ? "Confirma el resultado en Instagram"
                         : "Preparando imagen"}
                   </span>
-                ) : (
-                  publicCoupon && account?.label && account.enabled && planAllows(userPlan, "pro") ? (
-                    <button disabled={busy} onClick={() => run("instagram/publish")}>
-                      Publicar plantilla básica (no Creative)
-                    </button>
-                  ) : account?.label && !planAllows(userPlan, "pro") ? (
-                    <span className={s.inlineGate}>
-                      Publicar en Instagram requiere plan Pro.{" "}
-                      <Link href="/precios">Ver planes →</Link>
-                    </span>
-                  ) : null
-                )}
+                ) : publicCoupon ? <Link href="/dashboard/mis-cupones">Preparar publicidad y compartir manualmente</Link> : null}
               </div>
               {publicCoupon && <div className={s.row}>
                 <select
@@ -532,7 +532,7 @@ export default function Connect() {
               )}
             </>
           )}
-          {(data.count > 0 || productSearch.trim().length > 0) && (
+          {planAllows(userPlan, "business") && (data.count > 0 || productSearch.trim().length > 0) && (
             <>
               <h2>Catálogo de la tienda</h2>
               <p>Selecciona un producto para crear un cupón con el título, precio, descripción y referencia de imagen, o asócialo a un cupón existente. Revisa los datos antes de generar tu publicidad.</p>

@@ -64,7 +64,7 @@ export default function RegisterPage() {
             <h2 className="mb-2 text-xl font-semibold text-foreground">Revisa tu correo</h2>
             <p className="mb-6 text-muted-foreground">
               Te enviamos un enlace de confirmación a <strong>{email}</strong>. 
-              Haz clic en el enlace para activar tu cuenta.
+              Haz clic en el enlace para activar tu cuenta. Después, inicia sesión para comenzar tu prueba de Emprendedor y crear tu primera promoción. Si el enlace ya se utilizó, intenta iniciar sesión.
             </p>
             <TrialAuthAlternate href="/auth/login">
               <Button variant="outline" className="w-full">
@@ -87,7 +87,7 @@ export default function RegisterPage() {
           <h1 className="text-2xl font-semibold leading-none tracking-tight">
             Crea tu cuenta
           </h1>
-          <CardDescription>Comienza a crear cupones en minutos</CardDescription>
+          <CardDescription>Prueba Emprendedor durante 7 días, sin tarjeta ni renovación automática.</CardDescription>
         </CardHeader>
         <CardContent>
           {/* method="post": sin hidratación nunca viaja la contraseña por GET. */}

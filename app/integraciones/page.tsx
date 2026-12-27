@@ -37,9 +37,13 @@ export default async function Integrations(){
             <a href="#asistentes">Conectar mi asistente →</a>
           </div>
           <h2>¿Qué quieres promocionar?</h2>
-          <details open><summary>Tengo una tienda Jumpseller</summary>
-            <p>Conecta la tienda autorizada, sincroniza y selecciona un producto con su foto, descripción, precio y disponibilidad. Revisa los datos, define el beneficio y crea la publicidad desde el cupón. El QR abre EcoCupon; desde allí el cliente puede continuar a tu tienda. Los descuentos no se aplican automáticamente en el checkout.</p>
-            <a href="#comercios">Conectar o sincronizar tienda →</a>
+          <details open><summary>Vendo por Instagram o todavía no tengo tienda</summary>
+            <p>Empieza con Emprendedor. Conecta una cuenta profesional si ya tienes una, o crea una en Instagram. También puedes empezar sin redes: crea tu promoción, añade una imagen propia, de Canva o de tu asistente y comparte el enlace y QR por el canal que prefieras.</p>
+            <Link href={user ? "/integraciones?onboarding=instagram#comercios" : "/auth/registro"}>Empezar con Instagram →</Link>
+          </details>
+          <details><summary>Tengo una tienda Jumpseller</summary>
+            <p>Conecta la tienda autorizada, sincroniza y selecciona un producto con su foto, descripción, precio y disponibilidad. Revisa los datos, define el beneficio y crea la publicidad desde el cupón, o importa un diseño de Canva con la foto de tu producto. El QR abre EcoCupon; desde allí el cliente puede continuar a tu tienda. Los descuentos no se aplican automáticamente en el checkout.</p>
+            <Link href="/integraciones?onboarding=jumpseller#comercios">Conectar o sincronizar tienda →</Link>
           </details>
           <details><summary>Vendo por Mercado Libre, Falabella, Google u otro canal</summary>
             <p>Si tus productos ya están sincronizados con Jumpseller, usa ese catálogo cuando estén disponibles allí. Si no, crea una promoción con tu propia foto, nombre, descripción, precio y enlace comercial. No se requiere una tienda Jumpseller ni se promete una sincronización directa con estos canales.</p>
@@ -50,7 +54,7 @@ export default async function Integrations(){
             <Link href={start}>Crear mi primera promoción →</Link>
           </details>
           <details><summary>Gestiono campañas para distintos comercios</summary>
-            <p>El Plan Agencia está en preparación para profesionales y equipos de marketing. El objetivo es coordinar promociones de clientes, investigación y análisis con herramientas autorizadas, sin compartir credenciales entre comercios.</p>
+            <p>El Plan Agencia está en preparación, con objetivo de hasta 10 comercios aislados para profesionales y equipos de marketing. El objetivo es coordinar promociones de clientes, investigación y análisis con herramientas autorizadas, sin compartir credenciales entre comercios.</p>
             <a href="#agencia">Conocer el onboarding de Agencia →</a>
           </details>
           <p>La composición publicitaria utiliza los datos reales de tu cupón. Revisa y descarga la pieza en Creative desde el panel; comparte la imagen junto con el enlace. La generación está sujeta al plan, disponibilidad y saldo.</p>
@@ -58,6 +62,13 @@ export default async function Integrations(){
       </div>
       <Connect/>
       <div className={s.body}>
+        <section id="canva">
+          <h2>Diseña con Canva</h2>
+          <p>Disponible como flujo externo en Emprendedor (Instagram) y Ecommerce (Jumpseller). Usa tu propia cuenta de Canva; no necesitas una suscripción Pro para empezar con sus funciones compatibles. Canva y sus planes son independientes de EcoCupon.</p>
+          <ol><li>Crea una promoción en EcoCupon, desde tu producto o desde el catálogo autorizado.</li><li>Prepara la imagen en Canva sin inventar precios, logos ni QR. Descarga PNG o JPG.</li><li>En Mis promociones, abre Crear pieza gráfica → Importar imagen externa. Selecciona tu archivo y compón la publicidad con el QR real del cupón. Revisa el resultado y compártelo con su enlace.</li></ol>
+          <p>En un asistente compatible puedes conectar Canva por separado y usar sus herramientas después de consultar tus datos autorizados de EcoCupon. No es una conexión automática entre los dos servicios; el complemento de EcoCupon para ChatGPT continúa en revisión de alcance y certificación.</p>
+          <div className={s.actions}><a className="eco-btn eco-btn--primary" href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">Abrir Canva</a><a href="https://www.canva.com/help/connect-chatgpt-to-canva/" target="_blank" rel="noopener noreferrer">Guía oficial: Canva en ChatGPT ↗</a><Link href={user ? "/dashboard/mis-cupones" : "/auth/registro"}>Volver a mis promociones →</Link></div>
+        </section>
         <section id="asistentes">
           <h2>Gestiona tu comercio desde un asistente</h2>
           <p>Tu cuenta y tus promociones son las mismas en la web y en los clientes MCP autorizados. El acceso comercial requiere iniciar sesión y autorizar permisos. No compartas contraseñas ni tokens en un chat.</p>
@@ -65,6 +76,8 @@ export default async function Integrations(){
           <section id="conectar">
             <h3>Servidor comercial (OAuth)</h3>
             <Copy value={merchantUrl}/>
+            <p><strong>Antes de gestionar promociones:</strong> inicia sesión con la cuenta de tu comercio, conecta el servidor comercial en el asistente y acepta el consentimiento OAuth. Entrar a la web por sí solo no autoriza al asistente. Si recibes un 401, vuelve a autenticar el conector; nunca pegues tokens ni modifiques manualmente el enlace OAuth.</p>
+            {!user && <Link className="eco-btn eco-btn--primary" href="/auth/login">Iniciar sesión en EcoCupon.cl</Link>}
             <details open id="chatgpt"><summary>ChatGPT</summary>
               <ol><li>Con una cuenta habilitada para conectores personalizados, abre Plugins, pulsa + y elige Add custom MCP server.</li>
               <li>Selecciona Server URL, pega la dirección comercial y elige autenticación OAuth. Escanea las herramientas y autoriza tu cuenta de EcoCupon.</li>
@@ -77,6 +90,7 @@ export default async function Integrations(){
               <li>Habilita el conector en tu conversación y verifica las herramientas disponibles.</li></ol>
               <a href="https://support.claude.com/en/articles/11176164">Guía oficial de Claude ↗</a>
             </details>
+            <details id="gemini"><summary>Gemini</summary><p>Usa Gemini para preparar el texto de tu oferta o una imagen con los recursos que tienes derecho a utilizar. Copia el texto a EcoCupon y sube la imagen desde Mis promociones → Crear pieza gráfica. No anunciamos una conexión MCP directa con Gemini hasta verificarla.</p><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a></details>
             <details><summary>Codex CLI</summary>
               <Copy value={"codex mcp add ecocupon --url "+merchantUrl}/>
               <Copy value="codex mcp login ecocupon"/>
@@ -87,7 +101,7 @@ export default async function Integrations(){
             <details><summary>Claude Code</summary>
               <Copy value={"claude mcp add --transport http ecocupon "+merchantUrl}/>
               <Copy value="claude mcp list"/>
-              <p>En Claude Code, abre <code>/mcp</code> para autenticarte y verificar el servidor.</p>
+              <p>En Claude Code, abre <code>/mcp</code>, selecciona EcoCupon y elige Authenticate. Completa el inicio de sesión y el consentimiento en el navegador; vuelve al cliente cuando termine. Si aparece invalid redirect_uri, inicia una autorización nueva desde el cliente, sin reutilizar ni editar la URL. Después prueba get_account antes de crear promociones.</p>
               <a href="https://code.claude.com/docs/en/mcp">Documentación de Claude Code ↗</a>
             </details>
             <details><summary>Kiro y otros clientes MCP</summary>
@@ -122,7 +136,7 @@ export default async function Integrations(){
         </section>
         <section>
           <h2>De la promoción a las personas</h2>
-          <p>Comparte manualmente la imagen y el enlace por los canales que ya utilizas. La publicación automatizada y el video requieren certificación separada antes de ofrecerse como parte del lanzamiento.</p>
+          <p>Comparte manualmente la imagen y el enlace por los canales que ya utilizas. La publicación automatizada sigue pendiente de certificación. Video publicitario: beta interna, sin acceso ni cobro comercial. Avisaremos si las pruebas permiten lanzar el servicio.</p>
           <div className={s.actions}><Link className="eco-btn eco-btn--primary" href={start}>Comenzar →</Link><Link href="/precios">Consultar planes</Link></div>
         </section>
       </div>

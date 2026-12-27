@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import type { EmailOtpType } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
+import { callbackReturnTo } from "@/lib/auth-return"
 
 /**
  * Confirma un enlace de correo sin depender del navegador donde se inició el
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
 
     if (!error) {
       // Solo rutas internas: un `next` externo sería un redirect abierto.
-      const destino = next.startsWith("/") ? next : "/dashboard"
+      const destino = callbackReturnTo(next)
       return NextResponse.redirect(`${origin}${destino}`)
     }
   }

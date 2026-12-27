@@ -4,6 +4,16 @@ import { createHash } from "node:crypto"
 import { join } from "node:path"
 import { assertPublicHttpsUrl } from "../security/url.mjs"
 
+// Keep brand colors valid and dark enough for white text.
+function safeAccent(accent: string) {
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return "#18283c"
+  const rgb = [1,3,5].map(i => parseInt(accent.slice(i,i+2),16))
+  const linear = (c:number) => c/255 <= .04045 ? c/255/12.92 : Math.pow((c/255+.055)/1.055,2.4)
+  while (.2126*linear(rgb[0])+.7152*linear(rgb[1])+.0722*linear(rgb[2]) > .18) {
+    for(let i=0;i<3;i++) rgb[i] = Math.floor(rgb[i]*.9)
+  }
+  return "#"+rgb.map(v=>v.toString(16).padStart(2,"0")).join("")
+}
 export const formats = { square: 1080, feed: 1350, story: 1920 }
 export type Offer = {
   id: string
@@ -33,7 +43,7 @@ export async function normalize(input: Buffer, mime: string) {
 
 // Backdrop local derivado de la propia fotografía del producto: recorte,
 // desenfoque y un velo esmeralda. Determinista y sin llamadas externas.
-export async function localBackground(photo: Buffer, height: number) {
+export async function localBackground(photo: Buffer, height: number, accent = "#18283c") {
   const canvas = await sharp(photo)
     .resize(1080, height, { fit: "cover", position: "attention" })
     .blur(24)
@@ -43,16 +53,16 @@ export async function localBackground(photo: Buffer, height: number) {
   const veil = Buffer.from(`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="top" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#082f32" stop-opacity="0.92"/>
-        <stop offset="1" stop-color="#082f32" stop-opacity="0"/>
+        <stop offset="0" stop-color="${safeAccent(accent)}" stop-opacity="0.92"/>
+        <stop offset="1" stop-color="${safeAccent(accent)}" stop-opacity="0"/>
       </linearGradient>
       <linearGradient id="bottom" x1="0" y1="1" x2="0" y2="0">
-        <stop offset="0" stop-color="#082f32" stop-opacity="0.96"/>
-        <stop offset="1" stop-color="#082f32" stop-opacity="0.1"/>
+        <stop offset="0" stop-color="${safeAccent(accent)}" stop-opacity="0.96"/>
+        <stop offset="1" stop-color="${safeAccent(accent)}" stop-opacity="0.1"/>
       </linearGradient>
       <radialGradient id="halo" cx="0.5" cy="0.42" r="0.65">
-        <stop offset="0" stop-color="#128271" stop-opacity="0.28"/>
-        <stop offset="1" stop-color="#128271" stop-opacity="0"/>
+        <stop offset="0" stop-color="${safeAccent(accent)}" stop-opacity="0.28"/>
+        <stop offset="1" stop-color="${safeAccent(accent)}" stop-opacity="0"/>
       </radialGradient>
     </defs>
     <rect width="1080" height="${Math.round(height * 0.42)}" fill="url(#top)"/>
@@ -64,7 +74,7 @@ export async function localBackground(photo: Buffer, height: number) {
 
 // Fondo generado por el proveedor de pago. Solo se invoca cuando el comercio
 // elige expresamente la modalidad de pago: nunca como paso implícito.
-export async function aiBackground(id: string) {
+export async function aiBackground(id: string, accent = "#18283c") {
   const urlValue = process.env.CREATIVE_PROVIDER_URL
   const key = process.env.CREATIVE_PROVIDER_KEY
   if (!urlValue || !key) throw Error("provider")
@@ -73,7 +83,7 @@ export async function aiBackground(id: string) {
     method:"POST", redirect:"error", signal:AbortSignal.timeout(45000),
     headers:{"Content-Type":"application/json","Idempotency-Key":id,
       Authorization:"Bearer " + key},
-    body:JSON.stringify({prompt:"Abstract emerald studio backdrop, subtle light rays, no objects, text or logos",size:"1024x1024"})
+    body:JSON.stringify({prompt:"Abstract studio backdrop using brand color "+safeAccent(accent)+", subtle light rays, no objects, text or logos",size:"1024x1024"})
   })
   if (!response.ok) throw Error("provider")
   return normalize(Buffer.from(await response.arrayBuffer()),"image/png")
@@ -101,13 +111,13 @@ async function label(value:string, bottom:number, size:number, maxWidth=925) {
   return {input:fitted,left:56,top:bottom-dims.height}
 }
 
-export async function render(offer:Offer, photo:Buffer, base:Buffer, height:number, site:string) {
+export async function render(offer:Offer, photo:Buffer, base:Buffer, height:number, site:string, accent = "#18283c") {
   const product = await sharp(photo).resize(940,height-540,{fit:"contain",background:"white"}).png().toBuffer()
   const live = publishable(offer)
   const qr = live ? await QRCode.toBuffer(site+"/cupon/"+offer.id,{width:220,margin:4,errorCorrectionLevel:"M"}) : null
   const overlay = Buffer.from(`<svg width="1080" height="${height}" xmlns="http://www.w3.org/2000/svg">
-    <rect width="1080" height="206" fill="#082f32"/>
-    <rect y="${height-260}" width="1080" height="260" fill="#082f32"/>
+    <rect width="1080" height="206" fill="${safeAccent(accent)}"/>
+    <rect y="${height-260}" width="1080" height="260" fill="${safeAccent(accent)}"/>
   </svg>`)
   const price = typeof offer.price_text === "string" && offer.price_text.trim()
     ? offer.price_text.trim().slice(0,40) : null

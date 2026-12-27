@@ -1,5 +1,10 @@
 import { ImageResponse } from "next/og"
 import QRCode from "qrcode"
+import sharp from "sharp"
+import { join } from "node:path"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { creative } from "@/lib/creative/service"
+import { approvedCampaign } from "@/lib/coupon-artwork-url"
 import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 
 // Genera la imagen del cupón de forma determinista y gratuita (sin IA externa).
@@ -36,6 +41,24 @@ async function toDataUrl(url: string | null): Promise<string | null> {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
 
+  const couponId = searchParams.get("coupon")
+  if (couponId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(couponId)) {
+    const db = createAdminClient()
+    const {data} = db ? await db.from("coupons").select("id,title,business_name,coupon_code,discount_percentage,is_public,expires_campaign_at,generated_image_url").eq("id",couponId).maybeSingle() : {data:null}
+    const cover = data?.is_public && data.generated_image_url?.match(/^\/api\/creative\/(cover-photo|cover-piece)\/([0-9a-f-]{36})\/([0-9a-f]{64})$/i)
+    if (cover) {
+      try {
+        const response = await creative(request, [cover[1],cover[2],cover[3]])
+        if (response.ok) return response
+      } catch { /* fallback when cover is revoked or offer changed */ }
+    }
+    if (data && approvedCampaign(data)) {
+      try {
+        const bytes = await sharp(join(process.cwd(),"public","campaigns","4time-hola4time.webp")).png().toBuffer()
+        return new Response(new Uint8Array(bytes), {headers:{"Content-Type":"image/png","Cache-Control":"private, no-store"}})
+      } catch { /* fallback when image asset is unavailable */ }
+    }
+  }
   const title = (searchParams.get("title") || "Cupón de descuento").slice(0, 60)
   const business = (searchParams.get("business") || "").slice(0, 40)
   const code = (searchParams.get("code") || "DESCUENTO").slice(0, 20)
@@ -53,385 +76,71 @@ export async function GET(request: Request) {
   if (qrUrl) {
     try {
       qrDataUrl = await QRCode.toDataURL(qrUrl, {
-        margin: 1,
+        margin: 4,
         width: 300,
-        color: { dark: "#005F3A", light: "#FFFFFF" },
+        color: { dark: "#151F2C", light: "#FFFFFF" },
       })
     } catch {
       qrDataUrl = null
     }
   }
 
-  // Dose: papel cálido, tinta verde-negra y un solo verde de acento. Son los
-  // mismos tokens del landing (app/landing.css), en hex porque Satori no
-  // resuelve oklch.
-  const paper = "#FAF7EF"
-  const paper2 = "#E9F8EF"
-  const ink = "#0C1C16"
-  const ink2 = "#26342F"
-  const muted = "#54655D"
-  const rule = "#CBD6C9"
-  const accent = "#007948"
-  const accentDeep = "#005F3A"
-  const accentSoft = "#A9E8C6"
+  // Ticket RC1: no external image provider, no change to redemption or QR target.
+  const ink = "#18283C"
+  const paper = "#FFFFFF"
+  const coral = "#F2F4F6"
+  const muted = "#516070"
+  const rule = "#D7C9BC"
+  const titleSize = title.length > 42 ? 30 : title.length > 26 ? 36 : 43
+  const codeSize = code.length > 14 ? 17 : code.length > 9 ? 22 : 28
+  const businessSize = business.length > 28 ? 20 : 25
+  const headers = { "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800" }
+  const brand = (
+    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      {logoDataUrl ? <img src={logoDataUrl} alt="" width={60} height={60} style={{ objectFit: "contain", background: "#FFFFFF", borderRadius: 12 }} /> :
+        <div style={{ display: "flex", width: 58, height: 58, background: paper, color: ink, alignItems: "center", justifyContent: "center", borderRadius: 14, fontWeight: 800, fontSize: 30 }}>{(business || "E").charAt(0).toUpperCase()}</div>}
+      <div style={{ display: "flex", flexDirection: "column", maxWidth: isVertical ? 570 : 350 }}>
+        <div style={{ display: "flex", fontSize: businessSize, fontWeight: 700, color: ink }}>{business || "EcoCupon.cl"}</div>
+        <div style={{ display: "flex", color: muted, fontSize: 17 }}>Promoción digital</div>
+      </div>
+    </div>
+  )
+  const offer = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, flex: 1, justifyContent: "center" }}>
+      <div style={{ display: "flex", color: ink, fontSize: isVertical ? 146 : 116, fontWeight: 800, lineHeight: 1, letterSpacing: -6 }}>{discount}%</div>
+      <div style={{ display: "flex", color: ink, fontSize: 25, fontWeight: 600 }}>DE DESCUENTO</div>
+      <div style={{ display: "flex", color: ink, fontSize: isVertical ? titleSize + 5 : titleSize, fontWeight: 700, lineHeight: 1.15, marginTop: 14, maxWidth: isVertical ? 650 : 430 }}>{title}</div>
+    </div>
+  )
+  const qr = qrDataUrl ? <div style={{ display: "flex", background: "#FFFFFF", padding: 5, borderRadius: 14 }}><img src={qrDataUrl} alt="" width={isVertical ? 200 : 164} height={isVertical ? 200 : 164} /></div> : null
+  const stub = (
+    <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: isVertical ? "flex-start" : "center", gap: 9, flex: 1 }}>
+      <div style={{ display: "flex", color: muted, fontSize: 16 }}>CÓDIGO DE LA OFERTA</div>
+      <div style={{ display: "flex", color: ink, fontWeight: 800, fontSize: codeSize, letterSpacing: 1, maxWidth: isVertical ? 420 : 210, overflowWrap: "anywhere" }}>{code}</div>
+      <div style={{ display: "flex", color: ink, fontSize: 18, textAlign: isVertical ? "left" : "center" }}>{qrDataUrl ? "Escanea para abrir tu cupón" : "Consulta las condiciones de la oferta"}</div>
+      <div style={{ display: "flex", color: muted, fontSize: 14 }}>EcoCupon.cl</div>
+    </div>
+  )
 
-  const headers = {
-    // Imagen determinista por parámetros: cached en el CDN de Vercel.
-    "Cache-Control":
-      "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
-  }
-
-  // Formato vertical (2:3): pensado para estados y chats, con el logo arriba,
-  // el descuento como protagonista y el QR al pie.
-  if (isVertical) {
-    return new ImageResponse(
-      (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            width: "100%",
-            height: "100%",
-            background: paper,
-            color: ink,
-          }}
-        >
-          <div style={{ display: "flex", height: 12, background: accent }} />
-
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              flex: 1,
-              padding: "48px 48px 40px 48px",
-            }}
-          >
-            <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 20 }}>
-              {logoDataUrl ? (
-                <img
-                  src={logoDataUrl}
-                  alt=""
-                  width={72}
-                  height={72}
-                  style={{ borderRadius: 18, objectFit: "cover" }}
-                />
-              ) : (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 72,
-                    height: 72,
-                    borderRadius: 18,
-                    background: accent,
-                    color: "#FFFFFF",
-                    fontSize: 32,
-                    fontWeight: 700,
-                  }}
-                >
-                  {(business || "E").charAt(0)}
-                </div>
-              )}
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                <div style={{ display: "flex", fontSize: 26, fontWeight: 700, color: ink }}>
-                  {business || "Ecocupon"}
-                </div>
-                <div style={{ display: "flex", fontSize: 15, color: muted }}>
-                  Cupón de descuento
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                flex: 1,
-                gap: 44,
-              }}
-            >
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    fontSize: 210,
-                    fontWeight: 800,
-                    lineHeight: 0.88,
-                    letterSpacing: -8,
-                    color: accentDeep,
-                  }}
-                >
-                  {discount}%
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    marginTop: 28,
-                    fontSize: 42,
-                    fontWeight: 700,
-                    lineHeight: 1.2,
-                    color: ink,
-                  }}
-                >
-                  {title}
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "24px 24px",
-                  borderRadius: 22,
-                  background: accentSoft,
-                  color: ink,
-                }}
-              >
-                <div style={{ display: "flex", fontSize: 15, color: accentDeep }}>Código</div>
-                <div
-                  style={{
-                    display: "flex",
-                    fontSize: 40,
-                    fontWeight: 700,
-                    letterSpacing: 3,
-                    maxWidth: 620,
-                    overflowWrap: "anywhere",
-                    textAlign: "center",
-                  }}
-                >
-                  {code}
-                </div>
-              </div>
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 28,
-                paddingTop: 28,
-                borderTop: `2px dashed ${rule}`,
-              }}
-            >
-              {qrDataUrl ? (
-                <div
-                  style={{
-                    display: "flex",
-                    background: "#FFFFFF",
-                    padding: 12,
-                    borderRadius: 18,
-                    border: `1px solid ${rule}`,
-                  }}
-                >
-                  <img src={qrDataUrl} alt="" width={168} height={168} />
-                </div>
-              ) : null}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <div style={{ display: "flex", fontSize: 18, fontWeight: 500, color: ink2 }}>
-                  Escanea o presenta el código
-                </div>
-                <div style={{ display: "flex", fontSize: 15, color: muted }}>
-                  Usa este código en tu compra
-                </div>
-                <div style={{ display: "flex", fontSize: 13, color: muted }}>
-                  Creado con Ecocupon
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ),
-      { width: 800, height: 1200, headers },
-    )
-  }
+  if (isVertical) return new ImageResponse(
+    <div style={{ display: "flex", width: "100%", height: "100%", background: ink, padding: 30, flexDirection: "column" }}>
+      <div style={{ display: "flex", flex: 1, background: paper, borderRadius: 24, flexDirection: "column", overflow: "hidden" }}>
+        <div style={{ display: "flex", padding: "30px 36px", background: paper }}>{brand}</div>
+        <div style={{ display: "flex", flex: 1, background: coral, padding: "30px 42px" }}>{offer}</div>
+        <div style={{ display: "flex", flexDirection: "row", minHeight: 266, gap: 24, alignItems: "center", padding: "26px 36px", background: paper, borderTop: "2px dashed " + rule }}>{qr}{stub}</div>
+      </div>
+    </div>, { width: 800, height: 1200, headers }
+  )
 
   return new ImageResponse(
-    (
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "row",
-          width: "100%",
-          height: "100%",
-          background: paper,
-          color: ink,
-          position: "relative",
-        }}
-      >
-        {/* Lomo de plástico: la firma del tema, un borde de acento sin radio */}
-        <div style={{ display: "flex", width: 12, height: "100%", background: accent }} />
-
-        {/* Cuerpo: negocio, descuento y oferta */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-            flex: 1,
-            padding: "44px 40px 40px 40px",
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 16 }}>
-            {logoDataUrl ? (
-              <img
-                src={logoDataUrl}
-                alt=""
-                width={56}
-                height={56}
-                style={{ borderRadius: 14, objectFit: "cover" }}
-              />
-            ) : (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: 56,
-                  height: 56,
-                  borderRadius: 14,
-                  background: accent,
-                  color: "#FFFFFF",
-                  fontSize: 26,
-                  fontWeight: 700,
-                }}
-              >
-                {(business || "E").charAt(0)}
-              </div>
-            )}
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", fontSize: 22, fontWeight: 700, color: ink }}>
-                {business || "Ecocupon"}
-              </div>
-              <div style={{ display: "flex", fontSize: 14, color: muted }}>
-                Cupón de descuento
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div
-              style={{
-                display: "flex",
-                fontSize: 112,
-                fontWeight: 800,
-                lineHeight: 0.9,
-                letterSpacing: -4,
-                color: accentDeep,
-              }}
-            >
-              {discount}%
-            </div>
-            <div
-              style={{
-                display: "flex",
-                marginTop: 18,
-                maxWidth: 400,
-                fontSize: 30,
-                fontWeight: 700,
-                lineHeight: 1.2,
-                color: ink,
-              }}
-            >
-              {title}
-            </div>
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ display: "flex", fontSize: 16, fontWeight: 500, color: ink2 }}>
-              Usa este código en tu compra
-            </div>
-            <div style={{ display: "flex", fontSize: 13, color: muted }}>
-              Creado con Ecocupon
-            </div>
-          </div>
+    <div style={{ display: "flex", width: "100%", height: "100%", background: ink, padding: 22 }}>
+      <div style={{ display: "flex", width: "100%", height: "100%", background: paper, borderRadius: 24, overflow: "hidden" }}>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+          <div style={{ display: "flex", padding: "25px 27px" }}>{brand}</div>
+          <div style={{ display: "flex", flex: 1, padding: "22px 30px", background: coral }}>{offer}</div>
         </div>
-
-        {/* Troquel: línea perforada y las muescas del talón */}
-        <div
-          style={{
-            display: "flex",
-            position: "absolute",
-            top: 26,
-            left: 514,
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            background: paper,
-          }}
-        />
-        <div
-          style={{
-            display: "flex",
-            position: "absolute",
-            bottom: 26,
-            left: 514,
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            background: paper,
-          }}
-        />
-
-        {/* Talón: QR y código */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 18,
-            width: 268,
-            padding: "40px 24px",
-            background: paper2,
-            borderLeft: `2px dashed ${rule}`,
-          }}
-        >
-          {qrDataUrl ? (
-            <div
-              style={{
-                display: "flex",
-                background: "#FFFFFF",
-                padding: 12,
-                borderRadius: 16,
-                border: `1px solid ${rule}`,
-              }}
-            >
-              <img src={qrDataUrl} alt="" width={150} height={150} />
-            </div>
-          ) : null}
-
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
-            <div style={{ display: "flex", fontSize: 13, color: muted }}>Código</div>
-            <div
-              style={{
-                display: "flex",
-                padding: "10px 18px",
-                borderRadius: 12,
-                background: accentSoft,
-                color: ink,
-                fontSize: 22,
-                fontWeight: 700,
-                letterSpacing: 1,
-                maxWidth: 220,
-                overflowWrap: "anywhere",
-                textAlign: "center",
-              }}
-            >
-              {code}
-            </div>
-          </div>
-
-          <div style={{ display: "flex", fontSize: 13, color: muted }}>
-            Escanea o presenta el código
-          </div>
-        </div>
+        <div style={{ display: "flex", width: 248, padding: "26px 18px", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 20, borderLeft: "2px dashed " + rule, background: paper }}>{qr}{stub}</div>
       </div>
-    ),
-    { width: 800, height: 600, headers },
+    </div>, { width: 800, height: 600, headers }
   )
 }

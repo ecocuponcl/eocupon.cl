@@ -12,7 +12,8 @@ import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { TrialAuthAlternate } from "@/components/trial-auth-alternate"
 import { GoogleButton } from "@/components/google-button"
-import { browserTrialReturnTo } from "@/lib/trial/navigation"
+import { browserAuthReturnTo } from "@/lib/auth-return"
+import { trialAuthLink } from "@/lib/trial/navigation"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 import { AlertCircle } from "lucide-react"
 
@@ -21,6 +22,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [emailSent, setEmailSent] = useState(false)
+  const [otp, setOtp] = useState("")
+  const [sentTo, setSentTo] = useState("")
   const router = useRouter()
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -40,8 +44,44 @@ export default function LoginPage() {
       return
     }
 
-    router.push(browserTrialReturnTo() ?? "/dashboard")
+    router.push(browserAuthReturnTo() ?? "/dashboard")
     router.refresh()
+  }
+
+  async function sendEmailLogin() {
+    if (loading || !email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return
+    setError(null); setLoading(true)
+    const target = email.trim()
+    const supabase = createClient()
+    try {
+      const { error } = await supabase.auth.signInWithOtp({
+        email: target,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: trialAuthLink(window.location.origin + "/auth/callback", browserAuthReturnTo()),
+        },
+      })
+      // Never reveal whether an email belongs to a registered account.
+      if (error && error.status === 429) {
+        setError("Espera un momento antes de solicitar otro enlace.")
+      } else {
+        setSentTo(target); setEmailSent(true); setOtp("")
+      }
+    } catch {
+      setError("No pudimos enviar el acceso. Intenta nuevamente.")
+    } finally { setLoading(false) }
+  }
+
+  async function verifyEmailCode() {
+    if (loading || !sentTo || !/^\d{6}$/.test(otp)) return
+    setError(null); setLoading(true)
+    try {
+      const { error } = await createClient().auth.verifyOtp({email:sentTo, token:otp, type:"email"})
+      if (error) { setError("El código no es válido o venció. Solicita otro."); return }
+      router.push(browserAuthReturnTo() ?? "/dashboard")
+      router.refresh()
+    } catch { setError("No pudimos verificar el código. Intenta nuevamente.") }
+    finally { setLoading(false) }
   }
 
   return (
@@ -72,7 +112,7 @@ export default function LoginPage() {
                   autoComplete="email"
                   placeholder="tu@email.com"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {setEmail(e.target.value); setEmailSent(false); setOtp(""); setSentTo("")}}
                   required
                 />
               </Field>
@@ -106,6 +146,17 @@ export default function LoginPage() {
             <span className="text-xs text-muted-foreground">o</span>
             <div className="h-px flex-1 bg-border" />
           </div>
+          <Button type="button" variant="outline" className="mb-2 w-full" onClick={sendEmailLogin}
+            disabled={loading || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())}>
+            Entrar con enlace o código por correo
+          </Button>
+          {emailSent && <div className="mb-3 space-y-2 rounded-md border p-3 text-sm" role="status">
+            <p>Si tu cuenta existe, recibirás un enlace o código. Abre el enlace en este navegador o ingresa el código si aparece en el correo.</p>
+            <FieldLabel htmlFor="email-otp">Código de 6 dígitos (si lo recibiste)</FieldLabel>
+            <Input id="email-otp" autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={otp}
+              onChange={e=>setOtp(e.target.value.replace(/\D/g,"").slice(0,6))} />
+            <Button type="button" className="w-full" disabled={loading || otp.length !== 6} onClick={verifyEmailCode}>Verificar código</Button>
+          </div>}
           <GoogleButton onError={(msg) => setError(traducirErrorAuth(msg))} />
 
           <div className="mt-3 text-center">

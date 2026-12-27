@@ -4,6 +4,7 @@ type CouponForSharing = {
   business_name: string
   discount_percentage: number
   coupon_code: string
+  logo_url?: string | null
   is_public: boolean
   expires_campaign_at: string | null
 }
@@ -16,11 +17,14 @@ export function couponSharingData(coupon: CouponForSharing, origin: string, now 
   const text = coupon.title + " · " + coupon.discount_percentage + "% de descuento en " +
     coupon.business_name + ". Ver y activar cupón: " + url
   const params = new URLSearchParams({
+    v: "2",
+    coupon: coupon.id,
     title: coupon.title,
     business: coupon.business_name,
     code: coupon.coupon_code,
     discount: String(coupon.discount_percentage),
     url,
+    ...(coupon.logo_url ? { logo: coupon.logo_url } : {}),
     layout: "vertical",
   })
   return {

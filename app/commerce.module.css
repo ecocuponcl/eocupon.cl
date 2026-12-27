@@ -402,3 +402,36 @@
     gap: 0.75rem;
   }
 }
+
+/* Home RC1: market-first, editorial warmth instead of green-on-green. */
+.heroAccent { color: #9d3d22; }
+.hero h1 { color: #18283c; font-size: clamp(2.5rem, 5.3vw, 5rem); }
+.hero .kicker { color: #79513d; letter-spacing: .055em; }
+.hero .note { border-left-color: #f6a47b; color: #516070; }
+.assistantStrip { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin-top:1.1rem; }
+.assistantStrip > span { flex-basis:100%; font-size:.88rem; color:#516070; }
+.assistantStrip > a { padding:.45rem .8rem; border:1px solid #d9cec1; border-radius:.55rem; color:#18283c; background:#fff8ef; font-size:.92rem; text-decoration:none; font-weight:650; }
+.assistantStrip > a:hover { background:#f6a47b; }
+.photo { background:#18283c; border-radius:1.4rem; }
+.photoLabel { position:absolute; top:1rem; left:1rem; right:auto; max-width:85%; background:#18283c; color:#fff8ef; border-radius:.45rem; padding:.55rem .85rem; font-size:.85rem; font-weight:700; }
+.sticker { color:#18283c !important; transform:rotate(3deg); background:#fff8ef; box-shadow:0 12px 30px #18283c44; }
+.steps { border-color:#d7c9bc; gap:1rem; }
+.steps > div { background:#fff8ef; padding:1.25rem; border-radius:.8rem; color:#18283c; }
+.steps strong { font-size:1.22rem; }
+.journeyCard { border:1px solid #d7c9bc; }
+.journeyCardAlt { background:#fff8ef; border-color:#e8b99d; }
+.journeyCardHead { background:#18283c; }
+.journeyCardAlt .journeyCardHead { background:#f6a47b; color:#18283c; }
+.journeyCardAlt .journeyCardHead h3,.journeyCardAlt .journeyCardHead p { color:#18283c; }
+.journeyTagEco { background:#fff8ef; color:#18283c; }
+.journeyTagQr { background:#fff8ef; color:#18283c; border:0; }
+.stepNum { background:#18283c; color:#fff8ef; }
+.iaExample { display:grid; grid-template-columns:1fr 1fr; gap:2rem; align-items:center; margin-bottom:3rem; padding:clamp(1.5rem,4vw,3rem); background:#fff8ef; color:#18283c; border:1px solid #d7c9bc; border-radius:1.2rem; }
+.iaExample h2 { margin-bottom:1rem; }
+.promptCard { background:#18283c; color:#fff8ef; padding:clamp(1.2rem,3vw,2rem); border-radius:.9rem; }
+.promptCard span { color:#f6a47b; font-size:.86rem; font-weight:700; }
+.promptCard p { margin:1rem 0; font-size:clamp(1.1rem,2vw,1.5rem); line-height:1.45; }
+.promptCard a { color:#fff8ef; text-decoration:underline; font-weight:650; }
+.channelItem { border-color:#d7c9bc; }
+.bottom { background:#18283c; }
+@media(max-width:850px){.iaExample{grid-template-columns:1fr;gap:1.25rem}.hero h1{font-size:clamp(2.45rem,8vw,4rem)}.photoLabel{font-size:.75rem}.steps>div{padding:1rem}}

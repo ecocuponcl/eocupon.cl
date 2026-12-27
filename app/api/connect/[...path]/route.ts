@@ -40,13 +40,13 @@ async function assertProviderPlan(supabase: any, uid: string, p: Provider): Prom
 
   if (p === "instagram" && plan === "free") {
     throw new Failure(
-      "Conectar Instagram requiere el plan Instagram o superior. Actualiza tu plan en Mi cuenta.",
+      "Conectar Instagram requiere Emprendedor o superior. Actualiza tu plan en Mi cuenta.",
       403,
     );
   }
   if (p === "jumpseller" && plan !== "business" && plan !== "agencia") {
     throw new Failure(
-      "Conectar Jumpseller requiere el plan Jumpseller o Agencia. Actualiza tu plan en Mi cuenta.",
+      "Conectar Jumpseller requiere Ecommerce o Agencia. Actualiza tu plan en Mi cuenta.",
       403,
     );
   }
@@ -150,6 +150,11 @@ async function handle(req: NextRequest, ctx: Context) {
     if (get && name === "status") {
       const list = checked(await accounts());
       const ids = list.map((a) => a.id);
+      const effective = await readEffectivePlan(supabase, uid);
+      // Mismo alcance del catálogo comercial MCP: únicamente Jumpseller propio y plan habilitado.
+      const catalogIds = effective === "business" || effective === "agencia"
+        ? list.filter((a) => a.provider === "jumpseller").map((a) => a.id)
+        : [];
       const search = (q.get("q") || "")
         .trim()
         .replace(/[,()%\\]/g, " ")
@@ -162,7 +167,7 @@ async function handle(req: NextRequest, ctx: Context) {
       let productsQuery = db()
         .from("connect_products")
         .select(productColumns, { count: "exact" })
-        .in("account_id", ids);
+        .in("account_id", catalogIds);
       if (search) {
         productsQuery = productsQuery.or(
           `title.ilike.%${search}%,sku.ilike.%${search}%`,
@@ -173,11 +178,11 @@ async function handle(req: NextRequest, ctx: Context) {
           .order("title")
           .order("id")
           .range(page * 50, page * 50 + 49),
-        /^[a-f0-9-]{36}$/i.test(productId) && ids.length
+        /^[a-f0-9-]{36}$/i.test(productId) && catalogIds.length
           ? db()
               .from("connect_products")
               .select(productColumns)
-              .in("account_id", ids)
+              .in("account_id", catalogIds)
               .eq("id", productId)
               .maybeSingle()
           : Promise.resolve({ data: null, error: null }),
@@ -195,7 +200,7 @@ async function handle(req: NextRequest, ctx: Context) {
         coupons().order("created_at", { ascending: false }),
       ]);
       return json({
-        plan: await readEffectivePlan(supabase, uid),
+        plan: effective,
         accounts: providers.map((provider) => {
           const a = list.find((x) => x.provider === provider);
           return {

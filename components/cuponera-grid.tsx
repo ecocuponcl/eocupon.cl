@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { Search, Ticket, X } from "lucide-react"
+import { customArtwork, approvedCampaign } from "@/lib/coupon-artwork-url"
 
 export interface CuponeraCoupon {
   id: string
@@ -11,6 +12,10 @@ export interface CuponeraCoupon {
   coupon_code: string
   discount_percentage: number
   generated_image_url: string | null
+  logo_url?: string | null
+  product_image_url?: string | null
+  is_public?: boolean
+  expires_campaign_at?: string | null
 }
 
 export function CuponeraGrid({ coupons }: { coupons: CuponeraCoupon[] }) {
@@ -19,8 +24,9 @@ export function CuponeraGrid({ coupons }: { coupons: CuponeraCoupon[] }) {
   const term = query.trim().toLowerCase()
 
   const results = useMemo(() => {
-    if (!term) return coupons
-    return coupons.filter((coupon) => {
+    const ranked = [...coupons].sort((a,b)=>Number(Boolean(customArtwork(b) ?? b.product_image_url))-Number(Boolean(customArtwork(a) ?? a.product_image_url)))
+    if (!term) return ranked
+    return ranked.filter((coupon) => {
       const haystack = `${coupon.title} ${coupon.business_name ?? ""} ${coupon.coupon_code}`
       return haystack.toLowerCase().includes(term)
     })
@@ -61,30 +67,24 @@ export function CuponeraGrid({ coupons }: { coupons: CuponeraCoupon[] }) {
 
       {results.length > 0 ? (
         <div className="eco-cards">
-          {results.map((coupon) => (
+          {results.map((coupon) => { const artwork = customArtwork(coupon) ?? coupon.product_image_url; const checkout = approvedCampaign(coupon); return (
             <Link key={coupon.id} href={`/cupon/${coupon.id}`} className="eco-card">
-              <div className="eco-card__media">
-                {coupon.generated_image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+              {artwork ? <div className="eco-card__media eco-card__media--photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={coupon.generated_image_url}
+                    src={artwork}
                     alt={`Cupón de ${coupon.business_name ?? "comercio"}: ${coupon.title}`}
                     loading="lazy"
                   />
-                ) : (
-                  <span className="eco-card__fallback" aria-hidden="true">
-                    {coupon.discount_percentage}%
-                  </span>
-                )}
-                <span className="eco-card__tag">-{coupon.discount_percentage}%</span>
-              </div>
+
+              </div> : <div className="eco-card__offer"><strong>{coupon.discount_percentage}%</strong><span>de descuento</span></div>}
               <div className="eco-card__body">
                 <h2 className="eco-card__title">{coupon.title}</h2>
                 <p className="eco-card__biz">{coupon.business_name}</p>
-                <p className="eco-card__code">{coupon.coupon_code}</p>
+                <p className="eco-card__code">{checkout ? "Ver oferta y comprar →" : "Ver oferta →"}</p>
               </div>
             </Link>
-          ))}
+          )})}
         </div>
       ) : (
         <div className="eco-empty">

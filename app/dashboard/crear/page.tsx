@@ -48,6 +48,7 @@ function buildImageUrl(
   params.set("discount", String(parseInt(discount, 10) || 0))
   if (logo) params.set("logo", logo)
   if (url) params.set("url", url)
+  params.set("v", "2")
   return `/api/coupon-image?${params.toString()}`
 }
 
@@ -116,7 +117,7 @@ export default function CreateCouponPage() {
         .then((data) => {
           if (!active || !data) return
           const shop = data.accounts?.find((a: { provider: string; label?: string }) => a.provider === "jumpseller")
-          if (shop?.label) {
+          if (shop?.label && data.plan && (data.plan === "business" || data.plan === "agencia")) {
             setStoreLabel(shop.label)
             setBusinessName((current) => current || shop.label)
           }
@@ -293,7 +294,7 @@ export default function CreateCouponPage() {
     <div className="mx-auto max-w-5xl space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Crear Cupón</h1>
-        <p className="text-muted-foreground">Diseña tu cupón de descuento y compártelo al instante</p>
+        <p className="text-muted-foreground">Define tu oferta. Al guardar, obtendrás un QR y podrás preparar una imagen publicitaria para compartir.</p>
       </div>
 
       {(selectedProduct || selectedProductTitle || storeLabel) && (
@@ -354,7 +355,7 @@ export default function CreateCouponPage() {
                     Quitar
                   </Button>
                 )}
-                <Link href="/integraciones#comercios" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                <Link href="/integraciones?onboarding=jumpseller#comercios" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
                   Ir al catálogo
                 </Link>
               </div>

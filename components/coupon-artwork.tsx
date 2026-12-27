@@ -14,15 +14,15 @@ const OPTIONS: { value: CouponLayout; label: string }[] = [
   { value: "horizontal", label: "Horizontal" },
 ]
 
-export function CouponArtwork({ alt, discount, isExpired, images }: CouponArtworkProps) {
+export function CouponArtwork({ alt, isExpired, images }: CouponArtworkProps) {
   const { layout, setLayout } = useCouponFormat()
 
+  const single = images.horizontal === images.vertical
   return (
     <>
-      <div className={`eco-coupon__media eco-coupon__media--${layout}`}>
+      <div className={`eco-coupon__media eco-coupon__media--${single ? "original" : layout}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={images[layout]} alt={alt} />
-        <span className="eco-coupon__tag">-{discount}% OFF</span>
         {isExpired && (
           <div className="eco-coupon__expired">
             <span>Cupón vencido</span>
@@ -30,7 +30,7 @@ export function CouponArtwork({ alt, discount, isExpired, images }: CouponArtwor
         )}
       </div>
 
-      <div className="eco-coupon__toolbar">
+      {!single && <div className="eco-coupon__toolbar">
         <span>Formato de la imagen</span>
         <div className="eco-seg" role="group" aria-label="Formato de la imagen">
           {OPTIONS.map((option) => (
@@ -44,7 +44,7 @@ export function CouponArtwork({ alt, discount, isExpired, images }: CouponArtwor
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </>
   )
 }

@@ -1,0 +1,6 @@
+# RC1 — campaña visual y recorrido de compra
+
+- HOLA4TIME: pieza aportada y autorizada por Pedro, no generada por Canva desde EcoCupon. Se usa exclusivamente en el cupón público 58f8ebfc-9078-4fb1-886d-9923ef85f70b si título, comercio, código, descuento y vigencia coinciden. La tienda anuncia el código; no se ha ejecutado un pago ni verificado su aplicación en checkout.
+- Motul SKU 3374650247304: ficha real https://4timerepuestos.cl/aceite-motor-motul-4t-7100-10w40 sin foto en tienda ni catálogo. No sustituir con otra viscosidad. Vincular producto de mismo propietario; mantener canje local hasta confirmar código de checkout.
+- Creative: elegir color de marca; aplicar contraste; importar diseño terminado y publicarlo sin generación ni créditos; publicar portada de una pieza guardada solo si es vigente, propia y la oferta no cambió. No se afirma integración directa con Canva.
+- Próxima tarea: modelar modo de canje explícito por promoción (checkout externo verificado vs canje EcoCupon), URL del comercio y código externo autorizado; sincronización de colores/branding de tienda; promover solo tras pruebas de QA y seguridad. No cambiar Flow, precios, planes, OAuth ni número de herramientas MCP de RC1.

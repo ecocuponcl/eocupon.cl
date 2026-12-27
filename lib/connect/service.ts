@@ -86,7 +86,11 @@ async function catalog(a: Account, c: Credentials) {
     const rows = await api(
       a.provider,
       c.token,
-      "products.json?limit=100&page=" + page,
+      // expand=images devuelve el array de imágenes del producto. Sin él, p.images
+      // llega vacío y la variante debe tener su propia imagen (variant.image) para
+      // que image_url no sea null. Agregar expand evita el image_url null en
+      // productos como el Motul 7100 (sin imagen de variante, imagen solo en p.images).
+      "products.json?limit=100&page=" + page + "&expand=images",
     );
     if (!Array.isArray(rows))
       throw new Failure("Respuesta de catálogo inválida");

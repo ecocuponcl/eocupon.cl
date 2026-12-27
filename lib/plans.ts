@@ -2,8 +2,8 @@
  * Límites por plan. Fuente única para la interfaz y para el servidor.
  *
  * Modelo comercial 2026-12-21:
- *   Plan Instagram  → slug 'pro'      · $9.900/mes
- *   Plan Jumpseller → slug 'business' · $29.900/mes
+ *   Plan Emprendedor → slug 'pro'      · $9.900/mes
+ *   Plan Ecommerce   → slug 'business' · $29.900/mes
  *   Plan Agencia    → slug 'agencia'  · $59.900/mes (habilitación pendiente)
  *
  * 'free' deja de ser una oferta pública. Permanece como estado interno de una
@@ -38,12 +38,12 @@ export interface PlanLimits {
   agencyWorkspace: boolean
 }
 
-/** Días del plan Instagram que recibe una cuenta nueva. */
+/** Días del plan Emprendedor que recibe una cuenta nueva. */
 export const TRIAL_DAYS = 7
 
 export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
   free: {
-    label: "Básica",
+    label: "Sin plan activo",
     couponsPerMonth: 3,
     logo: false,
     loyalty: false,
@@ -55,7 +55,7 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
     agencyWorkspace: false,
   },
   pro: {
-    label: "Instagram",
+    label: "Emprendedor",
     couponsPerMonth: 50,
     logo: true,
     loyalty: true,
@@ -67,7 +67,7 @@ export const PLAN_LIMITS: Record<PlanType, PlanLimits> = {
     agencyWorkspace: false,
   },
   business: {
-    label: "Jumpseller",
+    label: "Ecommerce",
     couponsPerMonth: null,
     logo: true,
     loyalty: true,
@@ -105,7 +105,7 @@ export function normalizePlan(value: string | null | undefined): PlanType {
     : "free"
 }
 
-/** Una prueba vigente da las funciones del plan Instagram sin cambiar el plan guardado. */
+/** Una prueba vigente da las funciones del plan Emprendedor sin cambiar el plan guardado. */
 export function effectivePlan(
   value: string | null | undefined,
   trialEndsAt: string | null | undefined,

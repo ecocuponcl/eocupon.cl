@@ -66,7 +66,7 @@ const tools = [
     name: "get_account",
     description:
       "Devuelve la identidad del comercio, el plan contratado, el plan efectivo, " +
-      "estado de prueba y vencimientos, límites de cupones, funcionalidades habilitadas " +
+      "estado de prueba y vencimientos, cupos consumidos y restantes, fecha de renovación, funcionalidades habilitadas " +
       "e integraciones disponibles. Llama esto primero para saber qué herramientas " +
       "puedes usar con este usuario.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -107,8 +107,7 @@ const tools = [
   {
     name: "create_coupon",
     description:
-      "Crea un cupón de descuento. Respeta los límites del plan (3/mes sin " +
-      "suscripción, 50/mes Instagram, ilimitado Jumpseller y Agencia). Los campos " +
+      "Crea un cupón de descuento. Requiere plan Emprendedor o superior (50/mes Emprendedor, ilimitado Ecommerce y Agencia). No crea ni activa códigos en el checkout de tiendas externas. Los campos " +
       "logo_url y loyalty_goal solo están disponibles en planes pagados.",
     inputSchema: {
       type: "object",
@@ -122,6 +121,7 @@ const tools = [
           description: "Solo mayúsculas, números, guión y guión bajo.",
         },
         description: { type: "string", maxLength: 500 },
+        conditions: { type: "string", maxLength: 500, description: "Condiciones verificadas de la promoción, por ejemplo primera compra y vigencia." },
         is_public: {
           type: "boolean",
           description: "Si es true, aparece en la cuponera pública.",
@@ -159,8 +159,7 @@ const tools = [
     name: "link_jumpseller_product",
     description:
       "Vincula un cupón a un producto del catálogo de Jumpseller. " +
-      "Requiere plan Business y una conexión de Jumpseller autorizada. " +
-      "En planes Gratis o Pro devuelve error 403.",
+      "Requiere Ecommerce o Agencia y una conexión de Jumpseller autorizada. No crea descuentos en el checkout de la tienda.",
     inputSchema: {
       type: "object",
       properties: {
@@ -206,10 +205,10 @@ const tools = [
 async function toolGetAccount(
   userId: string,
   anonDb: any,
-  chatGPT: boolean,
+  oauthClient: boolean,
 ) {
-  const { data: profile, error } = chatGPT
-    ? await anonDb.rpc("mcp_chatgpt_read_v1", { operation: "get_account" })
+  const { data: profile, error } = oauthClient
+    ? await anonDb.rpc("mcp_oauth_read_v1", { operation: "get_account" })
     : await anonDb
     .from("profiles")
     .select("plan_type, trial_ends_at, plan_ends_at, email, business_name")
@@ -221,6 +220,8 @@ async function toolGetAccount(
   const plan = effectivePlan(storedPlan, profile.trial_ends_at, profile.plan_ends_at)
   const trialLeft = trialDaysLeft(profile?.trial_ends_at)
   const limits = limitsFor(plan)
+  const used = typeof profile.coupons_used_this_month === "number" ? profile.coupons_used_this_month : null
+  const remaining = limits.couponsPerMonth === null || used === null ? null : Math.max(0, limits.couponsPerMonth - used)
 
   // Leer integraciones del usuario (con admin client para bypassear RLS de connect)
   const admin = createAdminClient()
@@ -257,10 +258,16 @@ async function toolGetAccount(
     business_name: profile?.business_name ?? null,
     plan_stored: storedPlan,
     plan_effective: plan,
+    plan_label: limits.label,
     trial_days_left: trialLeft,
     plan_ends_at: profile?.plan_ends_at ?? null,
     limits: {
       coupons_per_month: limits.couponsPerMonth,
+      coupons_used_this_month: used,
+      coupons_remaining: remaining,
+      coupons_renews_at: profile.coupons_renews_at ?? null,
+      coupons_unlimited: limits.couponsPerMonth === null,
+      quota_timezone: "America/Santiago",
       logo: limits.logo,
       loyalty: limits.loyalty,
     },
@@ -273,7 +280,7 @@ async function toolGetAccount(
     assistant_access: {
       // Acceso MCP privado incluido en los planes pagados.
       enabled: plan !== "free",
-      plan_required: "Instagram o superior",
+      plan_required: "Emprendedor o superior",
       verified_clients: ["Claude Code", "Codex CLI", "servidor stdio local"],
       pending_approval: ["Conector ChatGPT (en revisión de plataforma)"],
     },
@@ -295,11 +302,11 @@ async function toolGetAccount(
   })
 }
 
-async function toolListCoupons(userId: string, offset: number, anonDb: any, chatGPT: boolean) {
+async function toolListCoupons(userId: string, offset: number, anonDb: any, oauthClient: boolean) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 2147483647)
     return toolError("Offset inválido.")
-  if (chatGPT) {
-    const { data, error } = await anonDb.rpc("mcp_chatgpt_read_v1", {
+  if (oauthClient) {
+    const { data, error } = await anonDb.rpc("mcp_oauth_read_v1", {
       operation: "list_coupons", page_offset: offset,
     })
     if (error || !Array.isArray(data)) return toolError("No se pudieron leer los cupones autorizados.")
@@ -318,10 +325,10 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, chat
   return toolOk({ coupons: (data ?? []).map((row: unknown) => withPublicCouponLink(row)) })
 }
 
-async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any, chatGPT: boolean) {
+async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any, oauthClient: boolean) {
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
-  if (chatGPT) {
-    const { data, error } = await anonDb.rpc("mcp_chatgpt_read_v1", {
+  if (oauthClient) {
+    const { data, error } = await anonDb.rpc("mcp_oauth_read_v1", {
       operation: "get_coupon_metrics", requested_coupon: couponId,
     })
     if (error) return toolError("No se pudieron consultar las métricas autorizadas.")
@@ -351,7 +358,7 @@ async function toolCreateCoupon(
   oauthClient: boolean,
 ) {
   const { title, business_name, discount_percentage, coupon_code,
-    description, is_public, redemption_period, expires_campaign_at,
+    description, conditions, is_public, redemption_period, expires_campaign_at,
     logo_url, loyalty_goal, loyalty_prize } = args
 
   // Validación básica (en ambos paths)
@@ -364,6 +371,9 @@ async function toolCreateCoupon(
     return toolError("discount_percentage debe ser un entero entre 1 y 100.")
   if (typeof coupon_code !== "string" || !/^[A-Z0-9_-]{3,32}$/.test(coupon_code))
     return toolError("coupon_code solo admite mayúsculas, números, guión y guión bajo (3–32 caracteres).")
+
+  if (conditions != null && (typeof conditions !== "string" || conditions.length > 500))
+    return toolError("Las condiciones deben ser texto de hasta 500 caracteres.")
 
   const limits = limitsFor(plan)
 
@@ -391,6 +401,7 @@ async function toolCreateCoupon(
         discount_percentage,
         coupon_code: (coupon_code as string).toUpperCase(),
         description: description ?? null,
+        conditions: typeof conditions === "string" ? conditions.trim() : null,
         is_public: is_public === true,
         redemption_period: loyalty_goal ? "unlimited" : (redemption_period ?? "once"),
         expires_campaign_at: expires_campaign_at ?? null,
@@ -400,6 +411,13 @@ async function toolCreateCoupon(
       },
     })
     if (error) {
+      if (error.code === "23514" && error.message?.startsWith("Límite del plan alcanzado")) {
+        const { data: current } = await anonDb.rpc("mcp_oauth_read_v1", { operation: "get_account" })
+        if (current && typeof current.coupons_used_this_month === "number") {
+          const currentLimits = limitsFor(current.effective_plan ?? current.plan_type)
+          return toolError(`${currentLimits.label}: ${current.coupons_used_this_month}/${currentLimits.couponsPerMonth ?? "ilimitado"} cupones utilizados. Renovación: ${current.coupons_renews_at} (America/Santiago). Consulta /dashboard/cuenta.`)
+        }
+      }
       if (error.code === "check_violation" || error.code === "23514" || error.code === "P0001")
         return toolError(error.message)
       if (error.code === "23505")
@@ -419,6 +437,7 @@ async function toolCreateCoupon(
     discount_percentage,
     coupon_code,
     description: typeof description === "string" ? description.trim() : "",
+    conditions: typeof conditions === "string" ? conditions.trim() : null,
     is_public: is_public === true,
     redemption_period: loyalty_goal ? "unlimited" : (redemption_period ?? "once"),
     expires_campaign_at: expires_campaign_at ?? null,
@@ -444,10 +463,11 @@ async function toolLinkJumpsellerProduct(
   couponId: string,
   productId: string,
   anonDb: any,
+  oauthClient: boolean,
 ) {
   if (plan !== "business" && plan !== "agencia")
     return toolError(
-      "Vincular productos de Jumpseller requiere el plan Jumpseller o Agencia. " +
+      "Vincular productos de Jumpseller requiere Ecommerce o Agencia. " +
       `Tu plan actual es ${PLAN_LIMITS[plan].label}. Actualiza en /dashboard/cuenta.`,
     )
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
@@ -459,13 +479,10 @@ async function toolLinkJumpsellerProduct(
   if (!admin) return toolError("Servicio no disponible.")
 
   // Verificar cupón pertenece al usuario
-  const { data: coupon } = await anonDb
-    .from("coupons")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("id", couponId)
-    .maybeSingle()
-  if (!coupon) return toolError("Cupón no encontrado o no pertenece a este comercio.")
+  const { data: coupon, error: couponError } = oauthClient
+    ? await anonDb.rpc("mcp_oauth_read_v1", { operation: "get_coupon_metrics", requested_coupon: couponId })
+    : await anonDb.from("coupons").select("id").eq("user_id", userId).eq("id", couponId).maybeSingle()
+  if (couponError || !coupon) return toolError("Cupón no encontrado o no pertenece a este comercio.")
 
   const { data: account } = await admin
     .from("connect_accounts")
@@ -543,7 +560,7 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
-      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y ofrece ver cupones, crear una promoción o revisar resultados según sus permisos. No solicites configuración técnica. Las imágenes se gestionan desde el dashboard. No prometas generación de imágenes, videos ni publicación automatizada mediante MCP.",
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y explicar su plan. En Emprendedor, ofrece crear una promoción manual o con una imagen propia desde el panel; Instagram es opcional. En Ecommerce, ofrece consultar el catálogo Jumpseller autorizado si está conectado, o crear una oferta manual. Guía hacia compartir el enlace/QR y revisar métricas según permisos. No solicites configuración técnica. Las imágenes se gestionan desde el dashboard. No prometas generación de imágenes, videos ni publicación automatizada mediante MCP.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
@@ -603,22 +620,21 @@ export async function POST(req: Request) {
 
   // ── Fin de autenticación ─────────────────────────────────────────────────
 
-  // Lecturas con client_id del conector ChatGPT usan la RPC con scope estricto.
-  const chatGPT = tokenPayload.client_id === "b708dc2a-b80f-4844-9475-f882802c9efa"
-
-  // Cualquier token con client_id OAuth va por RPCs que validan consent activo.
-  // Esto cubre Kiro, Codex, ChatGPT y clientes registrados dinámicamente.
+  // Every OAuth client uses the same restricted read RPC. RLS continues to
+  // deny direct dashboard table access to tokens with client_id.
   const oauthClient = claims.isOAuthClient
-
-  if (oauthClient && !chatGPT) {
-    const { error: consentError } = await anonDb.rpc("mcp_oauth_catalog_v1", {
-      p_provider: "jumpseller",
-      p_offset: 0,
-      p_size: 1,
+  let oauthPlan: PlanType | undefined
+  if (oauthClient) {
+    const { data: profile, error: consentError } = await anonDb.rpc("mcp_oauth_read_v1", {
+      operation: "get_account",
     })
-    if (consentError) {
+    if (consentError?.code === "42501") {
       return unauthorized("Consent OAuth revocado o expirado. El agente debe reautenticarse.")
     }
+    if (consentError || !profile) {
+      return ok(id, toolError("No se pudo consultar el perfil autorizado. No se ejecutó la operación."))
+    }
+    oauthPlan = effectivePlan(profile.plan_type, profile.trial_ends_at, profile.plan_ends_at)
   }
 
   const toolName: string = msg.params?.name
@@ -628,7 +644,7 @@ export async function POST(req: Request) {
   if (!tool) return err(id, -32602, `Herramienta desconocida: ${toolName}`)
 
   // ── Plan efectivo: el acceso MCP privado es parte de los planes pagados ────
-  const plan = await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
+  const plan = oauthPlan ?? await readEffectivePlan(anonDb as Parameters<typeof readEffectivePlan>[0], user.id)
   const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
   const TOOL_MINIMUM: Record<string, PlanType> = {
     list_coupons: "pro",
@@ -648,11 +664,11 @@ export async function POST(req: Request) {
 
   switch (toolName) {
     case "get_account":
-      return ok(id, await toolGetAccount(user.id, anonDb, chatGPT))
+      return ok(id, await toolGetAccount(user.id, anonDb, oauthClient))
     case "list_coupons":
-      return ok(id, await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb, chatGPT))
+      return ok(id, await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb, oauthClient))
     case "get_coupon_metrics":
-      return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, chatGPT))
+      return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, oauthClient))
     case "list_catalog":
       return ok(id, await toolListCatalog(
         user.id,
@@ -676,6 +692,7 @@ export async function POST(req: Request) {
         String(args.coupon_id ?? ""),
         String(args.product_id ?? ""),
         anonDb,
+        oauthClient,
       )
       break
     default:
