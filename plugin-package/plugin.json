@@ -1,0 +1,68 @@
+{
+  "$schema": "https://openai.com/schemas/plugin/v1",
+  "schemaVersion": "v1",
+  "id": "ecocupon-cl",
+  "name": "EcoCupon",
+  "version": "1.0.0",
+  "description": "Gestiona cupones de descuento, crea promociones, consulta métricas de canjes y administra tu catálogo de productos desde cualquier chat. EcoCupon conecta comercios chilenos con sus clientes mediante cupones, QR y publicidad generada con IA.",
+  "publisher": {
+    "name": "EcoCupon.cl",
+    "url": "https://www.ecocupon.cl",
+    "privacyPolicyUrl": "https://www.ecocupon.cl/privacidad",
+    "termsOfServiceUrl": "https://www.ecocupon.cl/condiciones"
+  },
+  "icons": {
+    "default": "./assets/icon.png",
+    "dark": "./assets/icon-dark.png"
+  },
+  "presentation": {
+    "composerIcon": "./assets/icon.png",
+    "composerIconDark": "./assets/icon-dark.png"
+  },
+  "mcpServers": "./mcp.json",
+  "review": {
+    "releaseNotes": "Primera versión pública del complemento EcoCupon para ChatGPT. Permite a comerciantes chilenos crear y gestionar cupones de descuento, consultar métricas de canjes, y vincular promociones al catálogo de Jumpseller, todo desde el chat sin salir de ChatGPT.",
+    "testCases": [
+      {
+        "prompt": "Muéstrame mi cuenta de EcoCupon",
+        "expectedResponse": "El asistente llama a get_account y devuelve el plan vigente, límites de cupones y funcionalidades habilitadas del comercio autenticado."
+      },
+      {
+        "prompt": "Lista mis cupones de descuento",
+        "expectedResponse": "El asistente llama a list_coupons y devuelve los primeros 25 cupones con título, código, descuento y estado de publicación. Incluye enlace público si el cupón está vigente."
+      },
+      {
+        "prompt": "Crea un cupón de 20% de descuento para Café Mañanero con código CAFE20",
+        "expectedResponse": "El asistente llama a create_coupon con los datos proporcionados. Si el plan lo permite, devuelve el cupón creado con su ID y enlace. Si hay límite de plan, informa al usuario y sugiere actualizar."
+      },
+      {
+        "prompt": "¿Cuántas veces canjearon mi cupón VERANO30?",
+        "expectedResponse": "El asistente llama a get_coupon_metrics con el coupon_id correspondiente y devuelve vistas, compartidos y canjes totales del cupón."
+      },
+      {
+        "prompt": "Muéstrame el catálogo de productos de mi tienda Jumpseller",
+        "expectedResponse": "Si el plan es Business, el asistente llama a list_catalog y devuelve los primeros 20 productos con nombre, precio y enlace. Si el plan es insuficiente, informa que se requiere el plan Jumpseller."
+      }
+    ],
+    "negativeTestCases": [
+      {
+        "prompt": "Crea un cupón para un comercio que no es el mío",
+        "expectedResponse": "El servidor rechaza la solicitud. Cada herramienta opera únicamente sobre los datos del comercio autenticado; no es posible acceder a datos de terceros."
+      },
+      {
+        "prompt": "Vincula un producto de Jumpseller sin tener el plan Business",
+        "expectedResponse": "El asistente informa que link_jumpseller_product requiere el plan Jumpseller o Agencia, y ofrece el enlace para actualizar en /dashboard/cuenta."
+      }
+    ]
+  },
+  "extensions": {
+    "com.openai": {
+      "onboarding": {
+        "instructions": "Para comenzar, escríbeme: 'Muéstrame mi cuenta de EcoCupon'. Luego puedo ayudarte a crear cupones, revisar canjes o gestionar tu catálogo de Jumpseller."
+      },
+      "countryAvailability": ["CL"],
+      "supportUrl": "https://wa.me/56979540471",
+      "category": "business"
+    }
+  }
+}
