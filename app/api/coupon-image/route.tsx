@@ -3,6 +3,7 @@ import QRCode from "qrcode"
 import sharp from "sharp"
 import { join } from "node:path"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { creative } from "@/lib/creative/service"
 import { approvedCampaign } from "@/lib/coupon-artwork-url"
 import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 
@@ -41,9 +42,16 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
 
   const couponId = searchParams.get("coupon")
-  if (couponId === "58f8ebfc-9078-4fb1-886d-9923ef85f70b") {
+  if (couponId && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(couponId)) {
     const db = createAdminClient()
-    const {data} = db ? await db.from("coupons").select("id,title,business_name,coupon_code,discount_percentage,is_public,expires_campaign_at").eq("id",couponId).maybeSingle() : {data:null}
+    const {data} = db ? await db.from("coupons").select("id,title,business_name,coupon_code,discount_percentage,is_public,expires_campaign_at,generated_image_url").eq("id",couponId).maybeSingle() : {data:null}
+    const cover = data?.is_public && data.generated_image_url?.match(/^\/api\/creative\/(cover-photo|cover-piece)\/([0-9a-f-]{36})\/([0-9a-f]{64})$/i)
+    if (cover) {
+      try {
+        const response = await creative(request, [cover[1],cover[2],cover[3]])
+        if (response.ok) return response
+      } catch { /* fallback when cover is revoked or offer changed */ }
+    }
     if (data && approvedCampaign(data)) {
       try {
         const bytes = await sharp(join(process.cwd(),"public","campaigns","4time-hola4time.webp")).png().toBuffer()

@@ -8,6 +8,7 @@ import { couponBackLink } from "@/lib/coupon-navigation"
 import { SITE_URL } from "@/lib/site-url"
 import { breadcrumbJsonLd, couponJsonLd, pageMetadata } from "@/lib/seo"
 import { ArrowLeft, CalendarClock, Ticket } from "lucide-react"
+import { CopyCodeButton } from "@/components/copy-code-button"
 import { CouponShareButtons } from "@/components/coupon-share-buttons"
 import { LoyaltyCard } from "@/components/loyalty-card"
 import { couponArtworkUrl, customArtwork, approvedCampaign } from "@/lib/coupon-artwork-url"
@@ -297,6 +298,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                 </p>
                 <p className="eco-coupon__code-value">{coupon.coupon_code}</p>
                 <p className="eco-coupon__code-hint">{approved ? "Copia este código e ingrésalo al finalizar tu compra. La tienda valida el descuento y sus condiciones." : "Presenta este código al momento de tu compra"}</p>
+                {approved && <CopyCodeButton code={coupon.coupon_code} />}
               </div>
 
               {coupon.loyalty_goal ? (

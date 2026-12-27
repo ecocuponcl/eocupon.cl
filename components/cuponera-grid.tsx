@@ -24,8 +24,9 @@ export function CuponeraGrid({ coupons }: { coupons: CuponeraCoupon[] }) {
   const term = query.trim().toLowerCase()
 
   const results = useMemo(() => {
-    if (!term) return coupons
-    return coupons.filter((coupon) => {
+    const ranked = [...coupons].sort((a,b)=>Number(Boolean(customArtwork(b) ?? b.product_image_url))-Number(Boolean(customArtwork(a) ?? a.product_image_url)))
+    if (!term) return ranked
+    return ranked.filter((coupon) => {
       const haystack = `${coupon.title} ${coupon.business_name ?? ""} ${coupon.coupon_code}`
       return haystack.toLowerCase().includes(term)
     })
