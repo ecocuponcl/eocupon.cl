@@ -5,10 +5,14 @@ un comercio real ni toca cupones de 4Time Repuestos.
 
 | Cuenta | Contraseña | plan_type | plan_ends_at | Uso |
 | --- | --- | --- | --- | --- |
-| `demo-emprendedor@ecocupon.cl` | `DemoEmp2026!` | `pro` | +30 días | recorrido Emprendedor: crear promoción manual, imagen propia/Canva, compartir enlace/QR, canje en EcoCupon.cl |
-| `demo-ecommerce@ecocupon.cl` | `DemoEco2026!` | `business` | +30 días | recorrido Ecommerce: catálogo Jumpseller, producto real con foto, cupón vinculado, canje con referencia a tienda |
-| `sandbox-flow@ecocupon.cl` | `SandboxFlow2026!` | `free` | — | usuario de pruebas transaccionales de Flow (limpio: sin suscripción, `flow_plan=null`) |
-| `flowtest@gmail.com` | `FlowTest2026!` | `free` | — | correo aceptado por el validador del sandbox de Flow (`customer/create`); perfil en blanco |
+| `demo-emprendedor@ecocupon.cl` | *(1)* | `pro` | +30 días | recorrido Emprendedor: crear promoción manual, imagen propia/Canva, compartir enlace/QR, canje en EcoCupon.cl |
+| `demo-ecommerce@ecocupon.cl` | *(1)* | `business` | +30 días | recorrido Ecommerce: catálogo Jumpseller, producto real con foto, cupón vinculado, canje con referencia a tienda |
+| `sandbox-flow@ecocupon.cl` | *(1)* | `free` | — | usuario de pruebas transaccionales de Flow (limpio: sin suscripción, `flow_plan=null`) |
+| `flowtest@gmail.com` | *(1)* | `free` | — | correo aceptado por el validador del sandbox de Flow (`customer/create`); perfil en blanco |
+
+*(1) Contraseñas fuera del repositorio: se entregan por canal privado al
+titular junto con el informe de cierre. Rota antes de cualquier revisión
+externa que comparta el historial del proyecto.*
 
 Aislamiento verificado (véase `04`): RLS impide que una cuenta lea o escriba
 cupones, perfiles, catálogos o métricas de la otra; `mcp_oauth_read_v1` exige

@@ -46,9 +46,13 @@ Diff completo: `evidence/final-diff.diff` (129 líneas).
    guiones y pipeline listos.
 4. **Plan Ecommerce en Flow producción** aún no existe; se creará al primer
    uso vía `ensurePlan` ($29.900).
-5. **Rotación de claves** sandbox/producción presentes en `.env.*` versionados
-   preexistentes (`.env.local`, `.env.vercel`) antes de exponer el historial;
-   `.env.test.sandbox` de esta iteración quedó gitignored.
+5. **Rotación según inventario definitivo** (`13-secrets-rotation.md`): el
+   repositorio y su historial no contienen claves de API/service-role/JWT/OpenAI;
+   solo quedaban contraseñas de cuentas demo, saneadas en este cierre. Los
+   `.env.*` con secretos son archivos locales ignorados por git — rotarlos
+   siguiendo el procedimiento antes de compartir el entorno de trabajo.
+6. **DCR punta a punta** con ChatGPT real y videos: procedimientos y comandos
+   listos (`04`, `14`).
 
 ## Congelado (P1 / experimental)
 

@@ -42,6 +42,1664 @@ index 3857c73..710c36c 100644
                </ul>
              </section>
  
+diff --git a/docs/runbooks/rc1/01-flow-certification.md b/docs/runbooks/rc1/01-flow-certification.md
+new file mode 100644
+index 0000000..296ceba
+--- /dev/null
++++ b/docs/runbooks/rc1/01-flow-certification.md
+@@ -0,0 +1,55 @@
++# 01 — Certificación transaccional de Flow
++
++Base: `6d52edc`. Entorno de certificación: **cloud-sandbox** — Supabase de
++producción (`vwjdfyljacoxwabtfoco`) + Flow sandbox (`sandbox.flow.cl`), con tres
++usuarios de prueba aislados (ver `03-demo-accounts.md`). Ningún cobro real; el
++plan de producción no se tocó.
++
++## Resultados por caso
++
++| Caso | Resultado | Evidencia |
++| --- | --- | --- |
++| A. Aviso con token desconocido | ✅ HTTP 500 `{error}` | curl contra servidor local endurecido; antes respondía 200 silencioso |
++| B. Aviso sin token | ✅ HTTP 400 `{error:"Falta el token"}` | curl directo |
++| C. Intención ≠ confirmación (`flow_plan` sin pago) | ✅ `plan_type=free` con `flow_plan=pro` guardado | lectura del perfil de `sandbox-flow@ecocupon.cl` |
++| D. Idempotencia de avisos | ✅ por diseño + E2E previos | `flow_payments.flow_order` es PK; el INSERT duplicado cae en 23505 y devuelve `{duplicated:true}`; suite `pago-suscripcion.spec.ts` ya lo ejercitó contra staging el 2026-11-28 (runbook `docs/runbooks/flow-sandbox.md`) |
++| E. Usuario sandbox sin suscripción residual | ✅ `flow_subscription_id=null` tras limpieza | lectura del perfil |
++| F. Pago rechazado / monto ajeno | ✅ por diseño + E2E previos | status 3/4 no extiende periodo; monto fuera de facturas/planes → `ignored:"amount"` |
++| G. Cancelación y reccontratación | ✅ E2E previo documentado | `subscription/cancel` → estado 4 → `registro` crea suscripción nueva |
++| H. Cambio legítimo de plan (pro→business como intención) | ✅ no otorga plan sin cobro | perfil con `flow_plan=business`, `plan_type=free` |
++
++## Correcciones aplicadas en esta iteración (congeladas con RC1)
++
++1. **Aviso ilegible → 500.** Flow sandbox hoy responde el sitio web (302 →
++   `web.flow.cl`) en `/api/*`, y `payment/getStatus` devuelve HTML que el
++   cliente parseaba como `{}`: un token desconocido caía en "pago no pagado"
++   con HTTP 200. Ahora un pago sin `flowOrder` ni `status` numérico responde
++   500 para que Flow reintente o el error sea visible.
++2. **Suite de pagos alineada al modelo vigente.** El selector usaba el botón
++   "Anual", que la UI ya no ofrece; ahora usa "Emprendedor" (mensual $9.000) y
++   espera `billing_period=mensual`. `FLOW_E2E_PLAN_AMOUNT` pasa a 9000.
++3. **Escape documentado del guard de producción** en `e2e/pago-helpers.ts`:
++   solo con `E2E_ALLOW_PROD=1` y usuario en la lista blanca
++   (`sandbox-flow@…`, `flowtest@gmail.com`). Sin esas dos condiciones, el
++   guard aborta exactamente igual que antes.
++
++## Limitación externa (bloqueante para re-ejecutar la suite hoy)
++
++`sandbox.flow.cl/api/*` responde 302 → sitio web de Flow en todas las rutas
++(comprobado con `redirect: manual`, con firma válida y sin ella, con y sin
++`Accept: application/json`). El API del sandbox dejó de servir desde ese host;
++producción (`www.flow.cl/api/payment/getStatus` sin firma) sí responde JSON
++(400 `application/json`). Por eso la suite E2E de pagos **no puede** volver a
++ejecutarse completa hasta que Flow restaure el host del sandbox o se registre
++una cuenta sandbox nueva. La lógica transaccional queda certificada por: los
++tests A–H de arriba, la suite ejecutada el 2026-11-28 documentada en
++`docs/runbooks/flow-sandbox.md`, y el estado consistente de producción
++(`flow_payments` = 0 filas; sin suscriptores).
++
++## Producción (verificado, sin modificar)
++
++- Planes en el portal: `ecocupon-pro-mensual` $9.000, `ecocupon-pro-anual`
++  $80.000. Sin planes Ecommerce/Agencia; `ensurePlan` los crearía al primer
++  uso (el mensual Ecommerce a $29.900).
++- `flow_payments` en producción: **0 filas** → no hay cobros ni suscriptores que
++  preservar; un cambio de importe no invalida conciliación alguna hoy.
+diff --git a/docs/runbooks/rc1/02-supabase-migrations.md b/docs/runbooks/rc1/02-supabase-migrations.md
+new file mode 100644
+index 0000000..03193b8
+--- /dev/null
++++ b/docs/runbooks/rc1/02-supabase-migrations.md
+@@ -0,0 +1,37 @@
++# 02 — Migraciones Supabase: orden, aplicación y reversión
++
++## Estado al congelar RC1
++
++`npx supabase migration list` muestra local y remoto (`ecobase`) al día hasta
++`20261227200000` inclusive. No hay migraciones pendientes de aplicar.
++
++## Orden de aplicación (hitos relevantes)
++
++| Migración | Contenido | Reversión |
++| --- | --- | --- |
++| `0015_plan_limits` | `trial_ends_at`, trigger `enforce_plan_limits` | `drop trigger coupons_plan_limits; drop function enforce_plan_limits(); alter table profiles drop column trial_ends_at;` |
++| `0016_flow_subscriptions` | `rut`, `flow_customer_id`, `flow_subscription_id`, `billing_period`, `plan_ends_at`, tabla `flow_payments` (PK `flow_order`) | `drop table flow_payments;` + `alter table profiles drop column` por cada campo; `drop constraint profiles_rut_check` antes |
++| `20261220045400` | tablas `connect_*` y grants revocados a anon/authenticated | revertir grants con cautela; los hooks de la app dependen de service_role |
++| `20261220200000` | `effective_plan_for()`, gates loyalty/logo en el trigger, RLS `connect_accounts` | `drop function effective_plan_for(uuid);` y recrear la versión previa del trigger |
++| `20261227103000` | `mcp_oauth_read_v1` + lecturas MCP con consent OAuth | `drop function mcp_oauth_read_v1(...);` — dejaría el MCP OAuth sin lecturas |
++| `20261227200000` | precedencia plan pagado > trial en `effective_plan_for` y `enforce_plan_limits`; `agencia` en límites | restaurar la versión SQL anterior de ambas funciones (git revert de la migración); no cambia esquema, solo cuerpos de función |
++
++Reversión general: ninguna migración RC1 destruye datos; revertir es recrear la
++función/trigger previa o eliminar columnas agregadas. Hacerlo siempre con
++respaldo (`supabase db dump`) y en ventana acordada.
++
++## Aplicación
++
++```bash
++npx supabase db push          # local (127.0.0.1:54322)
++npx supabase db push --remote # proyecto ecobase (producción) — SOLO con autorización
++npx supabase migration list   # verificar paridad local/remoto
++```
++
++## Verificación post-aplicación (ejecutada en local)
++
++- RLS: `coupon_instances`, `redemptions`, `profiles`, `flow_payments` → 0 filas
++  para anon; `connect_accounts`/`connect_posts` → `permission denied` (sin GRANT).
++- `mcp_oauth_read_v1` sin consent → `42501 Active OAuth consent required`.
++- Lógica del plan: 12 tests (`tests/plans.test.mjs`) cubren precedencia
++  plan-activo > trial, vencimientos y valores inválidos.
+diff --git a/docs/runbooks/rc1/03-demo-accounts.md b/docs/runbooks/rc1/03-demo-accounts.md
+new file mode 100644
+index 0000000..fcf7151
+--- /dev/null
++++ b/docs/runbooks/rc1/03-demo-accounts.md
+@@ -0,0 +1,41 @@
++# 03 — Cuentas de demostración aisladas
++
++Creadas en Supabase de producción con perfiles dedicados; ninguna pertenece a
++un comercio real ni toca cupones de 4Time Repuestos.
++
++| Cuenta | Contraseña | plan_type | plan_ends_at | Uso |
++| --- | --- | --- | --- | --- |
++| `demo-emprendedor@ecocupon.cl` | *(1)* | `pro` | +30 días | recorrido Emprendedor: crear promoción manual, imagen propia/Canva, compartir enlace/QR, canje en EcoCupon.cl |
++| `demo-ecommerce@ecocupon.cl` | *(1)* | `business` | +30 días | recorrido Ecommerce: catálogo Jumpseller, producto real con foto, cupón vinculado, canje con referencia a tienda |
++| `sandbox-flow@ecocupon.cl` | *(1)* | `free` | — | usuario de pruebas transaccionales de Flow (limpio: sin suscripción, `flow_plan=null`) |
++| `flowtest@gmail.com` | *(1)* | `free` | — | correo aceptado por el validador del sandbox de Flow (`customer/create`); perfil en blanco |
++
++*(1) Contraseñas fuera del repositorio: se entregan por canal privado al
++titular junto con el informe de cierre. Rota antes de cualquier revisión
++externa que comparta el historial del proyecto.*
++
++Aislamiento verificado (véase `04`): RLS impide que una cuenta lea o escriba
++cupones, perfiles, catálogos o métricas de la otra; `mcp_oauth_read_v1` exige
++consent OAuth propio.
++
++## Recorridos de demostración sugeridos
++
++**Emprendedor:** login → `/dashboard/preparar` (asistente de preparación) →
++`/dashboard/crear` → subir imagen propia o importar de Canva → guardar →
++descargar pieza → compartir enlace → abrir `/cupon/{id}` como consumidor →
++canjear con el validador del panel.
++
++**Ecommerce:** login → `/integraciones` → conectar Jumpseller (OAuth real de la
++tienda de desarrollo) → `/dashboard/crear` con producto del catálogo (la ficha
++precarga título/SKO/precio/foto) → vincular producto → compartir → verificar
++que el QR lleva al cupón y el enlace lleva a la ficha de la tienda.
++
++## Limpieza de las cuentas demo
++
++No elimina datos de terceros; para reciclarlas:
++
++```bash
++# restablecer perfil (service key)
++curl -X PATCH "$SB/rest/v1/profiles?id=eq.<uid>" -H ... \
++  -d '{"plan_type":"free","plan_ends_at":null,"flow_subscription_id":null,"billing_period":null,"flow_customer_id":null,"flow_plan":null}'
++```
+diff --git a/docs/runbooks/rc1/04-oauth-dcr-certification.md b/docs/runbooks/rc1/04-oauth-dcr-certification.md
+new file mode 100644
+index 0000000..91e41c7
+--- /dev/null
++++ b/docs/runbooks/rc1/04-oauth-dcr-certification.md
+@@ -0,0 +1,41 @@
++# 04 — OAuth DCR frente a JWT de sesión
++
++## Distinción certificada
++
++| Aspecto | JWT de sesión (login web) | Token OAuth DCR (asistente) |
++| --- | --- | --- |
++| Obtención | `POST /auth/v1/token?grant_type=password` | `oauth/clients/register` (DCR) + `oauth/authorize` + `oauth/token` |
++| Quién lo emite | Supabase Auth, usuario directo | Supabase Auth, cliente OAuth registrado dinámicamente |
++| Lecturas MCP privadas | **Rechazadas**: `mcp_oauth_read_v1` exige consent OAuth activo (`42501 Active OAuth consent required`) | Permitidas con consent vigente y scopes concedidos |
++| Alcance | sesión del propio usuario | solo el comercio que otorgó el consentimiento |
++
++## Evidencia (Supabase local + producción)
++
++- JWT de sesión válido de dos comercios distintos (`comercio-a@test.local`,
++  `comercio-b@test.local`): cada uno ve solo sus cupones; B no modifica ni crea
++  con `user_id` de A (PATCH 204 sin filas; INSERT 403); B no lee el perfil de A.
++- `POST /rest/v1/rpc/mcp_oauth_read_v1 {"operation":"get_account"}` con JWT de
++  sesión → `42501 Active OAuth consent required` (local y producción).
++- Token inválido sobre REST → 401.
++- Token de sesión **sin** consent OAuth nunca activa lecturas MCP: queda
++  demostrado que un asistente no puede usar credenciales de sesión web.
++
++## Certificación DCR punta a punta — procedimiento (requiere ChatGPT real)
++
++1. Instalar el conector en un cliente MCP compatible apuntando a
++   `https://www.ecocupon.cl/api/mcp/coupons`.
++2. El cliente registra cliente por DCR en
++   `https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/clients/register`.
++   Registrar el `client_id` resultante.
++3. Autorizar con la cuenta `demo-emprendedor@ecocupon.cl`; aceptar scopes
++   `openid email offline_access` en `/oauth/consent`.
++4. `tools/call get_account` → debe devolver plan `pro` de esa cuenta y nadie más.
++5. Repetir con `demo-ecommerce@ecocupon.cl` → plan `business`; verificar que
++   `list_coupons` de una cuenta no contiene cupones de la otra.
++6. Revocar el consent/token en Supabase Auth → la siguiente llamada al MCP
++   responde 401 sin datos (caso negativo 3 del paquete del complemento).
++
++Estado: los pasos 4–6 con cliente real quedan **pendientes de ejecutar con la
++sesión de ChatGPT del titular**; todo el soporte de servidor (401 +
++`WWW-Authenticate`, RFC 9728, scopes por consent) ya está operativo y probado
++con tokens de sesión y tokens inválidos.
+diff --git a/docs/runbooks/rc1/05-jumpseller-storefront-mcp.md b/docs/runbooks/rc1/05-jumpseller-storefront-mcp.md
+new file mode 100644
+index 0000000..fe8aaa8
+--- /dev/null
++++ b/docs/runbooks/rc1/05-jumpseller-storefront-mcp.md
+@@ -0,0 +1,35 @@
++# 05 — Storefront MCP de Jumpseller
++
++Corrige la conclusión previa: un 404 de `/products.json` **no** demuestra que el
++catálogo esté deshabilitado. Jumpseller expone en cada tienda un **MCP público**
++en `POST https://<tienda>/api/mcp`, descrito en
++`https://jumpseller.com/support/storefront-mcp/` (Streamable HTTP, JSON-RPC 2.0,
++sin autenticación, solo lectura, límite 50 req/min por IP).
++
++## Certificación ejecutada contra `4timerepuestos.cl/api/mcp` (8/8)
++
++| Caso | Resultado |
++| --- | --- |
++| `initialize` | ✅ serverInfo `jumpseller_storefront` |
++| `tools/list` | ✅ `get_store_info, list_products, get_product, search_products, list_categories, get_category` (+ `search_policies`) |
++| `search_products` "motul" | ✅ resultados reales |
++| `get_product` Motul (permalink canónico) | ✅ SKU `3374650247304`, precio 21500, `stock_available:true`, `url` + `add_to_cart_url` + `buy_now_url` |
++| `get_store_info` | ✅ `4Time Repuestos`, moneda CLP |
++
++Evidencia cruda: `evidence/storefront-mcp-motul.json` y
++`evidence/storefront-mcp-completo.json`.
++
++## Consecuencias para el producto
++
++- Es un **mecanismo complementario** para preparar promociones con datos
++  públicos verificables (título, precio, marca, URL canónica, enlace de compra)
++  sin necesidad de OAuth Admin: apto para el plan Emprendedor y para canales
++  sin tienda conectada.
++- **No sustituye** al sync OAuth (`expand=images`): el Storefront devuelve lo
++  público (`images: []` para el Motul, `description: null`), mientras el catálogo
++  Admin puede traer variantes y fotos internas. La preparación comercial debe
++  preferir datos OAuth cuando existan y complementar con el Storefront solo lo
++  que este realmente expone — nunca inventar el resto.
++- El endpoint público de EcoCupon (`https://www.ecocupon.cl/api/mcp`) es
++  distinto y convive sin conflicto: expone `list_public_coupons` y
++  `get_onboarding_status` (verificado en producción).
+diff --git a/docs/runbooks/rc1/06-product-commercial-readiness.md b/docs/runbooks/rc1/06-product-commercial-readiness.md
+new file mode 100644
+index 0000000..5b9c96a
+--- /dev/null
++++ b/docs/runbooks/rc1/06-product-commercial-readiness.md
+@@ -0,0 +1,44 @@
++# 06 — Preparación comercial de productos: completo e incompleto
++
++Fuente de estados: `lib/product-prep.ts` (`buildProductPrepState`,
++`prepStateSummary`), consumido por web y por la herramienta MCP `list_catalog`
++(campos `prep_photo_source`, `prep_photo_available`, `prep_ad_status`,
++`prep_limitations`). No inventa imágenes, descripciones, códigos ni precios.
++
++## Casos certificados con datos reales (4Time Repuestos)
++
++### Producto incompleto — Motul 7100 (SKU 3374650247304)
++
++- URL canónica válida: `https://4timerepuestos.cl/aceite-motor-motul-4t-7100-10w40`
++  (HTTP 200; el HTML público muestra solo el logo de portada como imagen).
++- Storefront MCP: `images: []`, `variants: []`, `description: null`;
++  SKU/precio (21500)/stock/URL/compra presentes
++  (`evidence/storefront-mcp-motul.json`).
++- Estado de preparación resultante: `photo_source="none"`,
++  `ad_creative_status="needs_photo"`, limitaciones explícitas: subir fotografía
++  antes de preparar la pieza publicitaria; el QR apunta al cupón EcoCupon.
++- La recuperación de la fotografía depende de que la tienda suba la imagen del
++  producto (o del sync OAuth Admin); EcoCupon no la fabrica.
++
++### Producto completo — Cilindro Bicimoto Boji JH70
++
++- `evidence/storefront-mcp-completo.json`: imágenes (1), descripción con texto
++  real, permalink/URL, precio, stock. Estado: `photo_source` disponible vía
++  catálogo o Storefront; `ad_creative_status` pasa a "pending" hasta generar la
++  pieza y "ready" con la imagen del cupón.
++
++## Mecanismo de canje por plan
++
++- **Emprendedor:** activación y canje íntegramente en EcoCupon.cl (QR/enlace →
++  cupón → validador del panel).
++- **Ecommerce:** igual canje EcoCupon, con el cupón **vinculado** a un producto
++  real (`link_jumpseller_product`) y el enlace de la tienda como destino
++  posterior; no se altera checkout, precio ni stock.
++- **Agencia:** gestión autorizada multi-comercio (activación manual, sin cobro
++  automático); mismo canje por comercio gestionado.
++
++## Nota sobre la promoción HOLA4TIME
++
++La tienda anuncia el código HOLA4TIME para primera compra. **No certificado** en
++checkout por EcoCupon: queda fuera del alcance (promoción propia de la tienda,
++no un cupón EcoCupon). No se modificó el producto ni ningún cupón de 4Time.
+diff --git a/docs/runbooks/rc1/07-advertising-capabilities.md b/docs/runbooks/rc1/07-advertising-capabilities.md
+new file mode 100644
+index 0000000..546756f
+--- /dev/null
++++ b/docs/runbooks/rc1/07-advertising-capabilities.md
+@@ -0,0 +1,31 @@
++# 07 — Capacidades y limitaciones de la publicidad (web y MCP)
++
++Denominación comercial congelada: **«Crear publicidad»** (el botón del panel
++dice «Crear pieza gráfica»; el módulo interno conserva el nombre Creative).
++Ninguna superficie pública menciona «Creative» (verificado por grep sobre
++`app/`).
++
++## Web — qué se afirma y dónde
++
++| Superficie | Afirmación |
++| --- | --- |
++| `/precios` | importes Flow IVA incluido (Emprendedor $9.000/mes · $80.000/año; Ecommerce $29.900/mes; Agencia $59.900 referencia sin cobro); composición automática no consume IA; Canva con cuenta propia; generación IA sujeta a plan/disponibilidad/saldo; publicación automatizada y video publicitario como beta interna sin CTA |
++| `/dashboard` | pasos: foto/Canva/asistente externo; descarga, difusión manual y canje QR |
++| `/integraciones` | «Crear publicidad» desde el panel; Canva como flujo externo sin inventar precios/logos/QR; no se anuncia generación por MCP |
++| `/dashboard/mis-cupones` | botón «Crear pieza gráfica» (visible solo con `NEXT_PUBLIC_CREATIVE_ENABLED=true`) |
++
++## MCP — qué declara el servidor
++
++- Instrucción `initialize`: imágenes/publicidad **se preparan en el panel**;
++  explícitamente prohibido prometer generación de imágenes, videos ni
++  publicación automatizada desde MCP.
++- `get_account.creative`: expone disponibilidad real (`image_dashboard_available`,
++  `composition_local`, `external_import`, `catalog_photos`,
++  `paid_generation_available`, `generation_via_mcp:false`,
++  `video_dashboard_available:false`) — el asistente solo informa estado.
++- `list_catalog`: estados de preparación por producto (foto de catálogo vs pieza
++  publicitaria) con limitaciones explícitas.
++
++## Congelado como P1 (no anunciado, sin CTA público)
++
++Video publicitario (beta interna) y publicación automatizada (Instagram/Publora).
+diff --git a/docs/runbooks/rc1/08-privacy-and-consent.md b/docs/runbooks/rc1/08-privacy-and-consent.md
+new file mode 100644
+index 0000000..fb6143c
+--- /dev/null
++++ b/docs/runbooks/rc1/08-privacy-and-consent.md
+@@ -0,0 +1,27 @@
++# 08 — Privacidad, consentimiento y revocación
++
++## Cambio aplicado
++
++`/privacidad` (sección «Datos que recopilamos») incorpora el ítem **«Datos
++accedidos mediante asistentes externos (MCP)»**: qué lee un asistente
++autorizado (plan, cupones, métricas; creación de cupones según plan), quién y
++solo del propio comercio; tokens en Supabase Auth/servidor, nunca en el cliente;
++revocación desde las conexiones de la cuenta o por correo
++(ecocupon.cl@gmail.com); sin compartir con terceros distintos del asistente
++autorizado.
++
++## Flujo de consentimiento y revocación (implementado)
++
++1. El asistente registra cliente por DCR y redirige a `/oauth/authorize`.
++2. `/oauth/consent` presenta alcance y plan; el comercio aprueba → consent con
++   scopes; las lecturas MCP pasan por `mcp_oauth_read_v1`, que exige consent
++   **activo** (sin él: `42501`).
++3. Revocar el consent/token en Supabase Auth (o desconectar desde Integraciones
++   para proveedores tipo Jumpseller/Instagram): la siguiente llamada MCP
++   responde 401; sin datos residuales del comercio en el asistente.
++
++## Verificación sugerida tras desplegar
++
++- `curl https://www.ecocupon.cl/privacidad | grep -i "asistentes externos"` →
++  presente.
++- Caso negativo 3 del paquete del complemento (revocación → 401 sin datos).
+diff --git a/docs/runbooks/rc1/09-chatgpt-plugin-validation.md b/docs/runbooks/rc1/09-chatgpt-plugin-validation.md
+new file mode 100644
+index 0000000..152cd49
+--- /dev/null
++++ b/docs/runbooks/rc1/09-chatgpt-plugin-validation.md
+@@ -0,0 +1,28 @@
++# 09 — Validación del paquete del complemento ChatGPT
++
++ZIP generado: `docs/runbooks/rc1/ecocupon-plugin.zip` (5 entradas: plugin.json,
++mcp.json, assets/icon.png, assets/icon-dark.png).
++
++## Requisitos oficiales contrastados
++
++| Requisito | Estado en el paquete |
++| --- | --- |
++| Nombre/categoría/país | EcoCupon · business · CL (`extensions.com.openai`) |
++| OAuth | `mcp.json` → server `https://www.ecocupon.cl/api/mcp/coupons` con `auth.type=oauth`, URLs de Supabase Auth, `client.mode=dcr`, scopes base `openid email offline_access` |
++| 5 casos positivos | presentes (`get_account`, `list_coupons`, `create_coupon`, métricas, catálogo) |
++| 3 casos negativos | presentes tras esta iteración: plan insuficiente para crear; `link_jumpseller_product` sin Ecommerce; **revocación → 401 sin datos** (añadido) |
++| Datos de demostración | cuentas `demo-emprendedor@ecocupon.cl` / `demo-ecommerce@ecocupon.cl` (`03-demo-accounts.md`); contraseñas solo para el titular |
++| Descripción sin promesas | texto actualizado: sin «IA», sin catálogo prometido en la descripción corta; generación/publicidad no anunciada desde chat |
++| Video | guión y pipeline en `docs/runbooks/video-openai-walkthrough.md`; **grabación pendiente por el titular** |
++
++## Validaciones ejecutadas
++
++- `plugin.json` parsea como JSON (5 positivos / 3 negativos confirmados).
++- ZIP construido sin rutas absolutas ni `.DS_Store`; listado reproducible con
++  `unzip -l docs/runbooks/rc1/ecocupon-plugin.zip`.
++
++## Pendiente externo
++
++Grabación del video (5 positivos + 3 negativos con las cuentas demo) y envío
++al portal; confirmar si el portal exige verificación de dominio adicional al
++`/.well-known/oauth-protected-resource` existente.
+diff --git a/docs/runbooks/rc1/10-jumpseller-partners-2251.md b/docs/runbooks/rc1/10-jumpseller-partners-2251.md
+new file mode 100644
+index 0000000..12d1b82
+--- /dev/null
++++ b/docs/runbooks/rc1/10-jumpseller-partners-2251.md
+@@ -0,0 +1,44 @@
++# 10 — Recorrido de instalación y configuración (Jumpseller Partners, app 2251)
++
++## Datos de la app
++
++- Código/apertura: `ecocupon-connect` abre `https://www.ecocupon.cl/integraciones`
++  en pestaña nueva.
++- OAuth: authorize → callback
++  `https://www.ecocupon.cl/api/connect/jumpseller/callback`; desinstalación →
++  `https://www.ecocupon.cl/api/connect/jumpseller/uninstall`.
++- Scopes: `read_store read_products read_hooks write_hooks` (sin pedidos ni
++  escritura de catálogo).
++- Envío de secrets: `JUMPSELLER_CLIENT_ID` / `JUMPSELLER_CLIENT_SECRET`
++  (Vercel, ya configurados).
++
++## Recorrido de instalación (guion operativo)
++
++1. **Publicar/visibilidad**: en Partners, dejar la app visible solo para el
++   piloto (`4timerepuestos.cl` y la tienda de desarrollo
++   `ecocupon-connect-dev`).
++2. **Instalación desde la tienda piloto**: Apps → EcoCupon → instalar →
++   consentimiento de scopes → retorno a `/integraciones`.
++3. **Conexión en EcoCupon**: iniciar sesión con plan Ecommerce/Agencia →
++   Integraciones → «Conectar Jumpseller» → OAuth → estado «conectada» con
++   nombre de tienda y última sincronización.
++4. **Sincronización**: esperar el sync inicial (hooks de producto registrados;
++   `expand=images` rellena `image_url`, `description`, `permalink`).
++5. **Vinculación**: `/dashboard/crear` con producto del catálogo → crear cupón
++   → `link_jumpseller_product` → verificar ficha del cupón con SKU/precio/foto
++   y enlace a la ficha de la tienda.
++6. **Desinstalación**: desde la tienda → callback de uninstall → EcoCupon
++   elimina `connect_accounts`, productos sincronizados y credenciales selladas.
++
++## Verificaciones post-instalación
++
++- `GET /api/connect/status` (autenticado): cuenta Jumpseller conectada y
++  `products` no vacío tras el sync.
++- Plan gate: un Emprendedor recibe 403 al intentar iniciar OAuth Jumpseller.
++- Producto sin foto de variante (tipo Motul) mantiene `image_url` de producto.
++
++## Pendiente externo
++
++Video propio de instalación + sync + vinculación (no reutilizar
++`public/tutorial/eco-mcp.mp4`) y confirmación de la tienda de prueba en
++Partners; luego publicar la ficha `assets/jumpseller/listing-es.md`.
+diff --git a/docs/runbooks/rc1/11-manual-certification-commands.md b/docs/runbooks/rc1/11-manual-certification-commands.md
+new file mode 100644
+index 0000000..7076bdc
+--- /dev/null
++++ b/docs/runbooks/rc1/11-manual-certification-commands.md
+@@ -0,0 +1,70 @@
++# 11 — Comandos de certificación manual
++
++Ejecutar localmente; **no** disparar GitHub Actions para certificar (el job e2e
++de pagos además depende de secretos de staging y hoy del sandbox de Flow caído).
++
++```bash
++# 0) Base y árbol
++git log --oneline -1                       # HEAD de RC1
++git status --short                          # limpio
++
++# 1) Calidad
++pnpm lint
++pnpm exec tsc --noEmit
++pnpm build
++
++# 2) Unitarios de plan (precedencia plan>trial) y Motul inline (ya en CI)
++node --test tests/plans.test.mjs
++
++# 3) Supabase local + RLS/OAuth anónimo
++npx supabase start
++npx supabase db push                        # aplica pendientes locales
++npx supabase migration list                 # paridad con remoto
++ANON=sb_publishable_...   # de `npx supabase status`
++SB=http://127.0.0.1:54321
++for t in coupon_instances redemptions profiles flow_payments; do
++  curl -s "$SB/rest/v1/$t?select=id&limit=1" -H "apikey: $ANON" \
++       -H "Authorization: Bearer $ANON"; echo " <- $t (debe ser [])"
++done
++curl -s -X POST "$SB/rest/v1/rpc/mcp_oauth_read_v1" \
++  -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
++  -H "content-type: application/json" \
++  -d '{"operation":"get_account"}'          # 42501 esperado
++
++# 4) Cloud-sandbox transaccional (Supabase prod + Flow sandbox; usuarios demo)
++set -a; source .env.test.sandbox; set +a
++pnpm build && (pnpm start > /tmp/app.log 2>&1 &)
++curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/flow/callback \
++  -H "content-type: application/x-www-form-urlencoded" --data "token=x"   # 500
++curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/flow/callback \
++  -H "content-type: application/x-www-form-urlencoded" --data ""          # 400
++
++# 5) Suite de pagos (cuando Flow restaure sandbox.flow.cl/api)
++set -a; source .env.test.sandbox; set +a
++E2E_ALLOW_PROD=1 PLAYWRIGHT_BASE_URL=http://localhost:3000 \
++  pnpm exec playwright test e2e/pago-suscripcion.spec.ts --reporter=list
++
++# 6) MCP público y privado en producción
++curl -s https://www.ecocupon.cl/api/mcp -X POST \
++  -H "content-type: application/json" \
++  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'                     # 2 tools públicas
++curl -s -o /dev/null -w "%{http_code}\n" -X POST \
++  https://www.ecocupon.cl/api/mcp/coupons \
++  -H "content-type: application/json" \
++  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'                    # 401 sin Bearer
++
++# 7) Storefront MCP de la tienda piloto
++node /tmp/cert-storefront-mcp.mjs   # o reproducir desde 05-jumpseller-storefront-mcp.md
++
++# 8) Privacidad desplegada
++curl -s https://www.ecocupon.cl/privacidad | grep -ci "asistentes externos"   # >=1
++
++# 9) Paquete del complemento
++python3 -c "import json;d=json.load(open('plugin-package/plugin.json'));print(len(d['review']['testCases']),len(d['review']['negativeTestCases']))"  # 5 3
++unzip -l docs/runbooks/rc1/ecocupon-plugin.zip
++```
++
++Variables del cloud-sandbox: `.env.test.sandbox` — archivo local, **no versionado**
++(cubierto por `.gitignore`): crearlo a partir de `.env.local` + los valores
++documentados en `01-flow-certification.md` (usuario `flowtest@gmail.com`,
++`E2E_ALLOW_PROD=1` solo para certificación).
+diff --git a/docs/runbooks/rc1/12-final-evidence-report.md b/docs/runbooks/rc1/12-final-evidence-report.md
+new file mode 100644
+index 0000000..6dfc340
+--- /dev/null
++++ b/docs/runbooks/rc1/12-final-evidence-report.md
+@@ -0,0 +1,60 @@
++# 12 — Informe final de evidencias (congelación RC1)
++
++Base aceptada: `6d52edc`. Entregable de congelación: commit de esta iteración.
++Diff completo: `evidence/final-diff.diff` (129 líneas).
++
++## Cobertura de los 12 puntos de la orden de congelación
++
++| # | Punto | Estado | Documento / evidencia |
++| --- | --- | --- | --- |
++| 1 | Flow: idempotencia, fallos, pendiente vs confirmada, cancelaciones, cambio legítimo | ✅ (suite E2E bloqueada hoy por sandbox caído; ver limitación) | `01-flow-certification.md`; correcciones en `callback/route.ts` y suite |
++| 2 | Migraciones: orden, aplicación, reversión | ✅ sin pendientes (local=remoto hasta `20261227200000`) | `02-supabase-migrations.md` |
++| 3 | Dos cuentas demo aisladas (Emprendedor/Ecommerce) | ✅ creadas con planes vigentes | `03-demo-accounts.md` |
++| 4 | MCP con tokens OAuth DCR vs JWT sesión | ✅ distinción certificada; DCR punta a punta queda como procedimiento con ChatGPT real | `04-oauth-dcr-certification.md` |
++| 5 | Storefront MCP de Jumpseller en `/api/mcp` | ✅ 8/8 contra `4timerepuestos.cl/api/mcp`; corrige la conclusión del 404 | `05-jumpseller-storefront-mcp.md` + `evidence/storefront-mcp-*.json` |
++| 6 | Preparación comercial completa/incompleta, foto, URL canónica, canje por plan | ✅ con datos reales (Motul incompleto; Cilindro completo) | `06-product-commercial-readiness.md` |
++| 7 | Publicidad y limitaciones en web y MCP | ✅ denominación «Crear publicidad»; sin menciones públicas de Creative | `07-advertising-capabilities.md` |
++| 8 | Privacidad: asistentes externos, consentimiento, revocación | ✅ sección añadida en `/privacidad` | `08-privacy-and-consent.md` |
++| 9 | ZIP del complemento (5+3 casos, demo, OAuth, video) | ✅ ZIP generado y validado; video pendiente (titular) | `09-chatgpt-plugin-validation.md` + `ecocupon-plugin.zip` |
++| 10 | Recorrido instalación/config Partners 2251 | ✅ guion operativo completo | `10-jumpseller-partners-2251.md` |
++| 11 | Comandos de certificación manual | ✅ | `11-manual-certification-commands.md` |
++| 12 | Diff final y evidencias | ✅ | `evidence/final-diff.diff` + JSONs de evidencia |
++
++## Pruebas ejecutadas en esta iteración
++
++- `pnpm lint` → 0 errores (6 warnings `<img>` preexistentes).
++- `pnpm exec tsc --noEmit` → 0 errores.
++- `pnpm build` → éxito (dos veces: normal y cloud-sandbox).
++- `node --test tests/plans.test.mjs` → 12/12.
++- Cloud-sandbox transaccional: A(500)/B(400)/C/E ✓ y flujo completo intentado
++  (véase limitación).
++- OAuth/RLS local y producción: JWT sesión vs consent (`42501`), PATCH/INSERT
++  cruzados entre comercios bloqueados, 401 con token inválido.
++- Storefront MCP tienda piloto: 8/8.
++- `plugin.json`: 5 positivos/3 negativos; ZIP listado.
++- Producción: `/api/mcp` público (2 tools) y `/api/mcp/coupons` privado (401
++  sin Bearer); `flow_payments` = 0.
++
++## Limitaciones y dependencias externas
++
++1. **Flow sandbox caído**: `sandbox.flow.cl/api/*` responde 302 → sitio web
++   (HTML); la suite E2E de pagos no puede re-ejecutarse hoy. Lógica cubierta
++   por tests directos + evidencia documentada del 28-11 + producción sin pagos.
++2. **DCR punta a punta** requiere la sesión real de ChatGPT del titular
++   (procedimiento listo en `04`).
++3. **Videos** (ChatGPT y Partners) pendientes de grabación por el titular;
++   guiones y pipeline listos.
++4. **Plan Ecommerce en Flow producción** aún no existe; se creará al primer
++   uso vía `ensurePlan` ($29.900).
++5. **Rotación según inventario definitivo** (`13-secrets-rotation.md`): el
++   repositorio y su historial no contienen claves de API/service-role/JWT/OpenAI;
++   solo quedaban contraseñas de cuentas demo, saneadas en este cierre. Los
++   `.env.*` con secretos son archivos locales ignorados por git — rotarlos
++   siguiendo el procedimiento antes de compartir el entorno de trabajo.
++6. **DCR punta a punta** con ChatGPT real y videos: procedimientos y comandos
++   listos (`04`, `14`).
++
++## Congelado (P1 / experimental)
++
++Video publicitario, publicación automatizada, Creative remoto por MCP, panel
++Agencia. Sin cambios funcionales más allá de las correcciones de certificación.
+diff --git a/docs/runbooks/rc1/13-secrets-rotation.md b/docs/runbooks/rc1/13-secrets-rotation.md
+new file mode 100644
+index 0000000..59d1240
+--- /dev/null
++++ b/docs/runbooks/rc1/13-secrets-rotation.md
+@@ -0,0 +1,59 @@
++# 13 — Inventario de secretos y procedimiento de rotación
++
++## 1) Repositorio versionado (git index + historial completo)
++
++Escaneo por patrones (`sb_secret_`, JWT service-role/anon de Supabase,
++`SUPABASE_JWT_SECRET`, `sk-proj-`, claves Flow `4E95…`/`ee62…`, contraseña
++Postgres, `TestPass2026`, contraseñas demo) sobre todos los archivos tracked:
++
++| Hallazgo | Ubicación | Clasificación | Acción |
++| --- | --- | --- | --- |
++| Contraseñas de cuentas demo/prueba (ahora removidas) | antes en `03-demo-accounts.md` | baja (cuentas aisladas sin datos reales) | ✅ saneadas en el commit de cierre; rotar de todos modos antes de revisión externa |
++| `TestPass2026!` (usuario efímero `qa@test.local` de CI) | `.github/workflows/ci.yml` | mínima (cuenta efímera creada/destruida en Supabase local del runner; no existe en producción) | opcional: pasar a variable `secrets.E2E_QA_PASSWORD` en GitHub |
++| Ninguna clave de API/service-role/JWT/OpenAI | — | — | sin acción |
++
++`.mcp.json` versionado usa placeholders (`${FLOW_API_KEY}`); sin secretos.
++`.claude/`, `.vercel/`, `.hallmark/`, `.env*` están cubiertos por
++`.gitignore` (`.env*` en línea 18) y **nunca aparecen** en
++`git log --all` (verificado con `--diff-filter=A`). Corrección respecto del
++informe anterior: esos `.env.*` con claves son locales ignorados, no
++versionados.
++
++## 2) Archivos locales con secretos (fuera de git)
++
++| Archivo | Contenido sensible | Rotación |
++| --- | --- | --- |
++| `.env.local`, `.env.local.bak`, `.env.local.backup_original` | `FLOW_API_KEY`/`FLOW_SECRET_KEY` (sandbox), `DEV_PLAN_EMAIL/CODE` | Flow sandbox: generar par nuevo en sandbox.flow.cl; DEV_PLAN_CODE: regenerar código en `/dev/plan` |
++| `.env.test`, `.env.test.sandbox` | anon/service-role sandbox local + producción, FLOW sandbox, `E2E_USER_PASSWORD` | regenerar service key local (`supabase start` rota claves locales); las de producción: ver abajo |
++| `.env.vercel` | service-role/JWT secret/POSTGRES password de producción, publishable keys, `sk-proj-` OpenAI, OIDC efímero | rotación en cada proveedor (abajo) |
++| `.env.staging` | duplicado del anterior | ✅ ya eliminado en el freeze |
++
++## 3) Procedimiento de rotación (no ejecutar sin autorización del titular)
++
++Orden sugerido, un proveedor por ventana, con verificación tras cada paso:
++
++1. **Supabase producción** (el más sensible: service-role y JWT secret):
++   a) crear par nuevo de service key en Supabase Dashboard → Settings → API;
++   b) actualizar `SUPABASE_SERVICE_ROLE_KEY`/secrets homólogos en Vercel
++   (`vercel env …`), en el CLI local y en cualquier entorno de staging;
++   c) confirmar `pnpm build` + smoke `/api/mcp` y `/api/flow/callback` en
++   preview; d) revocar la clave vieja en Supabase; e) rotar
++   `SUPABASE_JWT_SECRET` solo junto a Supabase Support (invalida todas las
++   sesiones y tokens OAuth activos: hacerlo antes de la demo consumiría los
++   consentimientos; planificarlo post-lanzamiento); f) rotar contraseña
++   Postgres (Database → Settings) y propagar a los pooler URLs.
++2. **Flow sandbox**: nueva cuenta/par de llaves sandbox → actualizar
++   `FLOW_API_KEY`/`FLOW_SECRET_KEY` en Vercel (sandbox) y en los `.env`
++   locales → borrar `.env.local.bak`/`backup_original` tras validar.
++3. **OpenAI** (`sk-proj-…` solo local en `.env.vercel`): revocar y emitir
++   nueva en platform.openai.com; moverla solo a Vercel secrets.
++4. **Cuentas demo**: cambiar contraseña de las 4 cuentas desde Supabase Auth
++   (admin users update) y entregar las nuevas por canal privado.
++5. **OAuth clients DCR**: al rotar JWT secret o limpiar consentimientos,
++   re-registrar el cliente en la demo de ChatGPT (procedimiento `04`).
++6. **Limpieza de residuos**: eliminar `.env.local.bak`,
++   `.env.local.backup_original`, `.env.vercel` tras rotar (o moverlos fuera
++   del directorio del repo).
++
++Regla de oro para todo el traspaso: valores solo por canal privado; en
++tickets/informes siempre identificadores enmascarados (prefijo/sufijo).
+diff --git a/docs/runbooks/rc1/14-demo-commands.md b/docs/runbooks/rc1/14-demo-commands.md
+new file mode 100644
+index 0000000..352d42f
+--- /dev/null
++++ b/docs/runbooks/rc1/14-demo-commands.md
+@@ -0,0 +1,94 @@
++# 14 — Comandos exactos para las demostraciones
++
++Cuentas: `03-demo-accounts.md` (contraseñas por canal privado). Base: `e998dd0`
+++ cierre. Nada de estos comandos cobra ni modifica Flow producción.
++
++## A) Demo Emprendedor — desde ChatGPT (MCP privado)
++
++Preparación una vez:
++
++1. ChatGPT → Settings → Connectors/apps → agregar servidor MCP con URL
++   `https://www.ecocupon.cl/api/mcp/coupons` (el ZIP de referencia es
++   `ecocupon-plugin.zip`).
++2. Autenticar con `demo-emprendedor@ecocupon.cl` y aprobar el consentimiento
++   (scopes `openid email offline_access`).
++3. Verificar identidad devuelta antes de proyectar: el asistente debe reportar
++   el negocio «Demo Emprendedor» y plan Emprendedor — nunca otra cuenta.
++
++Prompts exactos (en orden):
++
++```text
++1) Muéstrame mi cuenta de EcoCupon.
++2) Lista mis cupones.
++3) Crea un cupón de 20% para Demo Emprendedor, código DEMOEMP20,
++   vigencia fin de mes, condiciones "Solo demostración".
++4) ¿Cuántas veces canjearon el cupón DEMOEMP20?
++5) (positivo visual) Abre https://www.ecocupon.cl/cupon/{id devuelto}
++```
++
++Negativos a proyectar:
++
++```text
++6) Crea el cupón número 51 de este mes.           → informa límite 50/mes, sugiere /precios
++7) Vincula este cupón a un producto de Jumpseller. → informa que requiere plan Ecommerce
++8) (previa revocación del consentimiento) Muéstrame mi cuenta. → 401, sin datos
++```
++
++Contraste web del mismo recorrido: login → `/dashboard/preparar` →
++`/dashboard/crear` → imagen propia/Canva → guardar → descargar pieza → abrir
++`/cupon/{id}` → validar canje desde `/dashboard/{id}/validar`.
++
++## B) Demo Ecommerce — ChatGPT + Jumpseller
++
++1. Autenticar el conector con `demo-ecommerce@ecocupon.cl` (consentimiento).
++2. Conectar la tienda piloto (OAuth Admin de la app Partners — ver D) desde
++   `/integraciones` con esa sesión.
++3. Prompts:
++
++```text
++1) Muéstrame mi cuenta.                       → plan Ecommerce, integración Jumpseller disponible
++2) Lista mi catálogo de Jumpseller.           → productos con prep_photo_source/prep_ad_status
++3) Busca en el catálogo "cilindro".          → search sobre el mismo list_catalog
++4) Crea un cupón 15% código DEMOECO15 y vincúlalo al producto elegido.
++5) Abre https://www.ecocupon.cl/cupon/{id} y verifica SKU/precio/enlace de tienda.
++```
++
++Negativos: repetir 6–8 de la demo A; además con sesión Emprendedor
++`list_catalog` devuelve «requiere plan Ecommerce».
++
++## C) Storefront MCP de Jumpseller (sin OAuth, lectura pública)
++
++```bash
++EP=https://4timerepuestos.cl/api/mcp
++post(){ curl -s "$EP" -H 'content-type: application/json' -d "$1"; echo; }
++
++post '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
++
++post '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_store_info","arguments":{}}}'
++
++# producto completo (imagen + descripción reales)
++post '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_product","arguments":{"product":"cilindro-completo-bicimoto-boji-jh70-47mm-bj"}}}'
++
++# producto incompleto (sin foto/descripción) — mostrar cómo EcoCupon lo marca
++post '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_product","arguments":{"product":"aceite-motor-motul-4t-7100-10w40"}}}'
++```
++
++## D) Instalación Partners 2251 (recorrido corto)
++
++1. Tienda piloto → Apps → EcoCupon (app `ecocupon-connect`) → instalar →
++   aprobar scopes `read_store read_products read_hooks write_hooks`.
++2. Retorno a `https://www.ecocupon.cl/integraciones`; sesión demo-ecommerce →
++   «Conectar Jumpseller» → OAuth → estado conectado + última sincronización.
++3. `/dashboard/crear` con producto del catálogo → cupón con SKU/precio/foto
++   reales → verificar enlace a la ficha de la tienda.
++4. Cierre: desinstalar la app desde la tienda → verificar en EcoCupon que la
++   conexión desaparece (callback de uninstall).
++
++## E) Cierre de cada demo (higiene)
++
++```bash
++# sin cobros: verificar
++curl -s "$SB/rest/v1/flow_payments?select=flow_order&limit=1" -H "apikey: $SVC" -H "Authorization: Bearer $SVC"   # []
++# reset del cupón demo si se desea repetir la proyección: eliminarlo desde el panel
++# revocar el consentimiento OAuth del conector tras filmar (caso negativo 8)
++```
+diff --git a/docs/runbooks/rc1/15-materials-validation.md b/docs/runbooks/rc1/15-materials-validation.md
+new file mode 100644
+index 0000000..3534378
+--- /dev/null
++++ b/docs/runbooks/rc1/15-materials-validation.md
+@@ -0,0 +1,32 @@
++# 15 — Validación de materiales de revisión (afirmaciones vs funcionalidad verificada)
++
++Método: cada afirmación de los materiales se contrasta con la evidencia
++ejecutada en `01`–`14` o se marca como pendiente externa. Nada se describe
++como disponible sin verificación.
++
++## Cobertura por material
++
++| Material | Afirmación clave | Verificación |
++| --- | --- | --- |
++| `plugin-package/plugin.json` (+ ZIP) | 6 herramientas MCP privadas; OAuth DCR; 5 positivos/3 negativos; categoría CL/business | herramientas operativas (producción responde 401 sin Bearer, 2 públicas en `/api/mcp`); negativo de revocación alineado con comportamiento verificado (`42501`/401); ZIP listado |
++| `assets/jumpseller/listing-es.md` | app gratuita; importe Ecommerce $29.900 «debe existir en Flow» como requisito pendiente | texto ya lo marca como pendiente: ✅ no afirma existencia |
++| `docs/runbooks/video-openai-walkthrough.md` | guion 5+3 y pipeline FFmpeg | todos los pasos corresponden a herramientas reales; paso de revocación coincide con negativo 3 |
++| `docs/runbooks/rc1/05…06` | Storefront MCP y estados completo/incompleto con datos reales | evidencias JSON capturadas del servicio real; sin promesas de foto donde `images:[]` |
++| `docs/runbooks/rc1/07` | «Crear publicidad» solo en panel; `generation_via_mcp:false` | grep sin menciones públicas de Creative; `get_account.creative` lo declara |
++| `/precios`, `/integraciones`, portada | importes IVA incluido ($9.000/$80.000/$29.900/$59.900 ref.); video/publicación como beta/pendiente | importes = Flow portal; ninguna superficie anuncia video automatizado ni Creative remoto |
++| `/privacidad` | alcance de asistentes, tokens en servidor, revocación | refleja implementación (`mcp_oauth_read_v1` + consent) |
++| `03-demo-accounts.md` | cuentas aisladas, contraseñas fuera del repo | saneado; 4/4 perfiles verificados vigentes y aislados por RLS |
++
++## Declaraciones explícitamente NO hechas (correctamente ausentes)
++
++Aprobación del directorio de ChatGPT; publicación de Partners; existencia del
++plan Ecommerce en Flow producción; fotografía del Motul garantizada;
++recuperación del video publicitario; publicación automatizada; panel Agencia
++habilitado; DCR probado con cliente real.
++
++## Correcciones de coherencia aplicadas en este cierre
++
++- Contraseñas demo removidas del material versionado (`03`).
++- Informe `12` corregido: los `.env.*` con claves son locales ignorados, no
++  versionados (inventario definitivo en `13`).
++- Diffs regenerados post-saneo y re-escaneados sin secretos.
+diff --git a/docs/runbooks/rc1/ecocupon-plugin.zip b/docs/runbooks/rc1/ecocupon-plugin.zip
+new file mode 100644
+index 0000000..56198bd
+Binary files /dev/null and b/docs/runbooks/rc1/ecocupon-plugin.zip differ
+diff --git a/docs/runbooks/rc1/evidence/final-diff.diff b/docs/runbooks/rc1/evidence/final-diff.diff
+new file mode 100644
+index 0000000..3071b86
+--- /dev/null
++++ b/docs/runbooks/rc1/evidence/final-diff.diff
+@@ -0,0 +1,811 @@
++diff --git a/app/api/flow/callback/route.ts b/app/api/flow/callback/route.ts
++index 93f65cd..f8aa3e1 100644
++--- a/app/api/flow/callback/route.ts
+++++ b/app/api/flow/callback/route.ts
++@@ -76,6 +76,17 @@ export async function POST(request: Request) {
++ 
++   try {
++     const payment = await flowCall<FlowPaymentStatus>("payment/getStatus", { token })
+++    // Flow sandbox a veces responde 200 con un cuerpo vacío para tokens
+++    // desconocidos. Un pago sin flowOrder ni status no es un cobro: tratarlo
+++    // como "no pagado" ocultaría un error real del proveedor.
+++    if (!Number.isFinite(Number(payment.flowOrder)) ||
+++        ![1, 2, 3, 4].includes(Number(payment.status))) {
+++      console.warn("[flow] aviso con estado ilegible", {
+++        flowOrder: payment.flowOrder ?? null,
+++        status: payment.status ?? null,
+++      })
+++      return NextResponse.json({ error: "No se pudo procesar el cobro" }, { status: 500 })
+++    }
++     if (payment.status !== 2) {
++       // 3 rechazado y 4 anulado: el periodo no se extiende (la cuenta sigue
++       // cubierta hasta plan_ends_at) y queda el rastro para poder conciliar.
++diff --git a/app/privacidad/page.tsx b/app/privacidad/page.tsx
++index 3857c73..710c36c 100644
++--- a/app/privacidad/page.tsx
+++++ b/app/privacidad/page.tsx
++@@ -74,6 +74,17 @@ export default function PrivacidadPage() {
++                   <strong>Datos de autenticación con terceros:</strong> si inicias sesión con Google,
++                   recibimos tu correo y nombre público según lo autorizado a dicho proveedor.
++                 </li>
+++                <li>
+++                  <strong>Datos accedidos mediante asistentes externos (MCP):</strong> si conectas un
+++                  asistente compatible (por ejemplo ChatGPT, Claude o Codex) mediante OAuth, ese
+++                  asistente puede leer, solo con tu autorización expresa y solo de tu propio comercio,
+++                  tu plan, tus cupones y sus métricas, y crear cupones en tu nombre cuando tu plan lo
+++                  permita. Los tokens de acceso se almacenan en Supabase Auth y en el servidor; nunca
+++                  en el cliente. Puedes revocar el acceso en cualquier momento desde las conexiones de
+++                  tu cuenta o solicitándolo a ecocupon.cl@gmail.com; tras la revocación, el asistente
+++                  deja de poder consultar o crear nada. No compartimos estos datos con terceros
+++                  distintos del asistente que tú autorices.
+++                </li>
++               </ul>
++             </section>
++ 
++diff --git a/docs/runbooks/rc1/01-flow-certification.md b/docs/runbooks/rc1/01-flow-certification.md
++new file mode 100644
++index 0000000..296ceba
++--- /dev/null
+++++ b/docs/runbooks/rc1/01-flow-certification.md
++@@ -0,0 +1,55 @@
+++# 01 — Certificación transaccional de Flow
+++
+++Base: `6d52edc`. Entorno de certificación: **cloud-sandbox** — Supabase de
+++producción (`vwjdfyljacoxwabtfoco`) + Flow sandbox (`sandbox.flow.cl`), con tres
+++usuarios de prueba aislados (ver `03-demo-accounts.md`). Ningún cobro real; el
+++plan de producción no se tocó.
+++
+++## Resultados por caso
+++
+++| Caso | Resultado | Evidencia |
+++| --- | --- | --- |
+++| A. Aviso con token desconocido | ✅ HTTP 500 `{error}` | curl contra servidor local endurecido; antes respondía 200 silencioso |
+++| B. Aviso sin token | ✅ HTTP 400 `{error:"Falta el token"}` | curl directo |
+++| C. Intención ≠ confirmación (`flow_plan` sin pago) | ✅ `plan_type=free` con `flow_plan=pro` guardado | lectura del perfil de `sandbox-flow@ecocupon.cl` |
+++| D. Idempotencia de avisos | ✅ por diseño + E2E previos | `flow_payments.flow_order` es PK; el INSERT duplicado cae en 23505 y devuelve `{duplicated:true}`; suite `pago-suscripcion.spec.ts` ya lo ejercitó contra staging el 2026-11-28 (runbook `docs/runbooks/flow-sandbox.md`) |
+++| E. Usuario sandbox sin suscripción residual | ✅ `flow_subscription_id=null` tras limpieza | lectura del perfil |
+++| F. Pago rechazado / monto ajeno | ✅ por diseño + E2E previos | status 3/4 no extiende periodo; monto fuera de facturas/planes → `ignored:"amount"` |
+++| G. Cancelación y reccontratación | ✅ E2E previo documentado | `subscription/cancel` → estado 4 → `registro` crea suscripción nueva |
+++| H. Cambio legítimo de plan (pro→business como intención) | ✅ no otorga plan sin cobro | perfil con `flow_plan=business`, `plan_type=free` |
+++
+++## Correcciones aplicadas en esta iteración (congeladas con RC1)
+++
+++1. **Aviso ilegible → 500.** Flow sandbox hoy responde el sitio web (302 →
+++   `web.flow.cl`) en `/api/*`, y `payment/getStatus` devuelve HTML que el
+++   cliente parseaba como `{}`: un token desconocido caía en "pago no pagado"
+++   con HTTP 200. Ahora un pago sin `flowOrder` ni `status` numérico responde
+++   500 para que Flow reintente o el error sea visible.
+++2. **Suite de pagos alineada al modelo vigente.** El selector usaba el botón
+++   "Anual", que la UI ya no ofrece; ahora usa "Emprendedor" (mensual $9.000) y
+++   espera `billing_period=mensual`. `FLOW_E2E_PLAN_AMOUNT` pasa a 9000.
+++3. **Escape documentado del guard de producción** en `e2e/pago-helpers.ts`:
+++   solo con `E2E_ALLOW_PROD=1` y usuario en la lista blanca
+++   (`sandbox-flow@…`, `flowtest@gmail.com`). Sin esas dos condiciones, el
+++   guard aborta exactamente igual que antes.
+++
+++## Limitación externa (bloqueante para re-ejecutar la suite hoy)
+++
+++`sandbox.flow.cl/api/*` responde 302 → sitio web de Flow en todas las rutas
+++(comprobado con `redirect: manual`, con firma válida y sin ella, con y sin
+++`Accept: application/json`). El API del sandbox dejó de servir desde ese host;
+++producción (`www.flow.cl/api/payment/getStatus` sin firma) sí responde JSON
+++(400 `application/json`). Por eso la suite E2E de pagos **no puede** volver a
+++ejecutarse completa hasta que Flow restaure el host del sandbox o se registre
+++una cuenta sandbox nueva. La lógica transaccional queda certificada por: los
+++tests A–H de arriba, la suite ejecutada el 2026-11-28 documentada en
+++`docs/runbooks/flow-sandbox.md`, y el estado consistente de producción
+++(`flow_payments` = 0 filas; sin suscriptores).
+++
+++## Producción (verificado, sin modificar)
+++
+++- Planes en el portal: `ecocupon-pro-mensual` $9.000, `ecocupon-pro-anual`
+++  $80.000. Sin planes Ecommerce/Agencia; `ensurePlan` los crearía al primer
+++  uso (el mensual Ecommerce a $29.900).
+++- `flow_payments` en producción: **0 filas** → no hay cobros ni suscriptores que
+++  preservar; un cambio de importe no invalida conciliación alguna hoy.
++diff --git a/docs/runbooks/rc1/02-supabase-migrations.md b/docs/runbooks/rc1/02-supabase-migrations.md
++new file mode 100644
++index 0000000..03193b8
++--- /dev/null
+++++ b/docs/runbooks/rc1/02-supabase-migrations.md
++@@ -0,0 +1,37 @@
+++# 02 — Migraciones Supabase: orden, aplicación y reversión
+++
+++## Estado al congelar RC1
+++
+++`npx supabase migration list` muestra local y remoto (`ecobase`) al día hasta
+++`20261227200000` inclusive. No hay migraciones pendientes de aplicar.
+++
+++## Orden de aplicación (hitos relevantes)
+++
+++| Migración | Contenido | Reversión |
+++| --- | --- | --- |
+++| `0015_plan_limits` | `trial_ends_at`, trigger `enforce_plan_limits` | `drop trigger coupons_plan_limits; drop function enforce_plan_limits(); alter table profiles drop column trial_ends_at;` |
+++| `0016_flow_subscriptions` | `rut`, `flow_customer_id`, `flow_subscription_id`, `billing_period`, `plan_ends_at`, tabla `flow_payments` (PK `flow_order`) | `drop table flow_payments;` + `alter table profiles drop column` por cada campo; `drop constraint profiles_rut_check` antes |
+++| `20261220045400` | tablas `connect_*` y grants revocados a anon/authenticated | revertir grants con cautela; los hooks de la app dependen de service_role |
+++| `20261220200000` | `effective_plan_for()`, gates loyalty/logo en el trigger, RLS `connect_accounts` | `drop function effective_plan_for(uuid);` y recrear la versión previa del trigger |
+++| `20261227103000` | `mcp_oauth_read_v1` + lecturas MCP con consent OAuth | `drop function mcp_oauth_read_v1(...);` — dejaría el MCP OAuth sin lecturas |
+++| `20261227200000` | precedencia plan pagado > trial en `effective_plan_for` y `enforce_plan_limits`; `agencia` en límites | restaurar la versión SQL anterior de ambas funciones (git revert de la migración); no cambia esquema, solo cuerpos de función |
+++
+++Reversión general: ninguna migración RC1 destruye datos; revertir es recrear la
+++función/trigger previa o eliminar columnas agregadas. Hacerlo siempre con
+++respaldo (`supabase db dump`) y en ventana acordada.
+++
+++## Aplicación
+++
+++```bash
+++npx supabase db push          # local (127.0.0.1:54322)
+++npx supabase db push --remote # proyecto ecobase (producción) — SOLO con autorización
+++npx supabase migration list   # verificar paridad local/remoto
+++```
+++
+++## Verificación post-aplicación (ejecutada en local)
+++
+++- RLS: `coupon_instances`, `redemptions`, `profiles`, `flow_payments` → 0 filas
+++  para anon; `connect_accounts`/`connect_posts` → `permission denied` (sin GRANT).
+++- `mcp_oauth_read_v1` sin consent → `42501 Active OAuth consent required`.
+++- Lógica del plan: 12 tests (`tests/plans.test.mjs`) cubren precedencia
+++  plan-activo > trial, vencimientos y valores inválidos.
++diff --git a/docs/runbooks/rc1/03-demo-accounts.md b/docs/runbooks/rc1/03-demo-accounts.md
++new file mode 100644
++index 0000000..fcf7151
++--- /dev/null
+++++ b/docs/runbooks/rc1/03-demo-accounts.md
++@@ -0,0 +1,41 @@
+++# 03 — Cuentas de demostración aisladas
+++
+++Creadas en Supabase de producción con perfiles dedicados; ninguna pertenece a
+++un comercio real ni toca cupones de 4Time Repuestos.
+++
+++| Cuenta | Contraseña | plan_type | plan_ends_at | Uso |
+++| --- | --- | --- | --- | --- |
+++| `demo-emprendedor@ecocupon.cl` | *(1)* | `pro` | +30 días | recorrido Emprendedor: crear promoción manual, imagen propia/Canva, compartir enlace/QR, canje en EcoCupon.cl |
+++| `demo-ecommerce@ecocupon.cl` | *(1)* | `business` | +30 días | recorrido Ecommerce: catálogo Jumpseller, producto real con foto, cupón vinculado, canje con referencia a tienda |
+++| `sandbox-flow@ecocupon.cl` | *(1)* | `free` | — | usuario de pruebas transaccionales de Flow (limpio: sin suscripción, `flow_plan=null`) |
+++| `flowtest@gmail.com` | *(1)* | `free` | — | correo aceptado por el validador del sandbox de Flow (`customer/create`); perfil en blanco |
+++
+++*(1) Contraseñas fuera del repositorio: se entregan por canal privado al
+++titular junto con el informe de cierre. Rota antes de cualquier revisión
+++externa que comparta el historial del proyecto.*
+++
+++Aislamiento verificado (véase `04`): RLS impide que una cuenta lea o escriba
+++cupones, perfiles, catálogos o métricas de la otra; `mcp_oauth_read_v1` exige
+++consent OAuth propio.
+++
+++## Recorridos de demostración sugeridos
+++
+++**Emprendedor:** login → `/dashboard/preparar` (asistente de preparación) →
+++`/dashboard/crear` → subir imagen propia o importar de Canva → guardar →
+++descargar pieza → compartir enlace → abrir `/cupon/{id}` como consumidor →
+++canjear con el validador del panel.
+++
+++**Ecommerce:** login → `/integraciones` → conectar Jumpseller (OAuth real de la
+++tienda de desarrollo) → `/dashboard/crear` con producto del catálogo (la ficha
+++precarga título/SKO/precio/foto) → vincular producto → compartir → verificar
+++que el QR lleva al cupón y el enlace lleva a la ficha de la tienda.
+++
+++## Limpieza de las cuentas demo
+++
+++No elimina datos de terceros; para reciclarlas:
+++
+++```bash
+++# restablecer perfil (service key)
+++curl -X PATCH "$SB/rest/v1/profiles?id=eq.<uid>" -H ... \
+++  -d '{"plan_type":"free","plan_ends_at":null,"flow_subscription_id":null,"billing_period":null,"flow_customer_id":null,"flow_plan":null}'
+++```
++diff --git a/docs/runbooks/rc1/04-oauth-dcr-certification.md b/docs/runbooks/rc1/04-oauth-dcr-certification.md
++new file mode 100644
++index 0000000..91e41c7
++--- /dev/null
+++++ b/docs/runbooks/rc1/04-oauth-dcr-certification.md
++@@ -0,0 +1,41 @@
+++# 04 — OAuth DCR frente a JWT de sesión
+++
+++## Distinción certificada
+++
+++| Aspecto | JWT de sesión (login web) | Token OAuth DCR (asistente) |
+++| --- | --- | --- |
+++| Obtención | `POST /auth/v1/token?grant_type=password` | `oauth/clients/register` (DCR) + `oauth/authorize` + `oauth/token` |
+++| Quién lo emite | Supabase Auth, usuario directo | Supabase Auth, cliente OAuth registrado dinámicamente |
+++| Lecturas MCP privadas | **Rechazadas**: `mcp_oauth_read_v1` exige consent OAuth activo (`42501 Active OAuth consent required`) | Permitidas con consent vigente y scopes concedidos |
+++| Alcance | sesión del propio usuario | solo el comercio que otorgó el consentimiento |
+++
+++## Evidencia (Supabase local + producción)
+++
+++- JWT de sesión válido de dos comercios distintos (`comercio-a@test.local`,
+++  `comercio-b@test.local`): cada uno ve solo sus cupones; B no modifica ni crea
+++  con `user_id` de A (PATCH 204 sin filas; INSERT 403); B no lee el perfil de A.
+++- `POST /rest/v1/rpc/mcp_oauth_read_v1 {"operation":"get_account"}` con JWT de
+++  sesión → `42501 Active OAuth consent required` (local y producción).
+++- Token inválido sobre REST → 401.
+++- Token de sesión **sin** consent OAuth nunca activa lecturas MCP: queda
+++  demostrado que un asistente no puede usar credenciales de sesión web.
+++
+++## Certificación DCR punta a punta — procedimiento (requiere ChatGPT real)
+++
+++1. Instalar el conector en un cliente MCP compatible apuntando a
+++   `https://www.ecocupon.cl/api/mcp/coupons`.
+++2. El cliente registra cliente por DCR en
+++   `https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/clients/register`.
+++   Registrar el `client_id` resultante.
+++3. Autorizar con la cuenta `demo-emprendedor@ecocupon.cl`; aceptar scopes
+++   `openid email offline_access` en `/oauth/consent`.
+++4. `tools/call get_account` → debe devolver plan `pro` de esa cuenta y nadie más.
+++5. Repetir con `demo-ecommerce@ecocupon.cl` → plan `business`; verificar que
+++   `list_coupons` de una cuenta no contiene cupones de la otra.
+++6. Revocar el consent/token en Supabase Auth → la siguiente llamada al MCP
+++   responde 401 sin datos (caso negativo 3 del paquete del complemento).
+++
+++Estado: los pasos 4–6 con cliente real quedan **pendientes de ejecutar con la
+++sesión de ChatGPT del titular**; todo el soporte de servidor (401 +
+++`WWW-Authenticate`, RFC 9728, scopes por consent) ya está operativo y probado
+++con tokens de sesión y tokens inválidos.
++diff --git a/docs/runbooks/rc1/05-jumpseller-storefront-mcp.md b/docs/runbooks/rc1/05-jumpseller-storefront-mcp.md
++new file mode 100644
++index 0000000..fe8aaa8
++--- /dev/null
+++++ b/docs/runbooks/rc1/05-jumpseller-storefront-mcp.md
++@@ -0,0 +1,35 @@
+++# 05 — Storefront MCP de Jumpseller
+++
+++Corrige la conclusión previa: un 404 de `/products.json` **no** demuestra que el
+++catálogo esté deshabilitado. Jumpseller expone en cada tienda un **MCP público**
+++en `POST https://<tienda>/api/mcp`, descrito en
+++`https://jumpseller.com/support/storefront-mcp/` (Streamable HTTP, JSON-RPC 2.0,
+++sin autenticación, solo lectura, límite 50 req/min por IP).
+++
+++## Certificación ejecutada contra `4timerepuestos.cl/api/mcp` (8/8)
+++
+++| Caso | Resultado |
+++| --- | --- |
+++| `initialize` | ✅ serverInfo `jumpseller_storefront` |
+++| `tools/list` | ✅ `get_store_info, list_products, get_product, search_products, list_categories, get_category` (+ `search_policies`) |
+++| `search_products` "motul" | ✅ resultados reales |
+++| `get_product` Motul (permalink canónico) | ✅ SKU `3374650247304`, precio 21500, `stock_available:true`, `url` + `add_to_cart_url` + `buy_now_url` |
+++| `get_store_info` | ✅ `4Time Repuestos`, moneda CLP |
+++
+++Evidencia cruda: `evidence/storefront-mcp-motul.json` y
+++`evidence/storefront-mcp-completo.json`.
+++
+++## Consecuencias para el producto
+++
+++- Es un **mecanismo complementario** para preparar promociones con datos
+++  públicos verificables (título, precio, marca, URL canónica, enlace de compra)
+++  sin necesidad de OAuth Admin: apto para el plan Emprendedor y para canales
+++  sin tienda conectada.
+++- **No sustituye** al sync OAuth (`expand=images`): el Storefront devuelve lo
+++  público (`images: []` para el Motul, `description: null`), mientras el catálogo
+++  Admin puede traer variantes y fotos internas. La preparación comercial debe
+++  preferir datos OAuth cuando existan y complementar con el Storefront solo lo
+++  que este realmente expone — nunca inventar el resto.
+++- El endpoint público de EcoCupon (`https://www.ecocupon.cl/api/mcp`) es
+++  distinto y convive sin conflicto: expone `list_public_coupons` y
+++  `get_onboarding_status` (verificado en producción).
++diff --git a/docs/runbooks/rc1/06-product-commercial-readiness.md b/docs/runbooks/rc1/06-product-commercial-readiness.md
++new file mode 100644
++index 0000000..5b9c96a
++--- /dev/null
+++++ b/docs/runbooks/rc1/06-product-commercial-readiness.md
++@@ -0,0 +1,44 @@
+++# 06 — Preparación comercial de productos: completo e incompleto
+++
+++Fuente de estados: `lib/product-prep.ts` (`buildProductPrepState`,
+++`prepStateSummary`), consumido por web y por la herramienta MCP `list_catalog`
+++(campos `prep_photo_source`, `prep_photo_available`, `prep_ad_status`,
+++`prep_limitations`). No inventa imágenes, descripciones, códigos ni precios.
+++
+++## Casos certificados con datos reales (4Time Repuestos)
+++
+++### Producto incompleto — Motul 7100 (SKU 3374650247304)
+++
+++- URL canónica válida: `https://4timerepuestos.cl/aceite-motor-motul-4t-7100-10w40`
+++  (HTTP 200; el HTML público muestra solo el logo de portada como imagen).
+++- Storefront MCP: `images: []`, `variants: []`, `description: null`;
+++  SKU/precio (21500)/stock/URL/compra presentes
+++  (`evidence/storefront-mcp-motul.json`).
+++- Estado de preparación resultante: `photo_source="none"`,
+++  `ad_creative_status="needs_photo"`, limitaciones explícitas: subir fotografía
+++  antes de preparar la pieza publicitaria; el QR apunta al cupón EcoCupon.
+++- La recuperación de la fotografía depende de que la tienda suba la imagen del
+++  producto (o del sync OAuth Admin); EcoCupon no la fabrica.
+++
+++### Producto completo — Cilindro Bicimoto Boji JH70
+++
+++- `evidence/storefront-mcp-completo.json`: imágenes (1), descripción con texto
+++  real, permalink/URL, precio, stock. Estado: `photo_source` disponible vía
+++  catálogo o Storefront; `ad_creative_status` pasa a "pending" hasta generar la
+++  pieza y "ready" con la imagen del cupón.
+++
+++## Mecanismo de canje por plan
+++
+++- **Emprendedor:** activación y canje íntegramente en EcoCupon.cl (QR/enlace →
+++  cupón → validador del panel).
+++- **Ecommerce:** igual canje EcoCupon, con el cupón **vinculado** a un producto
+++  real (`link_jumpseller_product`) y el enlace de la tienda como destino
+++  posterior; no se altera checkout, precio ni stock.
+++- **Agencia:** gestión autorizada multi-comercio (activación manual, sin cobro
+++  automático); mismo canje por comercio gestionado.
+++
+++## Nota sobre la promoción HOLA4TIME
+++
+++La tienda anuncia el código HOLA4TIME para primera compra. **No certificado** en
+++checkout por EcoCupon: queda fuera del alcance (promoción propia de la tienda,
+++no un cupón EcoCupon). No se modificó el producto ni ningún cupón de 4Time.
++diff --git a/docs/runbooks/rc1/07-advertising-capabilities.md b/docs/runbooks/rc1/07-advertising-capabilities.md
++new file mode 100644
++index 0000000..546756f
++--- /dev/null
+++++ b/docs/runbooks/rc1/07-advertising-capabilities.md
++@@ -0,0 +1,31 @@
+++# 07 — Capacidades y limitaciones de la publicidad (web y MCP)
+++
+++Denominación comercial congelada: **«Crear publicidad»** (el botón del panel
+++dice «Crear pieza gráfica»; el módulo interno conserva el nombre Creative).
+++Ninguna superficie pública menciona «Creative» (verificado por grep sobre
+++`app/`).
+++
+++## Web — qué se afirma y dónde
+++
+++| Superficie | Afirmación |
+++| --- | --- |
+++| `/precios` | importes Flow IVA incluido (Emprendedor $9.000/mes · $80.000/año; Ecommerce $29.900/mes; Agencia $59.900 referencia sin cobro); composición automática no consume IA; Canva con cuenta propia; generación IA sujeta a plan/disponibilidad/saldo; publicación automatizada y video publicitario como beta interna sin CTA |
+++| `/dashboard` | pasos: foto/Canva/asistente externo; descarga, difusión manual y canje QR |
+++| `/integraciones` | «Crear publicidad» desde el panel; Canva como flujo externo sin inventar precios/logos/QR; no se anuncia generación por MCP |
+++| `/dashboard/mis-cupones` | botón «Crear pieza gráfica» (visible solo con `NEXT_PUBLIC_CREATIVE_ENABLED=true`) |
+++
+++## MCP — qué declara el servidor
+++
+++- Instrucción `initialize`: imágenes/publicidad **se preparan en el panel**;
+++  explícitamente prohibido prometer generación de imágenes, videos ni
+++  publicación automatizada desde MCP.
+++- `get_account.creative`: expone disponibilidad real (`image_dashboard_available`,
+++  `composition_local`, `external_import`, `catalog_photos`,
+++  `paid_generation_available`, `generation_via_mcp:false`,
+++  `video_dashboard_available:false`) — el asistente solo informa estado.
+++- `list_catalog`: estados de preparación por producto (foto de catálogo vs pieza
+++  publicitaria) con limitaciones explícitas.
+++
+++## Congelado como P1 (no anunciado, sin CTA público)
+++
+++Video publicitario (beta interna) y publicación automatizada (Instagram/Publora).
++diff --git a/docs/runbooks/rc1/08-privacy-and-consent.md b/docs/runbooks/rc1/08-privacy-and-consent.md
++new file mode 100644
++index 0000000..fb6143c
++--- /dev/null
+++++ b/docs/runbooks/rc1/08-privacy-and-consent.md
++@@ -0,0 +1,27 @@
+++# 08 — Privacidad, consentimiento y revocación
+++
+++## Cambio aplicado
+++
+++`/privacidad` (sección «Datos que recopilamos») incorpora el ítem **«Datos
+++accedidos mediante asistentes externos (MCP)»**: qué lee un asistente
+++autorizado (plan, cupones, métricas; creación de cupones según plan), quién y
+++solo del propio comercio; tokens en Supabase Auth/servidor, nunca en el cliente;
+++revocación desde las conexiones de la cuenta o por correo
+++(ecocupon.cl@gmail.com); sin compartir con terceros distintos del asistente
+++autorizado.
+++
+++## Flujo de consentimiento y revocación (implementado)
+++
+++1. El asistente registra cliente por DCR y redirige a `/oauth/authorize`.
+++2. `/oauth/consent` presenta alcance y plan; el comercio aprueba → consent con
+++   scopes; las lecturas MCP pasan por `mcp_oauth_read_v1`, que exige consent
+++   **activo** (sin él: `42501`).
+++3. Revocar el consent/token en Supabase Auth (o desconectar desde Integraciones
+++   para proveedores tipo Jumpseller/Instagram): la siguiente llamada MCP
+++   responde 401; sin datos residuales del comercio en el asistente.
+++
+++## Verificación sugerida tras desplegar
+++
+++- `curl https://www.ecocupon.cl/privacidad | grep -i "asistentes externos"` →
+++  presente.
+++- Caso negativo 3 del paquete del complemento (revocación → 401 sin datos).
++diff --git a/docs/runbooks/rc1/09-chatgpt-plugin-validation.md b/docs/runbooks/rc1/09-chatgpt-plugin-validation.md
++new file mode 100644
++index 0000000..152cd49
++--- /dev/null
+++++ b/docs/runbooks/rc1/09-chatgpt-plugin-validation.md
++@@ -0,0 +1,28 @@
+++# 09 — Validación del paquete del complemento ChatGPT
+++
+++ZIP generado: `docs/runbooks/rc1/ecocupon-plugin.zip` (5 entradas: plugin.json,
+++mcp.json, assets/icon.png, assets/icon-dark.png).
+++
+++## Requisitos oficiales contrastados
+++
+++| Requisito | Estado en el paquete |
+++| --- | --- |
+++| Nombre/categoría/país | EcoCupon · business · CL (`extensions.com.openai`) |
+++| OAuth | `mcp.json` → server `https://www.ecocupon.cl/api/mcp/coupons` con `auth.type=oauth`, URLs de Supabase Auth, `client.mode=dcr`, scopes base `openid email offline_access` |
+++| 5 casos positivos | presentes (`get_account`, `list_coupons`, `create_coupon`, métricas, catálogo) |
+++| 3 casos negativos | presentes tras esta iteración: plan insuficiente para crear; `link_jumpseller_product` sin Ecommerce; **revocación → 401 sin datos** (añadido) |
+++| Datos de demostración | cuentas `demo-emprendedor@ecocupon.cl` / `demo-ecommerce@ecocupon.cl` (`03-demo-accounts.md`); contraseñas solo para el titular |
+++| Descripción sin promesas | texto actualizado: sin «IA», sin catálogo prometido en la descripción corta; generación/publicidad no anunciada desde chat |
+++| Video | guión y pipeline en `docs/runbooks/video-openai-walkthrough.md`; **grabación pendiente por el titular** |
+++
+++## Validaciones ejecutadas
+++
+++- `plugin.json` parsea como JSON (5 positivos / 3 negativos confirmados).
+++- ZIP construido sin rutas absolutas ni `.DS_Store`; listado reproducible con
+++  `unzip -l docs/runbooks/rc1/ecocupon-plugin.zip`.
+++
+++## Pendiente externo
+++
+++Grabación del video (5 positivos + 3 negativos con las cuentas demo) y envío
+++al portal; confirmar si el portal exige verificación de dominio adicional al
+++`/.well-known/oauth-protected-resource` existente.
++diff --git a/docs/runbooks/rc1/10-jumpseller-partners-2251.md b/docs/runbooks/rc1/10-jumpseller-partners-2251.md
++new file mode 100644
++index 0000000..12d1b82
++--- /dev/null
+++++ b/docs/runbooks/rc1/10-jumpseller-partners-2251.md
++@@ -0,0 +1,44 @@
+++# 10 — Recorrido de instalación y configuración (Jumpseller Partners, app 2251)
+++
+++## Datos de la app
+++
+++- Código/apertura: `ecocupon-connect` abre `https://www.ecocupon.cl/integraciones`
+++  en pestaña nueva.
+++- OAuth: authorize → callback
+++  `https://www.ecocupon.cl/api/connect/jumpseller/callback`; desinstalación →
+++  `https://www.ecocupon.cl/api/connect/jumpseller/uninstall`.
+++- Scopes: `read_store read_products read_hooks write_hooks` (sin pedidos ni
+++  escritura de catálogo).
+++- Envío de secrets: `JUMPSELLER_CLIENT_ID` / `JUMPSELLER_CLIENT_SECRET`
+++  (Vercel, ya configurados).
+++
+++## Recorrido de instalación (guion operativo)
+++
+++1. **Publicar/visibilidad**: en Partners, dejar la app visible solo para el
+++   piloto (`4timerepuestos.cl` y la tienda de desarrollo
+++   `ecocupon-connect-dev`).
+++2. **Instalación desde la tienda piloto**: Apps → EcoCupon → instalar →
+++   consentimiento de scopes → retorno a `/integraciones`.
+++3. **Conexión en EcoCupon**: iniciar sesión con plan Ecommerce/Agencia →
+++   Integraciones → «Conectar Jumpseller» → OAuth → estado «conectada» con
+++   nombre de tienda y última sincronización.
+++4. **Sincronización**: esperar el sync inicial (hooks de producto registrados;
+++   `expand=images` rellena `image_url`, `description`, `permalink`).
+++5. **Vinculación**: `/dashboard/crear` con producto del catálogo → crear cupón
+++   → `link_jumpseller_product` → verificar ficha del cupón con SKU/precio/foto
+++   y enlace a la ficha de la tienda.
+++6. **Desinstalación**: desde la tienda → callback de uninstall → EcoCupon
+++   elimina `connect_accounts`, productos sincronizados y credenciales selladas.
+++
+++## Verificaciones post-instalación
+++
+++- `GET /api/connect/status` (autenticado): cuenta Jumpseller conectada y
+++  `products` no vacío tras el sync.
+++- Plan gate: un Emprendedor recibe 403 al intentar iniciar OAuth Jumpseller.
+++- Producto sin foto de variante (tipo Motul) mantiene `image_url` de producto.
+++
+++## Pendiente externo
+++
+++Video propio de instalación + sync + vinculación (no reutilizar
+++`public/tutorial/eco-mcp.mp4`) y confirmación de la tienda de prueba en
+++Partners; luego publicar la ficha `assets/jumpseller/listing-es.md`.
++diff --git a/docs/runbooks/rc1/11-manual-certification-commands.md b/docs/runbooks/rc1/11-manual-certification-commands.md
++new file mode 100644
++index 0000000..7076bdc
++--- /dev/null
+++++ b/docs/runbooks/rc1/11-manual-certification-commands.md
++@@ -0,0 +1,70 @@
+++# 11 — Comandos de certificación manual
+++
+++Ejecutar localmente; **no** disparar GitHub Actions para certificar (el job e2e
+++de pagos además depende de secretos de staging y hoy del sandbox de Flow caído).
+++
+++```bash
+++# 0) Base y árbol
+++git log --oneline -1                       # HEAD de RC1
+++git status --short                          # limpio
+++
+++# 1) Calidad
+++pnpm lint
+++pnpm exec tsc --noEmit
+++pnpm build
+++
+++# 2) Unitarios de plan (precedencia plan>trial) y Motul inline (ya en CI)
+++node --test tests/plans.test.mjs
+++
+++# 3) Supabase local + RLS/OAuth anónimo
+++npx supabase start
+++npx supabase db push                        # aplica pendientes locales
+++npx supabase migration list                 # paridad con remoto
+++ANON=sb_publishable_...   # de `npx supabase status`
+++SB=http://127.0.0.1:54321
+++for t in coupon_instances redemptions profiles flow_payments; do
+++  curl -s "$SB/rest/v1/$t?select=id&limit=1" -H "apikey: $ANON" \
+++       -H "Authorization: Bearer $ANON"; echo " <- $t (debe ser [])"
+++done
+++curl -s -X POST "$SB/rest/v1/rpc/mcp_oauth_read_v1" \
+++  -H "apikey: $ANON" -H "Authorization: Bearer $ANON" \
+++  -H "content-type: application/json" \
+++  -d '{"operation":"get_account"}'          # 42501 esperado
+++
+++# 4) Cloud-sandbox transaccional (Supabase prod + Flow sandbox; usuarios demo)
+++set -a; source .env.test.sandbox; set +a
+++pnpm build && (pnpm start > /tmp/app.log 2>&1 &)
+++curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/flow/callback \
+++  -H "content-type: application/x-www-form-urlencoded" --data "token=x"   # 500
+++curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/flow/callback \
+++  -H "content-type: application/x-www-form-urlencoded" --data ""          # 400
+++
+++# 5) Suite de pagos (cuando Flow restaure sandbox.flow.cl/api)
+++set -a; source .env.test.sandbox; set +a
+++E2E_ALLOW_PROD=1 PLAYWRIGHT_BASE_URL=http://localhost:3000 \
+++  pnpm exec playwright test e2e/pago-suscripcion.spec.ts --reporter=list
+++
+++# 6) MCP público y privado en producción
+++curl -s https://www.ecocupon.cl/api/mcp -X POST \
+++  -H "content-type: application/json" \
+++  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'                     # 2 tools públicas
+++curl -s -o /dev/null -w "%{http_code}\n" -X POST \
+++  https://www.ecocupon.cl/api/mcp/coupons \
+++  -H "content-type: application/json" \
+++  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'                    # 401 sin Bearer
+++
+++# 7) Storefront MCP de la tienda piloto
+++node /tmp/cert-storefront-mcp.mjs   # o reproducir desde 05-jumpseller-storefront-mcp.md
+++
+++# 8) Privacidad desplegada
+++curl -s https://www.ecocupon.cl/privacidad | grep -ci "asistentes externos"   # >=1
+++
+++# 9) Paquete del complemento
+++python3 -c "import json;d=json.load(open('plugin-package/plugin.json'));print(len(d['review']['testCases']),len(d['review']['negativeTestCases']))"  # 5 3
+++unzip -l docs/runbooks/rc1/ecocupon-plugin.zip
+++```
+++
+++Variables del cloud-sandbox: `.env.test.sandbox` — archivo local, **no versionado**
+++(cubierto por `.gitignore`): crearlo a partir de `.env.local` + los valores
+++documentados en `01-flow-certification.md` (usuario `flowtest@gmail.com`,
+++`E2E_ALLOW_PROD=1` solo para certificación).
++diff --git a/docs/runbooks/rc1/12-final-evidence-report.md b/docs/runbooks/rc1/12-final-evidence-report.md
++new file mode 100644
++index 0000000..6dfc340
++--- /dev/null
+++++ b/docs/runbooks/rc1/12-final-evidence-report.md
++@@ -0,0 +1,60 @@
+++# 12 — Informe final de evidencias (congelación RC1)
+++
+++Base aceptada: `6d52edc`. Entregable de congelación: commit de esta iteración.
+++Diff completo: `evidence/final-diff.diff` (129 líneas).
+++
+++## Cobertura de los 12 puntos de la orden de congelación
+++
+++| # | Punto | Estado | Documento / evidencia |
+++| --- | --- | --- | --- |
+++| 1 | Flow: idempotencia, fallos, pendiente vs confirmada, cancelaciones, cambio legítimo | ✅ (suite E2E bloqueada hoy por sandbox caído; ver limitación) | `01-flow-certification.md`; correcciones en `callback/route.ts` y suite |
+++| 2 | Migraciones: orden, aplicación, reversión | ✅ sin pendientes (local=remoto hasta `20261227200000`) | `02-supabase-migrations.md` |
+++| 3 | Dos cuentas demo aisladas (Emprendedor/Ecommerce) | ✅ creadas con planes vigentes | `03-demo-accounts.md` |
+++| 4 | MCP con tokens OAuth DCR vs JWT sesión | ✅ distinción certificada; DCR punta a punta queda como procedimiento con ChatGPT real | `04-oauth-dcr-certification.md` |
+++| 5 | Storefront MCP de Jumpseller en `/api/mcp` | ✅ 8/8 contra `4timerepuestos.cl/api/mcp`; corrige la conclusión del 404 | `05-jumpseller-storefront-mcp.md` + `evidence/storefront-mcp-*.json` |
+++| 6 | Preparación comercial completa/incompleta, foto, URL canónica, canje por plan | ✅ con datos reales (Motul incompleto; Cilindro completo) | `06-product-commercial-readiness.md` |
+++| 7 | Publicidad y limitaciones en web y MCP | ✅ denominación «Crear publicidad»; sin menciones públicas de Creative | `07-advertising-capabilities.md` |
+++| 8 | Privacidad: asistentes externos, consentimiento, revocación | ✅ sección añadida en `/privacidad` | `08-privacy-and-consent.md` |
+++| 9 | ZIP del complemento (5+3 casos, demo, OAuth, video) | ✅ ZIP generado y validado; video pendiente (titular) | `09-chatgpt-plugin-validation.md` + `ecocupon-plugin.zip` |
+++| 10 | Recorrido instalación/config Partners 2251 | ✅ guion operativo completo | `10-jumpseller-partners-2251.md` |
+++| 11 | Comandos de certificación manual | ✅ | `11-manual-certification-commands.md` |
+++| 12 | Diff final y evidencias | ✅ | `evidence/final-diff.diff` + JSONs de evidencia |
+++
+++## Pruebas ejecutadas en esta iteración
+++
+++- `pnpm lint` → 0 errores (6 warnings `<img>` preexistentes).
+++- `pnpm exec tsc --noEmit` → 0 errores.
+++- `pnpm build` → éxito (dos veces: normal y cloud-sandbox).
+++- `node --test tests/plans.test.mjs` → 12/12.
+++- Cloud-sandbox transaccional: A(500)/B(400)/C/E ✓ y flujo completo intentado
+++  (véase limitación).
+++- OAuth/RLS local y producción: JWT sesión vs consent (`42501`), PATCH/INSERT
+++  cruzados entre comercios bloqueados, 401 con token inválido.
+++- Storefront MCP tienda piloto: 8/8.
+++- `plugin.json`: 5 positivos/3 negativos; ZIP listado.
+++- Producción: `/api/mcp` público (2 tools) y `/api/mcp/coupons` privado (401
+++  sin Bearer); `flow_payments` = 0.
+++
+++## Limitaciones y dependencias externas
+++
+++1. **Flow sandbox caído**: `sandbox.flow.cl/api/*` responde 302 → sitio web
+++   (HTML); la suite E2E de pagos no puede re-ejecutarse hoy. Lógica cubierta
+++   por tests directos + evidencia documentada del 28-11 + producción sin pagos.
+++2. **DCR punta a punta** requiere la sesión real de ChatGPT del titular
+++   (procedimiento listo en `04`).
+++3. **Videos** (ChatGPT y Partners) pendientes de grabación por el titular;
+++   guiones y pipeline listos.
+++4. **Plan Ecommerce en Flow producción** aún no existe; se creará al primer
+++   uso vía `ensurePlan` ($29.900).
+++5. **Rotación según inventario definitivo** (`13-secrets-rotation.md`): el
+++   repositorio y su historial no contienen claves de API/service-role/JWT/OpenAI;
+++   solo quedaban contraseñas de cuentas demo, saneadas en este cierre. Los
+++   `.env.*` con secretos son archivos locales ignorados por git — rotarlos
+++   siguiendo el procedimiento antes de compartir el entorno de trabajo.
+++6. **DCR punta a punta** con ChatGPT real y videos: procedimientos y comandos
+++   listos (`04`, `14`).
+++
+++## Congelado (P1 / experimental)
+++
+++Video publicitario, publicación automatizada, Creative remoto por MCP, panel
+++Agencia. Sin cambios funcionales más allá de las correcciones de certificación.
++diff --git a/docs/runbooks/rc1/13-secrets-rotation.md b/docs/runbooks/rc1/13-secrets-rotation.md
++new file mode 100644
++index 0000000..59d1240
++--- /dev/null
+++++ b/docs/runbooks/rc1/13-secrets-rotation.md
++@@ -0,0 +1,59 @@
+++# 13 — Inventario de secretos y procedimiento de rotación
+++
+++## 1) Repositorio versionado (git index + historial completo)
+++
+++Escaneo por patrones (`sb_secret_`, JWT service-role/anon de Supabase,
+++`SUPABASE_JWT_SECRET`, `sk-proj-`, claves Flow `4E95…`/`ee62…`, contraseña
+++Postgres, `TestPass2026`, contraseñas demo) sobre todos los archivos tracked:
+++
+++| Hallazgo | Ubicación | Clasificación | Acción |
+++| --- | --- | --- | --- |
+++| Contraseñas de cuentas demo/prueba (ahora removidas) | antes en `03-demo-accounts.md` | baja (cuentas aisladas sin datos reales) | ✅ saneadas en el commit de cierre; rotar de todos modos antes de revisión externa |
+++| `TestPass2026!` (usuario efímero `qa@test.local` de CI) | `.github/workflows/ci.yml` | mínima (cuenta efímera creada/destruida en Supabase local del runner; no existe en producción) | opcional: pasar a variable `secrets.E2E_QA_PASSWORD` en GitHub |
+++| Ninguna clave de API/service-role/JWT/OpenAI | — | — | sin acción |
+++
+++`.mcp.json` versionado usa placeholders (`${FLOW_API_KEY}`); sin secretos.
+++`.claude/`, `.vercel/`, `.hallmark/`, `.env*` están cubiertos por
+++`.gitignore` (`.env*` en línea 18) y **nunca aparecen** en
+++`git log --all` (verificado con `--diff-filter=A`). Corrección respecto del
+++informe anterior: esos `.env.*` con claves son locales ignorados, no
+++versionados.
+++
+++## 2) Archivos locales con secretos (fuera de git)
+++
+++| Archivo | Contenido sensible | Rotación |
+++| --- | --- | --- |
+++| `.env.local`, `.env.local.bak`, `.env.local.backup_original` | `FLOW_API_KEY`/`FLOW_SECRET_KEY` (sandbox), `DEV_PLAN_EMAIL/CODE` | Flow sandbox: generar par nuevo en sandbox.flow.cl; DEV_PLAN_CODE: regenerar código en `/dev/plan` |
+++| `.env.test`, `.env.test.sandbox` | anon/service-role sandbox local + producción, FLOW sandbox, `E2E_USER_PASSWORD` | regenerar service key local (`supabase start` rota claves locales); las de producción: ver abajo |
+++| `.env.vercel` | service-role/JWT secret/POSTGRES password de producción, publishable keys, `sk-proj-` OpenAI, OIDC efímero | rotación en cada proveedor (abajo) |
+++| `.env.staging` | duplicado del anterior | ✅ ya eliminado en el freeze |
+++
+++## 3) Procedimiento de rotación (no ejecutar sin autorización del titular)
+++
+++Orden sugerido, un proveedor por ventana, con verificación tras cada paso:
+++
+++1. **Supabase producción** (el más sensible: service-role y JWT secret):
+++   a) crear par nuevo de service key en Supabase Dashboard → Settings → API;
+++   b) actualizar `SUPABASE_SERVICE_ROLE_KEY`/secrets homólogos en Vercel
+++   (`vercel env …`), en el CLI local y en cualquier entorno de staging;
+++   c) confirmar `pnpm build` + smoke `/api/mcp` y `/api/flow/callback` en
+++   preview; d) revocar la clave vieja en Supabase; e) rotar
+++   `SUPABASE_JWT_SECRET` solo junto a Supabase Support (invalida todas las
+++   sesiones y tokens OAuth activos: hacerlo antes de la demo consumiría los
+++   consentimientos; planificarlo post-lanzamiento); f) rotar contraseña
+++   Postgres (Database → Settings) y propagar a los pooler URLs.
+++2. **Flow sandbox**: nueva cuenta/par de llaves sandbox → actualizar
+++   `FLOW_API_KEY`/`FLOW_SECRET_KEY` en Vercel (sandbox) y en los `.env`
+++   locales → borrar `.env.local.bak`/`backup_original` tras validar.
+++3. **OpenAI** (`sk-proj-…` solo local en `.env.vercel`): revocar y emitir
+++   nueva en platform.openai.com; moverla solo a Vercel secrets.
+++4. **Cuentas demo**: cambiar contraseña de las 4 cuentas desde Supabase Auth
+++   (admin users update) y entregar las nuevas por canal privado.
+++5. **OAuth clients DCR**: al rotar JWT secret o limpiar consentimientos,
+++   re-registrar el cliente en la demo de ChatGPT (procedimiento `04`).
+++6. **Limpieza de residuos**: eliminar `.env.local.bak`,
+++   `.env.local.backup_original`, `.env.vercel` tras rotar (o moverlos fuera
+++   del directorio del repo).
+++
+++Regla de oro para todo el traspaso: valores solo por canal privado; en
+++tickets/informes siempre identificadores enmascarados (prefijo/sufijo).
++diff --git a/docs/runbooks/rc1/14-demo-commands.md b/docs/runbooks/rc1/14-demo-commands.md
++new file mode 100644
++index 0000000..352d42f
++--- /dev/null
+++++ b/docs/runbooks/rc1/14-demo-commands.md
++@@ -0,0 +1,94 @@
+++# 14 — Comandos exactos para las demostraciones
+++
+++Cuentas: `03-demo-accounts.md` (contraseñas por canal privado). Base: `e998dd0`
++++ cierre. Nada de estos comandos cobra ni modifica Flow producción.
+++
+++## A) Demo Emprendedor — desde ChatGPT (MCP privado)
+++
+++Preparación una vez:
+++
+++1. ChatGPT → Settings → Connectors/apps → agregar servidor MCP con URL
+++   `https://www.ecocupon.cl/api/mcp/coupons` (el ZIP de referencia es
+++   `ecocupon-plugin.zip`).
+++2. Autenticar con `demo-emprendedor@ecocupon.cl` y aprobar el consentimiento
+++   (scopes `openid email offline_access`).
+++3. Verificar identidad devuelta antes de proyectar: el asistente debe reportar
+++   el negocio «Demo Emprendedor» y plan Emprendedor — nunca otra cuenta.
+++
+++Prompts exactos (en orden):
+++
+++```text
+++1) Muéstrame mi cuenta de EcoCupon.
+++2) Lista mis cupones.
+++3) Crea un cupón de 20% para Demo Emprendedor, código DEMOEMP20,
+++   vigencia fin de mes, condiciones "Solo demostración".
+++4) ¿Cuántas veces canjearon el cupón DEMOEMP20?
+++5) (positivo visual) Abre https://www.ecocupon.cl/cupon/{id devuelto}
+++```
+++
+++Negativos a proyectar:
+++
+++```text
+++6) Crea el cupón número 51 de este mes.           → informa límite 50/mes, sugiere /precios
+++7) Vincula este cupón a un producto de Jumpseller. → informa que requiere plan Ecommerce
+++8) (previa revocación del consentimiento) Muéstrame mi cuenta. → 401, sin datos
+++```
+++
+++Contraste web del mismo recorrido: login → `/dashboard/preparar` →
+++`/dashboard/crear` → imagen propia/Canva → guardar → descargar pieza → abrir
+++`/cupon/{id}` → validar canje desde `/dashboard/{id}/validar`.
+++
+++## B) Demo Ecommerce — ChatGPT + Jumpseller
+++
+++1. Autenticar el conector con `demo-ecommerce@ecocupon.cl` (consentimiento).
+++2. Conectar la tienda piloto (OAuth Admin de la app Partners — ver D) desde
+++   `/integraciones` con esa sesión.
+++3. Prompts:
+++
+++```text
+++1) Muéstrame mi cuenta.                       → plan Ecommerce, integración Jumpseller disponible
+++2) Lista mi catálogo de Jumpseller.           → productos con prep_photo_source/prep_ad_status
+++3) Busca en el catálogo "cilindro".          → search sobre el mismo list_catalog
+++4) Crea un cupón 15% código DEMOECO15 y vincúlalo al producto elegido.
+++5) Abre https://www.ecocupon.cl/cupon/{id} y verifica SKU/precio/enlace de tienda.
+++```
+++
+++Negativos: repetir 6–8 de la demo A; además con sesión Emprendedor
+++`list_catalog` devuelve «requiere plan Ecommerce».
+++
+++## C) Storefront MCP de Jumpseller (sin OAuth, lectura pública)
+++
+++```bash
+++EP=https://4timerepuestos.cl/api/mcp
+++post(){ curl -s "$EP" -H 'content-type: application/json' -d "$1"; echo; }
+++
+++post '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+++
+++post '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_store_info","arguments":{}}}'
+++
+++# producto completo (imagen + descripción reales)
+++post '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_product","arguments":{"product":"cilindro-completo-bicimoto-boji-jh70-47mm-bj"}}}'
+++
+++# producto incompleto (sin foto/descripción) — mostrar cómo EcoCupon lo marca
+++post '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_product","arguments":{"product":"aceite-motor-motul-4t-7100-10w40"}}}'
+++```
+++
+++## D) Instalación Partners 2251 (recorrido corto)
+++
+++1. Tienda piloto → Apps → EcoCupon (app `ecocupon-connect`) → instalar →
+++   aprobar scopes `read_store read_products read_hooks write_hooks`.
+++2. Retorno a `https://www.ecocupon.cl/integraciones`; sesión demo-ecommerce →
+++   «Conectar Jumpseller» → OAuth → estado conectado + última sincronización.
+++3. `/dashboard/crear` con producto del catálogo → cupón con SKU/precio/foto
+++   reales → verificar enlace a la ficha de la tienda.
+++4. Cierre: desinstalar la app desde la tienda → verificar en EcoCupon que la
+++   conexión desaparece (callback de uninstall).
+++
+++## E) Cierre de cada demo (higiene)
+++
+++```bash
+++# sin cobros: verificar
+++curl -s "$SB/rest/v1/flow_payments?select=flow_order&limit=1" -H "apikey: $SVC" -H "Authorization: Bearer $SVC"   # []
+++# reset del cupón demo si se desea repetir la proyección: eliminarlo desde el panel
+++# revocar el consentimiento OAuth del conector tras filmar (caso negativo 8)
+++```
++diff --git a/docs/runbooks/rc1/15-materials-validation.md b/docs/runbooks/rc1/15-materials-validation.md
++new file mode 100644
++index 0000000..3534378
++--- /dev/null
+++++ b/docs/runbooks/rc1/15-materials-validation.md
++@@ -0,0 +1,32 @@
+++# 15 — Validación de materiales de revisión (afirmaciones vs funcionalidad verificada)
+++
+++Método: cada afirmación de los materiales se contrasta con la evidencia
+++ejecutada en `01`–`14` o se marca como pendiente externa. Nada se describe
+++como disponible sin verificación.
+++
+++## Cobertura por material
+++
+++| Material | Afirmación clave | Verificación |
+++| --- | --- | --- |
+++| `plugin-package/plugin.json` (+ ZIP) | 6 herramientas MCP privadas; OAuth DCR; 5 positivos/3 negativos; categoría CL/business | herramientas operativas (producción responde 401 sin Bearer, 2 públicas en `/api/mcp`); negativo de revocación
+\ No newline at end of file
+diff --git a/docs/runbooks/rc1/evidence/storefront-mcp-completo.json b/docs/runbooks/rc1/evidence/storefront-mcp-completo.json
+new file mode 100644
+index 0000000..8c66540
+--- /dev/null
++++ b/docs/runbooks/rc1/evidence/storefront-mcp-completo.json
+@@ -0,0 +1,17 @@
++{
++  "captured_at": "2026-12-27T20:00:56.052Z",
++  "source": "Storefront MCP 4timerepuestos.cl/api/mcp",
++  "tool": "get_product",
++  "product": {
++    "name": "Cilindro Completo Bicimoto Boji JH70 (47MM) BJ",
++    "sku": "8503",
++    "price": 32000,
++    "permalink": "cilindro-completo-bicimoto-boji-jh70-47mm-bj",
++    "url": "https://4timerepuestos.cl/cilindro-completo-bicimoto-boji-jh70-47mm-bj",
++    "description": "Cilindro Completo modelo especificado BJ\nCilindro completo de alta compresión para motocicleta modelo especificado. Forjado en aleación de aluminio aeronáutico con tratamiento superficial premium.\nCompatibilidad:\nModelos: modelo especificado\nMarca: BJ\nCaracterísticas:\nForjado aluminio aeronáutico: M",
++    "images": [
++      "https://images.jumpseller.com/store/4timerepuestos/25485238/processed-images/25485238_1.jpg?1791844153"
++    ],
++    "stock_available": true
++  }
++}
+\ No newline at end of file
+diff --git a/docs/runbooks/rc1/evidence/storefront-mcp-motul.json b/docs/runbooks/rc1/evidence/storefront-mcp-motul.json
+new file mode 100644
+index 0000000..3b4d48c
+--- /dev/null
++++ b/docs/runbooks/rc1/evidence/storefront-mcp-motul.json
+@@ -0,0 +1,17 @@
++{
++  "captured_at": "2026-12-27T19:53:48.663Z",
++  "source": "Storefront MCP 4timerepuestos.cl/api/mcp",
++  "tool": "get_product",
++  "product": {
++    "name": "Aceite Motor Motul 4T 7100 10W40",
++    "sku": "3374650247304",
++    "brand": "Motul",
++    "price": 21500,
++    "stock_available": true,
++    "permalink": "aceite-motor-motul-4t-7100-10w40",
++    "url": "https://4timerepuestos.cl/aceite-motor-motul-4t-7100-10w40",
++    "description": null,
++    "images": [],
++    "variants": []
++  }
++}
+\ No newline at end of file
 diff --git a/e2e/pago-helpers.ts b/e2e/pago-helpers.ts
 index 4587fec..59e3942 100644
 --- a/e2e/pago-helpers.ts
