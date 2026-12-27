@@ -23,7 +23,12 @@ begin
   case operation
     when 'get_account' then
       select to_jsonb(p) into payload from (
-        select plan_type, trial_ends_at, plan_ends_at, email, business_name
+        select plan_type, trial_ends_at, plan_ends_at, email, business_name,
+          public.effective_plan_for(owner_uid) as effective_plan,
+          (select count(*) from public.coupons c where c.user_id=owner_uid
+            and c.created_at>=date_trunc('month',now(),'America/Santiago')) as coupons_used_this_month,
+          (date_trunc('month',now() at time zone 'America/Santiago') + interval '1 month')
+            at time zone 'America/Santiago' as coupons_renews_at
         from public.profiles where id=owner_uid
       ) p;
     when 'list_coupons' then
