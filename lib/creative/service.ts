@@ -37,7 +37,7 @@ export async function creative(req:Request, path:string[]) {
   // CLI/MCP no lo envían), pero si llega un Origin ajeno se rechaza igualmente.
   if (post && !bearer && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
   if (post && bearer && originHeader !== null && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
-  const publicRead = !post && action==="public"
+  const publicRead = !post && ["public","cover-photo","cover-piece"].includes(action)
   let user = null
   if (!publicRead) {
     if (bearer) {
@@ -128,6 +128,42 @@ export async function creative(req:Request, path:string[]) {
     const normalized=await normalize(bytes,mime).catch(()=>
       fail(415,"Usa JPEG, PNG o WebP estático de hasta 24 MP"))
     return storePhoto(source,normalized,couponId)
+  }
+
+  // Publicar una foto o un diseño terminado como portada no genera ni consume créditos.
+  // La referencia de la oferta es la autorización pública; revocarla retira el acceso.
+  if (action === "cover-photo" || action === "cover-piece") {
+    const coverId = uuid(id)
+    let ownerId: string, couponId: string, objectPath: string
+    let offerHash: string | null = null
+    if (action === "cover-photo") {
+      const {data: photo} = await db.from("creative_photos").select("owner_id,coupon_id,path,source").eq("id",coverId).maybeSingle()
+      if (!photo || !["import","upload","catalog"].includes(photo.source)) fail(404)
+      ownerId = photo.owner_id; couponId = photo.coupon_id; objectPath = photo.path
+    } else {
+      const {data: piece} = await db.from("coupon_creatives").select("generation_id,path").eq("id",coverId).maybeSingle()
+      if (!piece) fail(404)
+      const {data: generation} = await db.from("creative_generations").select("owner_id,coupon_id,offer_hash,status").eq("id",piece.generation_id).maybeSingle()
+      if (!generation || generation.status !== "saved") fail(404)
+      ownerId = generation.owner_id; couponId = generation.coupon_id; objectPath = piece.path; offerHash = generation.offer_hash
+    }
+    if (post && (bearer || ownerId !== owner)) fail(403)
+    const offer = await coupon(couponId,ownerId)
+    const currentHash = fingerprint(offer)
+    const coverPath = "/api/creative/" + action + "/" + coverId + "/" + currentHash
+    if (!post && mode !== currentHash) fail(404)
+    if (!publishable(offer) || (offerHash && fingerprint(offer) !== offerHash) || !objectPath.startsWith(ownerId + "/")) fail(404)
+    if (post) {
+      requirePlan("pro","Las portadas requieren el plan Instagram o superior.")
+      const result = await db.from("coupons").update({generated_image_url:coverPath}).eq("id",couponId).eq("user_id",ownerId).eq("is_public",true).select("id").maybeSingle()
+      if (result.error || !result.data) fail(503)
+      return Response.json({url:coverPath})
+    }
+    const {data: current} = await db.from("coupons").select("generated_image_url").eq("id",couponId).eq("user_id",ownerId).maybeSingle()
+    if (current?.generated_image_url !== coverPath) fail(404)
+    const {data} = await storage.download(objectPath)
+    if (!data) fail(404)
+    return new Response(data,{headers:{"Content-Type":"image/png","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}})
   }
 
   if(action==="balance" && !post) {
@@ -234,6 +270,7 @@ export async function creative(req:Request, path:string[]) {
   if(action==="generations" && post && !id) {
     const body=await req.json().catch(()=>null)
     const photoId=body?.photoId
+    const accent = typeof body?.accent === "string" && /^#[0-9a-f]{6}$/i.test(body.accent) ? body.accent : "#18283c"
     const requestedMode:GenerationMode = body?.mode === "ai" ? "ai" : "compose"
     requirePlan("pro","Las piezas gráficas requieren el plan Instagram o superior.")
     if(requestedMode==="ai" && !aiConfigured)
@@ -255,10 +292,10 @@ export async function creative(req:Request, path:string[]) {
           // Composición automática: fondo local derivado de la propia foto.
           // Modalidad pagada: fondo generado por el proveedor existente.
           const base=requestedMode==="ai"
-            ? await aiBackground(job.id)
-            : await localBackground(product,height)
+            ? await aiBackground(job.id,accent)
+            : await localBackground(product,height,accent)
           const key=owner+"/"+job.id+"/"+format+".png"
-          await put(key,await render(offerForRender,product,base,height,SITE_URL))
+          await put(key,await render(offerForRender,product,base,height,SITE_URL,accent))
           pieces.push({generation_id:job.id,format,path:key})
         }
         if((await db.from("coupon_creatives").insert(pieces)).error) fail(503)

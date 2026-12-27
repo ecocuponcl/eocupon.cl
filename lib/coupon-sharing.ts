@@ -18,6 +18,7 @@ export function couponSharingData(coupon: CouponForSharing, origin: string, now 
     coupon.business_name + ". Ver y activar cupón: " + url
   const params = new URLSearchParams({
     v: "2",
+    coupon: coupon.id,
     title: coupon.title,
     business: coupon.business_name,
     code: coupon.coupon_code,

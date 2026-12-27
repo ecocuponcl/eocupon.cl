@@ -37,6 +37,8 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
   const [source, setSource] = useState<"upload" | "catalog" | "import">("upload")
   const [catalog, setCatalog] = useState<CatalogProduct[]>()
   const [productId, setProductId] = useState("")
+  const [accent, setAccent] = useState("#18283c")
+  const [coverNotice, setCoverNotice] = useState("")
   const [mode, setMode] = useState<"compose" | "ai">("compose")
   const job = useRef({ key: "", photo: "", id: "" })
   const current = view?.pieces[index]
@@ -81,19 +83,19 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
   }
 
   function reset() {
-    setView(undefined); setUrl(""); setFile(undefined); setProductId("")
+    setView(undefined); setUrl(""); setCoverNotice(""); setFile(undefined); setProductId("")
     job.current = { key: "", photo: "", id: "" }
   }
 
   async function generate() {
-    if (view) reset()
+    if (view) { setView(undefined); setUrl(""); job.current = { key: "", photo: "", id: "" } }
     const j = job.current
     j.key ||= crypto.randomUUID()
     j.photo ||= await pickPhoto()
     const result = await call("generations", {
       method: "POST",
       headers: { "Idempotency-Key": j.key, "Content-Type": "application/json" },
-      body: JSON.stringify({ photoId: j.photo, mode }),
+      body: JSON.stringify({ photoId: j.photo, mode, accent }),
     })
     j.id = result.id
     setBalance(old => old && { ...old, remaining: result.remaining })
@@ -157,7 +159,7 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
               <label className="flex flex-col gap-1 text-sm">
                 Producto del catálogo
                 <select className="border rounded px-2 py-1" value={productId} disabled={busy}
-                  onChange={e => setProductId(e.target.value)} aria-label="Producto del catálogo">
+                  onChange={e => {setProductId(e.target.value); setView(undefined); job.current = { key: "", photo: "", id: "" }}} aria-label="Producto del catálogo">
                   <option value="">{catalog ? "Selecciona un producto…" : "Cargando catálogo…"}</option>
                   {(catalog ?? []).map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
                 </select>
@@ -167,13 +169,22 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
           <fieldset className="flex flex-col gap-2" disabled={busy}>
             <legend className="text-sm font-medium">Modalidad</legend>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Modalidad de creación">
-              <Button size="sm" variant={mode === "compose" ? "default" : "outline"} onClick={() => setMode("compose")}>Composición automática</Button>
+              <Button size="sm" variant={mode === "compose" ? "default" : "outline"} onClick={() => {setMode("compose"); job.current = { key: "", photo: "", id: "" }; setView(undefined)}}>Composición automática</Button>
               <Button size="sm" variant={mode === "ai" ? "default" : "outline"} disabled={!balance?.ai_available}
-                onClick={() => setMode("ai")}>
+                onClick={() => {setMode("ai"); job.current = { key: "", photo: "", id: "" }; setView(undefined)}}>
                 Fondo con IA{balance?.ai_available ? " · 1 unidad" : " · no disponible"}
               </Button>
             </div>
           </fieldset>
+          <label className="flex items-center gap-3 rounded-md border p-3 text-sm">
+            <input type="color" aria-label="Color de marca" value={accent} disabled={busy} onChange={e => {setAccent(e.target.value); setView(undefined); job.current = { key: "", photo: "", id: "" }}} />
+            <span><strong>Color de tu negocio</strong><br />Elige el tono que corresponde a tu marca o tienda. La importación automática del color aún no está disponible.</span>
+          </label>
+          {source === "import" && file && <Button variant="outline" disabled={busy} onClick={() => run(async () => {
+            const photo = await pickPhoto()
+            await call("cover-photo/" + photo, {method:"POST"})
+            setCoverNotice("Portada publicada sin consumir créditos.")
+          })}>Usar mi diseño original como portada · sin créditos</Button>}
           <Button disabled={busy || !balance || !balance.remaining}
             onClick={() => run(generate)}>{busy ? "Procesando…" : view ? "Regenerar · 1 unidad" : "Crear pieza · 1 unidad"}</Button>
           {view && current && <>
@@ -187,6 +198,7 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
                 {view.saved ? "Guardado" : "Guardar los tres"}</Button>
               {view.live ? <a className="underline self-center" href={api + piece + "/download"} download>Descargar promoción</a> : <p>Borrador privado o vencido</p>}
               {view.live && view.saved && <>
+                <Button variant="outline" disabled={busy} onClick={() => run(async () => {await call("cover-piece/" + current.id,{method:"POST"});setCoverNotice("Portada publicada en la promoción.")})}>Usar como portada</Button>
                 <Button variant="outline" disabled={busy} onClick={() => run(async () => {
                   const link = (await call(piece + "/links", { method: "POST" })).url
                   setUrl(link)
@@ -199,6 +211,7 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
             </div>
             {url && <input aria-label="Enlace para compartir" readOnly value={url} onFocus={e => e.target.select()} />}
           </>}
+          {coverNotice && <p role="status">{coverNotice}</p>}
           {error && <p role="alert" className="text-destructive">{error}</p>}
         </TabsContent>
 

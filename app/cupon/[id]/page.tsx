@@ -10,7 +10,7 @@ import { breadcrumbJsonLd, couponJsonLd, pageMetadata } from "@/lib/seo"
 import { ArrowLeft, CalendarClock, Ticket } from "lucide-react"
 import { CouponShareButtons } from "@/components/coupon-share-buttons"
 import { LoyaltyCard } from "@/components/loyalty-card"
-import { couponArtworkUrl } from "@/lib/coupon-artwork-url"
+import { couponArtworkUrl, customArtwork, approvedCampaign } from "@/lib/coupon-artwork-url"
 import { CouponArtwork } from "@/components/coupon-artwork"
 import { CouponFormatProvider } from "@/components/coupon-format"
 import { EcoPage } from "@/components/eco-page"
@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const { data } = await (reader ?? supabase)
     .from("coupons")
-    .select("title, business_name, discount_percentage, coupon_code, logo_url")
+    .select("id,title, business_name, discount_percentage, coupon_code, logo_url, generated_image_url,is_public,expires_campaign_at")
     .eq("id", id)
     .maybeSingle()
 
@@ -60,6 +60,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // usamos SITE_URL para que funcione tanto en producción como en staging.
   const ogImageParams = new URLSearchParams({
     v: "2",
+    coupon: id,
     title: data.title,
     business: data.business_name,
     code: data.coupon_code,
@@ -67,7 +68,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     ...(data.logo_url ? { logo: data.logo_url } : {}),
     url: `${SITE_URL}/cupon/${id}`,
   })
-  const ogImageUrl = `${SITE_URL}/api/coupon-image?${ogImageParams.toString()}`
+  const ogImageUrl = new URL(customArtwork(data) ?? `/api/coupon-image?${ogImageParams.toString()}`, SITE_URL).toString()
 
   return pageMetadata({
     title,
@@ -103,7 +104,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
 
   const { data: coupon, error } = await (reader ?? supabase)
     .from("coupons")
-    .select("id, title, description, business_name, discount_percentage, coupon_code, generated_image_url, logo_url, is_public, conditions, expires_campaign_at, redemption_period, loyalty_goal, loyalty_prize")
+    .select("id, user_id, title, description, business_name, discount_percentage, coupon_code, generated_image_url, logo_url, is_public, conditions, expires_campaign_at, redemption_period, loyalty_goal, loyalty_prize")
     .eq("id", id)
     .maybeSingle()
 
@@ -128,6 +129,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   }
 
   type LinkedProduct = {
+    account_id: string
     title: string
     sku: string | null
     price: number | null
@@ -139,11 +141,15 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   if (reader) {
     const { data: offer } = await reader
       .from("connect_offers")
-      .select("connect_products(title, sku, price, discount_price, image_url, permalink)")
+      .select("connect_products(account_id, title, sku, price, discount_price, image_url, permalink)")
       .eq("coupon_id", id)
       .maybeSingle()
     const rawProduct = offer?.connect_products as unknown as LinkedProduct | LinkedProduct[] | null
-    linkedProduct = Array.isArray(rawProduct) ? (rawProduct[0] ?? null) : rawProduct
+    const candidate = Array.isArray(rawProduct) ? (rawProduct[0] ?? null) : rawProduct
+    if (candidate) {
+      const { data: account } = await reader.from("connect_accounts").select("id").eq("id", candidate.account_id).eq("owner_id", coupon.user_id).eq("provider", "jumpseller").maybeSingle()
+      if (account) linkedProduct = candidate
+    }
   }
 
   const isExpired =
@@ -156,6 +162,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   // funcione en local; el `url` del QR sí va absoluto.
   const imageParams = new URLSearchParams({
     v: "2",
+    coupon: coupon.id,
     title: coupon.title,
     business: coupon.business_name,
     code: coupon.coupon_code,
@@ -166,9 +173,12 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   const verticalParams = new URLSearchParams(imageParams)
   verticalParams.set("layout", "vertical")
 
+  const approved = approvedCampaign(coupon)
+  const custom = customArtwork(coupon)
+  const productPhoto = linkedProduct?.image_url && /^https:\/\/[^/]+\.jumpseller\.com\//i.test(linkedProduct.image_url) ? linkedProduct.image_url : null
   const images = {
     horizontal: couponArtworkUrl(coupon),
-    vertical: `/api/coupon-image?${verticalParams.toString()}`,
+    vertical: custom ?? `/api/coupon-image?${verticalParams.toString()}`,
   }
 
   const periodLabel: Record<string, string> = {
@@ -214,13 +224,14 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
 
           <article className="eco-coupon">
             <CouponFormatProvider defaultLayout="vertical">
-              <div className="eco-coupon__intro"><p>{coupon.business_name}</p><h1 className="eco-coupon__title">{coupon.title}</h1><p className="eco-coupon__offer">{coupon.discount_percentage}% de descuento</p>{!isExpired && <Link href={`/cupon/${coupon.id}/activar?visit=${visit}`} className="eco-btn eco-btn--primary">Activar mi cupón</Link>}</div>
-              <CouponArtwork
+              <div className="eco-coupon__intro"><p>{coupon.business_name}</p><h1 className="eco-coupon__title">{coupon.title}</h1><p className="eco-coupon__offer">{coupon.discount_percentage}% de descuento</p>{!isExpired && (approved ? <a href={approved.checkout} className="eco-btn eco-btn--primary" target="_blank" rel="noopener noreferrer">Ir a la tienda</a> : <Link href={`/cupon/${coupon.id}/activar?visit=${visit}`} className="eco-btn eco-btn--primary">Activar mi cupón</Link>)}</div>
+              {!custom && productPhoto && <div className="eco-coupon__media eco-coupon__media--original">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={productPhoto} alt={linkedProduct?.title ?? coupon.title} /></div>}
+              {custom && <CouponArtwork
                 alt={`Cupón de ${coupon.business_name}: ${coupon.title}`}
                 discount={coupon.discount_percentage}
                 isExpired={isExpired}
                 images={images}
-              />
+              />}
 
             <div className="eco-coupon__body">
               {coupon.description && <p className="eco-coupon__desc">{coupon.description}</p>}
@@ -285,7 +296,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                   {coupon.loyalty_goal ? "Código de la tarjeta" : "Código de descuento"}
                 </p>
                 <p className="eco-coupon__code-value">{coupon.coupon_code}</p>
-                <p className="eco-coupon__code-hint">Presenta este código al momento de tu compra</p>
+                <p className="eco-coupon__code-hint">{approved ? "Copia este código e ingrésalo al finalizar tu compra. La tienda valida el descuento y sus condiciones." : "Presenta este código al momento de tu compra"}</p>
               </div>
 
               {coupon.loyalty_goal ? (
@@ -308,7 +319,8 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                 </div>
               )}
 
-              {!isExpired && (
+              {!isExpired && approved && <div className="eco-activate"><p className="eco-activate__head">Compra online con tu descuento</p><p>1. Elige tus productos. 2. Ingresa {coupon.coupon_code} al pagar. 3. La tienda comprueba si corresponde el beneficio.</p><a href={approved.checkout} target="_blank" rel="noopener noreferrer" className="eco-btn eco-btn--primary">Comprar en la tienda</a></div>}
+              {!isExpired && !approved && (
                 <div className="eco-activate">
                   <p className="eco-activate__head">
                     <Ticket size={20} aria-hidden="true" />

@@ -1,5 +1,9 @@
 import { ImageResponse } from "next/og"
 import QRCode from "qrcode"
+import sharp from "sharp"
+import { join } from "node:path"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { approvedCampaign } from "@/lib/coupon-artwork-url"
 import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 
 // Genera la imagen del cupón de forma determinista y gratuita (sin IA externa).
@@ -36,6 +40,17 @@ async function toDataUrl(url: string | null): Promise<string | null> {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
 
+  const couponId = searchParams.get("coupon")
+  if (couponId === "58f8ebfc-9078-4fb1-886d-9923ef85f70b") {
+    const db = createAdminClient()
+    const {data} = db ? await db.from("coupons").select("id,title,business_name,coupon_code,discount_percentage,is_public,expires_campaign_at").eq("id",couponId).maybeSingle() : {data:null}
+    if (data && approvedCampaign(data)) {
+      try {
+        const bytes = await sharp(join(process.cwd(),"public","campaigns","4time-hola4time.webp")).png().toBuffer()
+        return new Response(new Uint8Array(bytes), {headers:{"Content-Type":"image/png","Cache-Control":"private, no-store"}})
+      } catch { /* fallback when image asset is unavailable */ }
+    }
+  }
   const title = (searchParams.get("title") || "Cupón de descuento").slice(0, 60)
   const business = (searchParams.get("business") || "").slice(0, 40)
   const code = (searchParams.get("code") || "DESCUENTO").slice(0, 20)
@@ -64,8 +79,8 @@ export async function GET(request: Request) {
 
   // Ticket RC1: no external image provider, no change to redemption or QR target.
   const ink = "#18283C"
-  const paper = "#FFF8EF"
-  const coral = "#F6A47B"
+  const paper = "#FFFFFF"
+  const coral = "#F2F4F6"
   const muted = "#516070"
   const rule = "#D7C9BC"
   const titleSize = title.length > 42 ? 30 : title.length > 26 ? 36 : 43

@@ -1258,3 +1258,11 @@ section.eco-pricing-offer { background: #f7f5ed; }
 .eco-coupon__code-label,.eco-coupon__code-hint,.eco-coupon .eco-activate__head svg { color:#73503b; }
 .eco-coupon .eco-seg button[aria-pressed="true"] { background:#18283c; color:#fff8ef; }
 .eco-coupon .eco-activate .eco-btn--primary { background:#18283c; border-color:#18283c; color:#fff8ef; }
+
+/* Promotional artwork is not a ticket. Preserve the original composition. */
+.eco-card__media--photo { background:#fff; aspect-ratio: 1; }
+.eco-card__media--photo img { width:100%; height:100%; object-fit:contain; }
+.eco-card__offer { display:flex; align-items:baseline; gap:.6rem; background:#f5f6f7; color:#18283c; padding:1.1rem 1.4rem; }
+.eco-card__offer strong { font-size:2.5rem; line-height:1; }
+.eco-coupon__media--original { background:#fff; aspect-ratio:auto; max-height:none; }
+.eco-coupon__media--original img { width:100%; height:auto; object-fit:contain; }

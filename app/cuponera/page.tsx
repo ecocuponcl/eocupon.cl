@@ -1,4 +1,5 @@
 import Link from "next/link"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { CuponeraGrid } from "@/components/cuponera-grid"
 import { EcoPage } from "@/components/eco-page"
@@ -20,14 +21,39 @@ export default async function CuponeraPage() {
   // Fetch public coupons
   const { data: coupons, error: couponsError } = await supabase
     .from("coupons")
-    .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, views, shares_count, created_at")
+    .select("id, user_id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, views, shares_count, created_at, expires_campaign_at")
     .eq("is_public", true)
+    .or("expires_campaign_at.is.null,expires_campaign_at.gt." + new Date().toISOString())
     .order("created_at", { ascending: false })
     .limit(50)
 
   if (couponsError) {
     console.error("Error al cargar la cuponera:", couponsError.message)
   }
+
+  // Resolve only products belonging to the owners of the already public offers.
+  const admin = createAdminClient()
+  const photos = new Map<string,string>()
+  if (admin && coupons?.length) {
+    const {data: offers} = await admin.from("connect_offers").select("coupon_id,product_id").in("coupon_id",coupons.map(c=>c.id))
+    const ids = [...new Set((offers ?? []).map(o=>o.product_id))]
+    if (ids.length) {
+      const {data: products} = await admin.from("connect_products").select("id,account_id,image_url").in("id",ids)
+      const accountIds = [...new Set((products ?? []).map(p=>p.account_id))]
+      const {data: accounts} = accountIds.length ? await admin.from("connect_accounts").select("id,owner_id,provider").in("id",accountIds) : {data:[]}
+      for (const offer of offers ?? []) {
+        const c = coupons.find(c=>c.id===offer.coupon_id)
+        const p = products?.find(p=>p.id===offer.product_id)
+        const a = accounts?.find(a=>a.id===p?.account_id)
+        if (!c || !p?.image_url || !a || a.owner_id!==c.user_id || a.provider!=="jumpseller") continue
+        try {
+          const url = new URL(p.image_url)
+          if (url.protocol==="https:" && url.hostname.endsWith(".jumpseller.com") && !url.username && !url.password) photos.set(c.id,url.href)
+        } catch { /* No valid image; never invent a substitute. */ }
+      }
+    }
+  }
+  const publicCoupons = (coupons ?? []).map(({user_id: _owner,...c})=>{ void _owner; return {...c,product_image_url:photos.get(c.id) ?? null} })
 
   return (
     <EcoPage>
@@ -57,7 +83,7 @@ export default async function CuponeraPage() {
                 Cuponera de descuentos · ofertas de Chile
               </h1>
               <p className="eco-lead">
-                Descubre las promociones publicadas por feriantes, emprendimientos y comercios. Abre una oferta, actívala y presenta tu código al comprar.
+                Descubre las promociones publicadas por feriantes, emprendimientos y comercios. Abre una oferta y sigue las instrucciones del comercio para comprar o canjear.
               </p>
             </div>
 
@@ -68,7 +94,7 @@ export default async function CuponeraPage() {
             )}
 
             <div style={{ marginTop: "var(--space-2xl)" }}>
-              <CuponeraGrid coupons={coupons ?? []} />
+              <CuponeraGrid coupons={publicCoupons} />
             </div>
           </div>
         </section>
@@ -81,7 +107,7 @@ export default async function CuponeraPage() {
               </h2>
               <p className="eco-body">
                 Cada cupón de la cuponera es un descuento publicado por un comercio chileno. No
-                necesitas cuenta para verlo ni para compartirlo: abre el cupón, activa tu beneficio y presenta tu código en el local.
+                necesitas cuenta para verlo ni para compartirlo: abre la oferta y sigue sus instrucciones: compra en la tienda o activa el beneficio para presentarlo al comercio.
               </p>
             </div>
             <dl className="eco-dl" style={{ marginTop: "var(--space-2xl)" }}>
@@ -90,8 +116,8 @@ export default async function CuponeraPage() {
                 <dd>Filtra por negocio y abre la oferta que te sirva.</dd>
               </div>
               <div className="eco-dl__pair">
-                <dt>Activa y muestra el código</dt>
-                <dd>Abre la promoción con el enlace o QR y activa tu cupón. El comercio verifica el código al canjear.</dd>
+                <dt>Compra o activa el beneficio</dt>
+                <dd>En una tienda online, usa el código indicado; en una promoción con canje local, activa tu cupón y el comercio lo valida.</dd>
               </div>
               <div className="eco-dl__pair">
                 <dt>Compártelo</dt>
