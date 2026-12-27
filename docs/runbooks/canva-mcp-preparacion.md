@@ -31,6 +31,6 @@ https://www.canva.com/help/connect-chatgpt-to-canva/
 
 ## No bloquea RC1
 
-El lanzamiento del 12 de enero de 2027 no depende de este frente. Canva
+Este frente no bloquea el lanzamiento en producción. Canva
 permanece como herramienta de diseño independiente con importación manual de
 imagen externa (ya disponible en «Crear pieza gráfica»).

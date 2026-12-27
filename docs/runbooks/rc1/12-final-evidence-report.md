@@ -58,3 +58,18 @@ Diff completo: `evidence/final-diff.diff` (129 líneas).
 
 Video publicitario, publicación automatizada, Creative remoto por MCP, panel
 Agencia. Sin cambios funcionales más allá de las correcciones de certificación.
+
+## Ramas históricas eliminadas (referencias conservadas)
+
+Eliminadas en la sesión de limpieza del 2026-12-27 (`git fetch --prune` +
+`git branch -d`). Sus hashes permanecen accesibles por reflog; git no los
+pierde salvo `gc --prune`.
+
+| Rama | Último commit | Mensaje |
+| --- | --- | --- |
+| `design/commercial-onboarding` | `88cb475` | fix(auth): orientar al usuario ante enlaces usados o expirados |
+| `fix/mcp-public-onboarding` | `3279a05` | feat: commit video Wan 2.2 work left in working tree |
+| `rc1/security-hardening` | `1498296` | fix(rc1): integrate PR #12/#13 and harden OAuth, SSRF, Creative and CI |
+
+Recuperación: `git checkout -b <nombre> <hash>` desde cualquier clon que tenga
+el reflog vigente.
