@@ -89,17 +89,17 @@ export default async function CuentaPage({
                 : `${PLAN_LIMITS[plan].label}, hasta el ${DATE.format(paidUntil)}${profile?.billing_period ? ` (plan ${profile.billing_period})` : ""}.`
               : plan === "business" || plan === "agencia" ? `${PLAN_LIMITS[plan].label}.`
               : plan === "pro" && trialLeft > 0
-                ? `Prueba del plan Instagram: ${trialLeft} ${trialLeft === 1 ? "día" : "días"} restantes.`
-                : "Sin plan contratado. Crea tu primera promoción y sube cuando quieras."}
+                ? `Prueba de Emprendedor: ${trialLeft} ${trialLeft === 1 ? "día" : "días"} restantes, sin tarjeta ni renovación automática.`
+                : "Sin plan contratado. Crea tu primera promoción o elige un plan cuando quieras."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
             {plan === "business" || plan === "agencia"
-              ? "Cupones ilimitados, catálogo de tienda con piezas gráficas por producto, logo en el cupón, publicación social con Publora y acceso con asistentes externos."
+              ? "Cupones ilimitados, catálogo Jumpseller, piezas gráficas por producto, logo, descarga y difusión manual, y asistentes compatibles."
               : plan === "pro"
-                ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes, logo en el cupón, publicación social con Publora y acceso con asistentes externos.`
-                : "Con el plan Instagram: 50 cupones al mes, logo en el cupón, publicación social con Publora y acceso con asistentes externos."}
+                ? `${PLAN_LIMITS.pro.couponsPerMonth} cupones al mes, logo en el cupón, publicidad descargable, difusión manual y asistentes compatibles.`
+                : "Con Emprendedor: 50 cupones al mes, logo en el cupón, publicación social con Publora y acceso con asistentes externos."}
           </p>
 
           {planActive || plan === "business" || plan === "agencia" ? null : (
@@ -107,8 +107,8 @@ export default async function CuentaPage({
               <h2 className="mb-2 text-sm font-medium">Suscribirme</h2>
               <FlowSubscribe
                 plans={[
-                  { key: "pro", label: "Instagram", price: FLOW_PLANS.pro.mensual!.amount },
-                  { key: "business", label: "Jumpseller", price: FLOW_PLANS.business.mensual!.amount },
+                  { key: "pro", label: "Emprendedor", price: FLOW_PLANS.pro.mensual!.amount },
+                  { key: "business", label: "Ecommerce", price: FLOW_PLANS.business.mensual!.amount },
                 ]}
                 disabled={!profile?.rut}
               />
@@ -127,7 +127,7 @@ export default async function CuentaPage({
           )}
           {campaignLimit && !planActive && plan !== "business" && plan !== "agencia" && (
             <Link href="/prueba" className="inline-flex text-sm font-semibold text-primary underline">
-              Probar Instagram o Jumpseller sin tarjeta
+              Probar Emprendedor o Ecommerce sin tarjeta
             </Link>
           )}
         </CardContent>
