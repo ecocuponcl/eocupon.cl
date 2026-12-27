@@ -44,11 +44,16 @@ test("la sección de comercios menciona Jumpseller", async ({ page }) => {
   expect(title).toBeTruthy()
 })
 
-test("el dashboard con sesión QA menciona la integración Jumpseller", async ({ page }) => {
+test("Emprendedor puede conocer Ecommerce, sin habilitar su catálogo", async ({ page }) => {
   test.skip(SKIP_AUTH, MOTIVO_SIN_CREDENCIALES)
   await loginQA(page)
-  // El dashboard muestra el panel de integraciones
-  await expect(page.getByText(/Jumpseller|catálogo|tienda/i).first()).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText("Desde catálogo", { exact: true })).toBeVisible()
+  await expect(page.getByText("Requiere Plan Ecommerce")).toBeVisible()
+  const status = await page.request.get("/api/connect/status")
+  expect(status.status()).toBe(200)
+  const body = await status.json()
+  expect(body.products).toEqual([])
+  expect(body.selectedProduct).toBeNull()
 })
 
 test("la API de status del catálogo requiere sesión", async ({ page }) => {
