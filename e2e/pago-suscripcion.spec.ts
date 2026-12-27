@@ -88,16 +88,16 @@ test.beforeAll(async () => {
 test("la suscripción activa el plan y fija plan_ends_at", async ({ page }) => {
   await login(page)
   await asegurarRut(page)
-  await suscribirse(page, "Anual")
+  await suscribirse(page, "Emprendedor")
   await inscribirTarjeta(page)
 
   await page.waitForURL(/\/dashboard\/cuenta\?estado=(activo|pendiente)/, { timeout: 120_000 })
   expect(page.url()).toContain("estado=activo")
-  await expect(page.getByText(/Pro, hasta el/)).toBeVisible()
+  await expect(page.getByText(/Emprendedor, hasta el/)).toBeVisible()
 
   const p = await perfilActual()
   expect(p.plan_type).toBe("pro")
-  expect(p.billing_period).toBe("anual")
+  expect(p.billing_period).toBe("mensual")
   expect(p.flow_subscription_id).toBeTruthy()
   expect(new Date(p.plan_ends_at ?? 0).getTime()).toBeGreaterThan(Date.now())
 })
@@ -106,7 +106,7 @@ test("volver a pulsar el plan no crea una segunda suscripción", async ({ page }
   const antes = await perfilActual()
 
   await login(page)
-  await suscribirse(page, "Anual")
+  await suscribirse(page, "Emprendedor")
   await inscribirTarjeta(page)
   await page.waitForURL(/\/dashboard\/cuenta\?estado=activo/, { timeout: 120_000 })
 
@@ -120,7 +120,7 @@ test("una suscripción cancelada se puede volver a contratar", async ({ page }) 
   await flowCall("subscription/cancel", { subscriptionId: antes.flow_subscription_id! }, "POST")
 
   await login(page)
-  await suscribirse(page, "Anual")
+  await suscribirse(page, "Emprendedor")
   await inscribirTarjeta(page)
   await page.waitForURL(/\/dashboard\/cuenta\?estado=activo/, { timeout: 120_000 })
 

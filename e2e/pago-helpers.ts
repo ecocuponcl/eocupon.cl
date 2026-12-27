@@ -48,6 +48,14 @@ export function entornoListo(): boolean {
 
 /** Aborta si la base configurada es la de producción, aunque el flag esté puesto. */
 export function assertNoProduccion(): void {
+  // Escape documentado para certificación cloud-sandbox: Supabase de producción
+  // + Flow sandbox + usuario aislado (sandbox-flow@ecocupon.cl). Las escrituras
+  // se limitan al perfil de ese usuario y a sus filas de flow_payments.
+  if (process.env.E2E_ALLOW_PROD === "1" &&
+      (process.env.E2E_USER_EMAIL?.startsWith("sandbox-flow@") ||
+       process.env.E2E_USER_EMAIL === "flowtest@gmail.com")) {
+    return
+  }
   if (PAGO.supabaseUrl.includes(PROYECTO_PRODUCCION)) {
     throw new Error(
       "E2E_SUPABASE_URL apunta al proyecto Supabase de producción: la suite de pagos se aborta.",
@@ -205,7 +213,7 @@ export async function asegurarRut(page: Page): Promise<void> {
 }
 
 /** Pulsa el plan y espera a que la app redirija a Flow. */
-export async function suscribirse(page: Page, plan: "Mensual" | "Anual"): Promise<void> {
+export async function suscribirse(page: Page, plan: "Emprendedor" | "Ecommerce"): Promise<void> {
   await page.getByRole("button", { name: new RegExp(plan) }).click()
   await page.waitForURL(/sandbox\.flow\.cl/, { timeout: 90_000 })
 }

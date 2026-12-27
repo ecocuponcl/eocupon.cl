@@ -74,6 +74,17 @@ export default function PrivacidadPage() {
                   <strong>Datos de autenticación con terceros:</strong> si inicias sesión con Google,
                   recibimos tu correo y nombre público según lo autorizado a dicho proveedor.
                 </li>
+                <li>
+                  <strong>Datos accedidos mediante asistentes externos (MCP):</strong> si conectas un
+                  asistente compatible (por ejemplo ChatGPT, Claude o Codex) mediante OAuth, ese
+                  asistente puede leer, solo con tu autorización expresa y solo de tu propio comercio,
+                  tu plan, tus cupones y sus métricas, y crear cupones en tu nombre cuando tu plan lo
+                  permita. Los tokens de acceso se almacenan en Supabase Auth y en el servidor; nunca
+                  en el cliente. Puedes revocar el acceso en cualquier momento desde las conexiones de
+                  tu cuenta o solicitándolo a ecocupon.cl@gmail.com; tras la revocación, el asistente
+                  deja de poder consultar o crear nada. No compartimos estos datos con terceros
+                  distintos del asistente que tú autorices.
+                </li>
               </ul>
             </section>
 

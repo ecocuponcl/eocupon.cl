@@ -1,0 +1,17 @@
+{
+  "captured_at": "2026-12-27T19:53:48.663Z",
+  "source": "Storefront MCP 4timerepuestos.cl/api/mcp",
+  "tool": "get_product",
+  "product": {
+    "name": "Aceite Motor Motul 4T 7100 10W40",
+    "sku": "3374650247304",
+    "brand": "Motul",
+    "price": 21500,
+    "stock_available": true,
+    "permalink": "aceite-motor-motul-4t-7100-10w40",
+    "url": "https://4timerepuestos.cl/aceite-motor-motul-4t-7100-10w40",
+    "description": null,
+    "images": [],
+    "variants": []
+  }
+}

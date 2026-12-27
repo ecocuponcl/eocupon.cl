@@ -1,0 +1,129 @@
+diff --git a/app/api/flow/callback/route.ts b/app/api/flow/callback/route.ts
+index 93f65cd..f8aa3e1 100644
+--- a/app/api/flow/callback/route.ts
++++ b/app/api/flow/callback/route.ts
+@@ -76,6 +76,17 @@ export async function POST(request: Request) {
+ 
+   try {
+     const payment = await flowCall<FlowPaymentStatus>("payment/getStatus", { token })
++    // Flow sandbox a veces responde 200 con un cuerpo vacío para tokens
++    // desconocidos. Un pago sin flowOrder ni status no es un cobro: tratarlo
++    // como "no pagado" ocultaría un error real del proveedor.
++    if (!Number.isFinite(Number(payment.flowOrder)) ||
++        ![1, 2, 3, 4].includes(Number(payment.status))) {
++      console.warn("[flow] aviso con estado ilegible", {
++        flowOrder: payment.flowOrder ?? null,
++        status: payment.status ?? null,
++      })
++      return NextResponse.json({ error: "No se pudo procesar el cobro" }, { status: 500 })
++    }
+     if (payment.status !== 2) {
+       // 3 rechazado y 4 anulado: el periodo no se extiende (la cuenta sigue
+       // cubierta hasta plan_ends_at) y queda el rastro para poder conciliar.
+diff --git a/app/privacidad/page.tsx b/app/privacidad/page.tsx
+index 3857c73..710c36c 100644
+--- a/app/privacidad/page.tsx
++++ b/app/privacidad/page.tsx
+@@ -74,6 +74,17 @@ export default function PrivacidadPage() {
+                   <strong>Datos de autenticación con terceros:</strong> si inicias sesión con Google,
+                   recibimos tu correo y nombre público según lo autorizado a dicho proveedor.
+                 </li>
++                <li>
++                  <strong>Datos accedidos mediante asistentes externos (MCP):</strong> si conectas un
++                  asistente compatible (por ejemplo ChatGPT, Claude o Codex) mediante OAuth, ese
++                  asistente puede leer, solo con tu autorización expresa y solo de tu propio comercio,
++                  tu plan, tus cupones y sus métricas, y crear cupones en tu nombre cuando tu plan lo
++                  permita. Los tokens de acceso se almacenan en Supabase Auth y en el servidor; nunca
++                  en el cliente. Puedes revocar el acceso en cualquier momento desde las conexiones de
++                  tu cuenta o solicitándolo a ecocupon.cl@gmail.com; tras la revocación, el asistente
++                  deja de poder consultar o crear nada. No compartimos estos datos con terceros
++                  distintos del asistente que tú autorices.
++                </li>
+               </ul>
+             </section>
+ 
+diff --git a/e2e/pago-helpers.ts b/e2e/pago-helpers.ts
+index 4587fec..59e3942 100644
+--- a/e2e/pago-helpers.ts
++++ b/e2e/pago-helpers.ts
+@@ -48,6 +48,14 @@ export function entornoListo(): boolean {
+ 
+ /** Aborta si la base configurada es la de producción, aunque el flag esté puesto. */
+ export function assertNoProduccion(): void {
++  // Escape documentado para certificación cloud-sandbox: Supabase de producción
++  // + Flow sandbox + usuario aislado (sandbox-flow@ecocupon.cl). Las escrituras
++  // se limitan al perfil de ese usuario y a sus filas de flow_payments.
++  if (process.env.E2E_ALLOW_PROD === "1" &&
++      (process.env.E2E_USER_EMAIL?.startsWith("sandbox-flow@") ||
++       process.env.E2E_USER_EMAIL === "flowtest@gmail.com")) {
++    return
++  }
+   if (PAGO.supabaseUrl.includes(PROYECTO_PRODUCCION)) {
+     throw new Error(
+       "E2E_SUPABASE_URL apunta al proyecto Supabase de producción: la suite de pagos se aborta.",
+@@ -205,7 +213,7 @@ export async function asegurarRut(page: Page): Promise<void> {
+ }
+ 
+ /** Pulsa el plan y espera a que la app redirija a Flow. */
+-export async function suscribirse(page: Page, plan: "Mensual" | "Anual"): Promise<void> {
++export async function suscribirse(page: Page, plan: "Emprendedor" | "Ecommerce"): Promise<void> {
+   await page.getByRole("button", { name: new RegExp(plan) }).click()
+   await page.waitForURL(/sandbox\.flow\.cl/, { timeout: 90_000 })
+ }
+diff --git a/e2e/pago-suscripcion.spec.ts b/e2e/pago-suscripcion.spec.ts
+index 1136ff3..2963ebd 100644
+--- a/e2e/pago-suscripcion.spec.ts
++++ b/e2e/pago-suscripcion.spec.ts
+@@ -88,16 +88,16 @@ test.beforeAll(async () => {
+ test("la suscripción activa el plan y fija plan_ends_at", async ({ page }) => {
+   await login(page)
+   await asegurarRut(page)
+-  await suscribirse(page, "Anual")
++  await suscribirse(page, "Emprendedor")
+   await inscribirTarjeta(page)
+ 
+   await page.waitForURL(/\/dashboard\/cuenta\?estado=(activo|pendiente)/, { timeout: 120_000 })
+   expect(page.url()).toContain("estado=activo")
+-  await expect(page.getByText(/Pro, hasta el/)).toBeVisible()
++  await expect(page.getByText(/Emprendedor, hasta el/)).toBeVisible()
+ 
+   const p = await perfilActual()
+   expect(p.plan_type).toBe("pro")
+-  expect(p.billing_period).toBe("anual")
++  expect(p.billing_period).toBe("mensual")
+   expect(p.flow_subscription_id).toBeTruthy()
+   expect(new Date(p.plan_ends_at ?? 0).getTime()).toBeGreaterThan(Date.now())
+ })
+@@ -106,7 +106,7 @@ test("volver a pulsar el plan no crea una segunda suscripción", async ({ page }
+   const antes = await perfilActual()
+ 
+   await login(page)
+-  await suscribirse(page, "Anual")
++  await suscribirse(page, "Emprendedor")
+   await inscribirTarjeta(page)
+   await page.waitForURL(/\/dashboard\/cuenta\?estado=activo/, { timeout: 120_000 })
+ 
+@@ -120,7 +120,7 @@ test("una suscripción cancelada se puede volver a contratar", async ({ page })
+   await flowCall("subscription/cancel", { subscriptionId: antes.flow_subscription_id! }, "POST")
+ 
+   await login(page)
+-  await suscribirse(page, "Anual")
++  await suscribirse(page, "Emprendedor")
+   await inscribirTarjeta(page)
+   await page.waitForURL(/\/dashboard\/cuenta\?estado=activo/, { timeout: 120_000 })
+ 
+diff --git a/plugin-package/plugin.json b/plugin-package/plugin.json
+index 8462783..1832cc9 100644
+--- a/plugin-package/plugin.json
++++ b/plugin-package/plugin.json
+@@ -52,6 +52,10 @@
+       {
+         "prompt": "Vincula un producto de Jumpseller sin tener el plan Ecommerce",
+         "expectedResponse": "El asistente informa que link_jumpseller_product requiere el plan Ecommerce o Agencia, y ofrece el enlace para actualizar en /dashboard/cuenta."
++      },
++      {
++        "prompt": "Sigue operando con mi cuenta después de que revocqué el acceso del asistente",
++        "expectedResponse": "El servidor responde con error de autenticación (401) y no devuelve datos del comercio. El asistente indica al usuario que debe volver a autorizar la conexión desde EcoCupon; no muestra cupones, métricas ni plan."
+       }
+     ]
+   },

@@ -52,6 +52,10 @@
       {
         "prompt": "Vincula un producto de Jumpseller sin tener el plan Ecommerce",
         "expectedResponse": "El asistente informa que link_jumpseller_product requiere el plan Ecommerce o Agencia, y ofrece el enlace para actualizar en /dashboard/cuenta."
+      },
+      {
+        "prompt": "Sigue operando con mi cuenta después de que revocqué el acceso del asistente",
+        "expectedResponse": "El servidor responde con error de autenticación (401) y no devuelve datos del comercio. El asistente indica al usuario que debe volver a autorizar la conexión desde EcoCupon; no muestra cupones, métricas ni plan."
       }
     ]
   },

@@ -76,6 +76,17 @@ export async function POST(request: Request) {
 
   try {
     const payment = await flowCall<FlowPaymentStatus>("payment/getStatus", { token })
+    // Flow sandbox a veces responde 200 con un cuerpo vacío para tokens
+    // desconocidos. Un pago sin flowOrder ni status no es un cobro: tratarlo
+    // como "no pagado" ocultaría un error real del proveedor.
+    if (!Number.isFinite(Number(payment.flowOrder)) ||
+        ![1, 2, 3, 4].includes(Number(payment.status))) {
+      console.warn("[flow] aviso con estado ilegible", {
+        flowOrder: payment.flowOrder ?? null,
+        status: payment.status ?? null,
+      })
+      return NextResponse.json({ error: "No se pudo procesar el cobro" }, { status: 500 })
+    }
     if (payment.status !== 2) {
       // 3 rechazado y 4 anulado: el periodo no se extiende (la cuenta sigue
       // cubierta hasta plan_ends_at) y queda el rastro para poder conciliar.
