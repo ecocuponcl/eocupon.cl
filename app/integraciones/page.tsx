@@ -76,6 +76,8 @@ export default async function Integrations(){
           <section id="conectar">
             <h3>Servidor comercial (OAuth)</h3>
             <Copy value={merchantUrl}/>
+            <p><strong>Antes de gestionar promociones:</strong> inicia sesión con la cuenta de tu comercio, conecta el servidor comercial en el asistente y acepta el consentimiento OAuth. Entrar a la web por sí solo no autoriza al asistente. Si recibes un 401, vuelve a autenticar el conector; nunca pegues tokens ni modifiques manualmente el enlace OAuth.</p>
+            {!user && <Link className="eco-btn eco-btn--primary" href="/auth/login">Iniciar sesión en EcoCupon.cl</Link>}
             <details open id="chatgpt"><summary>ChatGPT</summary>
               <ol><li>Con una cuenta habilitada para conectores personalizados, abre Plugins, pulsa + y elige Add custom MCP server.</li>
               <li>Selecciona Server URL, pega la dirección comercial y elige autenticación OAuth. Escanea las herramientas y autoriza tu cuenta de EcoCupon.</li>
@@ -99,7 +101,7 @@ export default async function Integrations(){
             <details><summary>Claude Code</summary>
               <Copy value={"claude mcp add --transport http ecocupon "+merchantUrl}/>
               <Copy value="claude mcp list"/>
-              <p>En Claude Code, abre <code>/mcp</code> para autenticarte y verificar el servidor.</p>
+              <p>En Claude Code, abre <code>/mcp</code>, selecciona EcoCupon y elige Authenticate. Completa el inicio de sesión y el consentimiento en el navegador; vuelve al cliente cuando termine. Si aparece invalid redirect_uri, inicia una autorización nueva desde el cliente, sin reutilizar ni editar la URL. Después prueba get_account antes de crear promociones.</p>
               <a href="https://code.claude.com/docs/en/mcp">Documentación de Claude Code ↗</a>
             </details>
             <details><summary>Kiro y otros clientes MCP</summary>
