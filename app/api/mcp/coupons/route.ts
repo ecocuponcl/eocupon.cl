@@ -108,7 +108,7 @@ const tools = [
     name: "create_coupon",
     description:
       "Crea un cupón de descuento. Respeta los límites del plan (3/mes sin " +
-      "suscripción, 50/mes Instagram, ilimitado Jumpseller y Agencia). Los campos " +
+      "suscripción, 50/mes Emprendedor, ilimitado Ecommerce y Agencia). Los campos " +
       "logo_url y loyalty_goal solo están disponibles en planes pagados.",
     inputSchema: {
       type: "object",
@@ -447,7 +447,7 @@ async function toolLinkJumpsellerProduct(
 ) {
   if (plan !== "business" && plan !== "agencia")
     return toolError(
-      "Vincular productos de Jumpseller requiere el plan Jumpseller o Agencia. " +
+      "Vincular productos de Jumpseller requiere Ecommerce o Agencia. " +
       `Tu plan actual es ${PLAN_LIMITS[plan].label}. Actualiza en /dashboard/cuenta.`,
     )
   if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
@@ -543,7 +543,7 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
-      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y ofrece ver cupones, crear una promoción o revisar resultados según sus permisos. No solicites configuración técnica. Las imágenes se gestionan desde el dashboard. No prometas generación de imágenes, videos ni publicación automatizada mediante MCP.",
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y explicar su plan. En Emprendedor, ofrece crear una promoción manual o con una imagen propia desde el panel; Instagram es opcional. En Ecommerce, ofrece consultar el catálogo Jumpseller autorizado si está conectado, o crear una oferta manual. Guía hacia compartir el enlace/QR y revisar métricas según permisos. No solicites configuración técnica. Las imágenes se gestionan desde el dashboard. No prometas generación de imágenes, videos ni publicación automatizada mediante MCP.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
