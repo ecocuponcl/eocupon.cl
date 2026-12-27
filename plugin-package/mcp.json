@@ -10,7 +10,7 @@
             "tokenUrl": "https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/token",
             "registrationUrl": "https://vwjdfyljacoxwabtfoco.supabase.co/auth/v1/oauth/clients/register",
             "client": {
-              "mode": "dynamic"
+              "mode": "dcr"
             },
             "baseScopes": ["openid", "email", "offline_access"]
           }
