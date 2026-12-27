@@ -66,7 +66,7 @@ const tools = [
     name: "get_account",
     description:
       "Devuelve la identidad del comercio, el plan contratado, el plan efectivo, " +
-      "estado de prueba y vencimientos, límites de cupones, funcionalidades habilitadas " +
+      "estado de prueba y vencimientos, cupos consumidos y restantes, fecha de renovación, funcionalidades habilitadas " +
       "e integraciones disponibles. Llama esto primero para saber qué herramientas " +
       "puedes usar con este usuario.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
@@ -107,8 +107,7 @@ const tools = [
   {
     name: "create_coupon",
     description:
-      "Crea un cupón de descuento. Respeta los límites del plan (3/mes sin " +
-      "suscripción, 50/mes Emprendedor, ilimitado Ecommerce y Agencia). Los campos " +
+      "Crea un cupón de descuento. Requiere plan Emprendedor o superior (50/mes Emprendedor, ilimitado Ecommerce y Agencia). No crea ni activa códigos en el checkout de tiendas externas. Los campos " +
       "logo_url y loyalty_goal solo están disponibles en planes pagados.",
     inputSchema: {
       type: "object",
@@ -122,6 +121,7 @@ const tools = [
           description: "Solo mayúsculas, números, guión y guión bajo.",
         },
         description: { type: "string", maxLength: 500 },
+        conditions: { type: "string", maxLength: 500, description: "Condiciones verificadas de la promoción, por ejemplo primera compra y vigencia." },
         is_public: {
           type: "boolean",
           description: "Si es true, aparece en la cuponera pública.",
@@ -159,8 +159,7 @@ const tools = [
     name: "link_jumpseller_product",
     description:
       "Vincula un cupón a un producto del catálogo de Jumpseller. " +
-      "Requiere plan Business y una conexión de Jumpseller autorizada. " +
-      "Requiere Ecommerce o Agencia con autorización activa.",
+      "Requiere Ecommerce o Agencia y una conexión de Jumpseller autorizada. No crea descuentos en el checkout de la tienda.",
     inputSchema: {
       type: "object",
       properties: {
@@ -221,6 +220,8 @@ async function toolGetAccount(
   const plan = effectivePlan(storedPlan, profile.trial_ends_at, profile.plan_ends_at)
   const trialLeft = trialDaysLeft(profile?.trial_ends_at)
   const limits = limitsFor(plan)
+  const used = typeof profile.coupons_used_this_month === "number" ? profile.coupons_used_this_month : null
+  const remaining = limits.couponsPerMonth === null || used === null ? null : Math.max(0, limits.couponsPerMonth - used)
 
   // Leer integraciones del usuario (con admin client para bypassear RLS de connect)
   const admin = createAdminClient()
@@ -257,10 +258,16 @@ async function toolGetAccount(
     business_name: profile?.business_name ?? null,
     plan_stored: storedPlan,
     plan_effective: plan,
+    plan_label: limits.label,
     trial_days_left: trialLeft,
     plan_ends_at: profile?.plan_ends_at ?? null,
     limits: {
       coupons_per_month: limits.couponsPerMonth,
+      coupons_used_this_month: used,
+      coupons_remaining: remaining,
+      coupons_renews_at: profile.coupons_renews_at ?? null,
+      coupons_unlimited: limits.couponsPerMonth === null,
+      quota_timezone: "America/Santiago",
       logo: limits.logo,
       loyalty: limits.loyalty,
     },
@@ -273,7 +280,7 @@ async function toolGetAccount(
     assistant_access: {
       // Acceso MCP privado incluido en los planes pagados.
       enabled: plan !== "free",
-      plan_required: "Instagram o superior",
+      plan_required: "Emprendedor o superior",
       verified_clients: ["Claude Code", "Codex CLI", "servidor stdio local"],
       pending_approval: ["Conector ChatGPT (en revisión de plataforma)"],
     },
@@ -351,7 +358,7 @@ async function toolCreateCoupon(
   oauthClient: boolean,
 ) {
   const { title, business_name, discount_percentage, coupon_code,
-    description, is_public, redemption_period, expires_campaign_at,
+    description, conditions, is_public, redemption_period, expires_campaign_at,
     logo_url, loyalty_goal, loyalty_prize } = args
 
   // Validación básica (en ambos paths)
@@ -364,6 +371,9 @@ async function toolCreateCoupon(
     return toolError("discount_percentage debe ser un entero entre 1 y 100.")
   if (typeof coupon_code !== "string" || !/^[A-Z0-9_-]{3,32}$/.test(coupon_code))
     return toolError("coupon_code solo admite mayúsculas, números, guión y guión bajo (3–32 caracteres).")
+
+  if (conditions != null && (typeof conditions !== "string" || conditions.length > 500))
+    return toolError("Las condiciones deben ser texto de hasta 500 caracteres.")
 
   const limits = limitsFor(plan)
 
@@ -391,6 +401,7 @@ async function toolCreateCoupon(
         discount_percentage,
         coupon_code: (coupon_code as string).toUpperCase(),
         description: description ?? null,
+        conditions: typeof conditions === "string" ? conditions.trim() : null,
         is_public: is_public === true,
         redemption_period: loyalty_goal ? "unlimited" : (redemption_period ?? "once"),
         expires_campaign_at: expires_campaign_at ?? null,
@@ -400,6 +411,13 @@ async function toolCreateCoupon(
       },
     })
     if (error) {
+      if (error.code === "23514" && error.message?.startsWith("Límite del plan alcanzado")) {
+        const { data: current } = await anonDb.rpc("mcp_oauth_read_v1", { operation: "get_account" })
+        if (current && typeof current.coupons_used_this_month === "number") {
+          const currentLimits = limitsFor(current.effective_plan ?? current.plan_type)
+          return toolError(`${currentLimits.label}: ${current.coupons_used_this_month}/${currentLimits.couponsPerMonth ?? "ilimitado"} cupones utilizados. Renovación: ${current.coupons_renews_at} (America/Santiago). Consulta /dashboard/cuenta.`)
+        }
+      }
       if (error.code === "check_violation" || error.code === "23514" || error.code === "P0001")
         return toolError(error.message)
       if (error.code === "23505")
@@ -419,6 +437,7 @@ async function toolCreateCoupon(
     discount_percentage,
     coupon_code,
     description: typeof description === "string" ? description.trim() : "",
+    conditions: typeof conditions === "string" ? conditions.trim() : null,
     is_public: is_public === true,
     redemption_period: loyalty_goal ? "unlimited" : (redemption_period ?? "once"),
     expires_campaign_at: expires_campaign_at ?? null,
@@ -444,6 +463,7 @@ async function toolLinkJumpsellerProduct(
   couponId: string,
   productId: string,
   anonDb: any,
+  oauthClient: boolean,
 ) {
   if (plan !== "business" && plan !== "agencia")
     return toolError(
@@ -459,13 +479,10 @@ async function toolLinkJumpsellerProduct(
   if (!admin) return toolError("Servicio no disponible.")
 
   // Verificar cupón pertenece al usuario
-  const { data: coupon } = await anonDb
-    .from("coupons")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("id", couponId)
-    .maybeSingle()
-  if (!coupon) return toolError("Cupón no encontrado o no pertenece a este comercio.")
+  const { data: coupon, error: couponError } = oauthClient
+    ? await anonDb.rpc("mcp_oauth_read_v1", { operation: "get_coupon_metrics", requested_coupon: couponId })
+    : await anonDb.from("coupons").select("id").eq("user_id", userId).eq("id", couponId).maybeSingle()
+  if (couponError || !coupon) return toolError("Cupón no encontrado o no pertenece a este comercio.")
 
   const { data: account } = await admin
     .from("connect_accounts")
@@ -675,6 +692,7 @@ export async function POST(req: Request) {
         String(args.coupon_id ?? ""),
         String(args.product_id ?? ""),
         anonDb,
+        oauthClient,
       )
       break
     default:
