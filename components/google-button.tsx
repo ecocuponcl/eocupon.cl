@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
-import { SITE_URL } from "@/lib/site-url"
 import { trialAuthLink } from "@/lib/trial/navigation"
 import { browserAuthReturnTo } from "@/lib/auth-return"
 
@@ -39,7 +38,8 @@ export function GoogleButton({ onError }: { onError?: (msg: string) => void }) {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: trialAuthLink(SITE_URL + "/auth/callback", browserAuthReturnTo()),
+        // PKCE stores its verifier in this origin; the callback must return here.
+        redirectTo: trialAuthLink(window.location.origin + "/auth/callback", browserAuthReturnTo()),
       },
     })
     if (error) {
