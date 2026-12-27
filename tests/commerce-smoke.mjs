@@ -23,8 +23,8 @@ try {
       const res = await page.goto(origin + path, { waitUntil: "domcontentloaded" })
       assert.equal(res.status(), 200, path)
       if (path === "/") {
-        // El h1 de la portada comercial: "Tu catálogo. Más oportunidades de venta."
-        assert.match(await page.locator("h1").innerText(), /catálogo|oportunidades/i)
+        // El h1 de la portada comercial: "Vende hoy. Haz que te vuelvan a comprar."
+        assert.match(await page.locator("h1").innerText(), /catálogo|oportunidades|vende hoy/i)
         // El sticker QR apunta a /cuponera
         assert.ok(
           (await page.locator('a[href="/cuponera"]').count()) >= 1,

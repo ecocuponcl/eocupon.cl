@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Account, open, Failure } from "./providers";
+import { open, Failure, ready } from "./providers.ts";
+import type { Account } from "./providers.ts";
 
 const apiUrl = "https://api.omnisend.com/api/";
 const version = "2026-03-15";
@@ -214,6 +215,7 @@ export async function dispatchOmnisendActivated(
   account: StoredAccount,
   input: Parameters<typeof activated>[1],
 ) {
+  if (!ready("omnisend")) return;
   await runWithIssueTracking(
     admin,
     account,
@@ -227,6 +229,7 @@ export async function dispatchOmnisendRedeemed(
   account: StoredAccount,
   input: Parameters<typeof redeemed>[1],
 ) {
+  if (!ready("omnisend")) return;
   await runWithIssueTracking(
     admin,
     account,

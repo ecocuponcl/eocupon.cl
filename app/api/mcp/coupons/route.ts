@@ -275,7 +275,7 @@ async function toolGetAccount(
     plan_features: {
       instagram: false,
       jumpseller: plan === "business" || plan === "agencia",
-      omnisend: true,
+      omnisend: ready("omnisend"),
     },
     integrations,
     assistant_access: {

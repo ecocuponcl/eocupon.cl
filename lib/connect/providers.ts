@@ -85,7 +85,7 @@ export function ready(p: Provider) {
   return !!(
     env.CONNECT_KEY &&
     (p === "omnisend"
-      ? true
+      ? env.OMNISEND_ENABLED === "true"
       : p === "jumpseller"
       ? env.JUMPSELLER_CLIENT_ID && env.JUMPSELLER_CLIENT_SECRET
       : env.META_APP_ID &&

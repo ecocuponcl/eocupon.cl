@@ -164,6 +164,7 @@ export async function sync(a: Account) {
   let revoked = false;
   try {
     if (a.provider === "omnisend") {
+      if (!ready("omnisend")) throw new Failure("Omnisend pausado", 503);
       await verifyAccount(current);
     } else if (a.provider === "publora") {
       if (!ready("publora")) throw new Failure("Conexión Publora deshabilitada", 503);
