@@ -45,7 +45,7 @@ export default async function DashboardPage() {
   const { data: coupons, error: couponsError } = await supabase
     .from("coupons")
     .select(
-      "id, title, business_name, coupon_code, discount_percentage, generated_image_url, is_public, views, shares_count, created_at",
+      "id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, views, shares_count, created_at",
     )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
@@ -344,7 +344,7 @@ function MerchantStart({ plan, trialLeft, firstPromotion }: { plan: PlanType; tr
     <section aria-labelledby="merchant-start-title" className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Empecemos con tu primera promoción" : "Siguiente paso para vender más"}</h2>
+          <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Crea tu primera promoción" : "Siguiente paso para vender más"}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {trialLeft > 0 ? "Tu prueba de Emprendedor no requiere tarjeta ni se renueva automáticamente." :
               hasStore ? "Usa un producto real de tu tienda o crea una oferta con tus propios datos." :
@@ -374,7 +374,7 @@ function MerchantStart({ plan, trialLeft, firstPromotion }: { plan: PlanType; tr
         <div className="rounded-xl border border-emerald-100 bg-background p-4">
           <p className="font-semibold">Crea, comparte y mide</p>
           <ol className="mt-2 space-y-2 text-sm text-muted-foreground">
-            <li>1. Define tu producto, servicio u oferta y el beneficio.</li>
+            <li>1. Toma una foto y define una oferta para que tus clientes vuelvan.</li>
             <li>2. Desde el cupón, sube una imagen propia, de Canva o de tu asistente, o usa Creative según disponibilidad.</li>
             <li>3. Descarga la publicidad, comparte el enlace y registra canjes con QR.</li>
           </ol>
@@ -388,7 +388,7 @@ function MerchantStart({ plan, trialLeft, firstPromotion }: { plan: PlanType; tr
       <p className="mt-4 text-xs text-muted-foreground"><strong>Video publicitario · Beta interna.</strong> Todavía no disponible; anunciaremos su lanzamiento si supera las pruebas.</p>
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
         <Link href={hasStore ? "/integraciones?onboarding=jumpseller#comercios" : "/integraciones?onboarding=instagram#comercios"} className="font-medium text-primary underline">Gestionar conexiones</Link>
-        <Link href="/integraciones#asistentes" className="font-medium text-primary underline">Usar mi asistente IA</Link>
+        <Link href="/integraciones#asistentes" className="font-medium text-primary underline">ChatGPT, Claude o Gemini</Link>
         <a href="https://wa.me/56979540471" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Necesito ayuda</a>
       </div>
     </section>

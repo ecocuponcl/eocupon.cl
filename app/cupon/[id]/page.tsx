@@ -10,6 +10,7 @@ import { breadcrumbJsonLd, couponJsonLd, pageMetadata } from "@/lib/seo"
 import { ArrowLeft, CalendarClock, Ticket } from "lucide-react"
 import { CouponShareButtons } from "@/components/coupon-share-buttons"
 import { LoyaltyCard } from "@/components/loyalty-card"
+import { couponArtworkUrl } from "@/lib/coupon-artwork-url"
 import { CouponArtwork } from "@/components/coupon-artwork"
 import { CouponFormatProvider } from "@/components/coupon-format"
 import { EcoPage } from "@/components/eco-page"
@@ -58,6 +59,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // scraper de OG) la descargue directamente. Se necesita una URL absoluta;
   // usamos SITE_URL para que funcione tanto en producción como en staging.
   const ogImageParams = new URLSearchParams({
+    v: "2",
     title: data.title,
     business: data.business_name,
     code: data.coupon_code,
@@ -153,6 +155,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   // Se sirven como rutas relativas para que el CSP (`img-src 'self'`) también
   // funcione en local; el `url` del QR sí va absoluto.
   const imageParams = new URLSearchParams({
+    v: "2",
     title: coupon.title,
     business: coupon.business_name,
     code: coupon.coupon_code,
@@ -164,7 +167,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   verticalParams.set("layout", "vertical")
 
   const images = {
-    horizontal: coupon.generated_image_url ?? `/api/coupon-image?${imageParams.toString()}`,
+    horizontal: couponArtworkUrl(coupon),
     vertical: `/api/coupon-image?${verticalParams.toString()}`,
   }
 
@@ -211,6 +214,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
 
           <article className="eco-coupon">
             <CouponFormatProvider defaultLayout="vertical">
+              <div className="eco-coupon__intro"><p>{coupon.business_name}</p><h1 className="eco-coupon__title">{coupon.title}</h1><p className="eco-coupon__offer">{coupon.discount_percentage}% de descuento</p>{!isExpired && <Link href={`/cupon/${coupon.id}/activar?visit=${visit}`} className="eco-btn eco-btn--primary">Activar mi cupón</Link>}</div>
               <CouponArtwork
                 alt={`Cupón de ${coupon.business_name}: ${coupon.title}`}
                 discount={coupon.discount_percentage}
@@ -219,11 +223,6 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
               />
 
             <div className="eco-coupon__body">
-              <div>
-                <h1 className="eco-coupon__title">{coupon.title}</h1>
-                <p className="eco-coupon__biz">{coupon.business_name}</p>
-              </div>
-
               {coupon.description && <p className="eco-coupon__desc">{coupon.description}</p>}
 
               {linkedProduct && (
@@ -320,7 +319,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                   </p>
                   <Link href={`/cupon/${coupon.id}/activar?visit=${visit}`} className="eco-btn eco-btn--primary">
                     <Ticket size={18} aria-hidden="true" />
-                    Activar mi cupón
+                    Obtener mi código
                   </Link>
                 </div>
               )}

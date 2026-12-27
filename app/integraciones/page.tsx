@@ -88,6 +88,7 @@ export default async function Integrations(){
               <li>Habilita el conector en tu conversación y verifica las herramientas disponibles.</li></ol>
               <a href="https://support.claude.com/en/articles/11176164">Guía oficial de Claude ↗</a>
             </details>
+            <details id="gemini"><summary>Gemini</summary><p>Usa Gemini para preparar el texto de tu oferta o una imagen con los recursos que tienes derecho a utilizar. Copia el texto a EcoCupon y sube la imagen desde Mis promociones → Crear pieza gráfica. No anunciamos una conexión MCP directa con Gemini hasta verificarla.</p><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a></details>
             <details><summary>Codex CLI</summary>
               <Copy value={"codex mcp add ecocupon --url "+merchantUrl}/>
               <Copy value="codex mcp login ecocupon"/>

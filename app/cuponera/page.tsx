@@ -20,7 +20,7 @@ export default async function CuponeraPage() {
   // Fetch public coupons
   const { data: coupons, error: couponsError } = await supabase
     .from("coupons")
-    .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, is_public, views, shares_count, created_at")
+    .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, views, shares_count, created_at")
     .eq("is_public", true)
     .order("created_at", { ascending: false })
     .limit(50)
@@ -54,10 +54,10 @@ export default async function CuponeraPage() {
           <div className="eco-container">
             <div className="eco-headblock">
               <h1 id="cuponera-title" className="eco-h2">
-                Cuponera de descuentos
+                Cuponera de descuentos · ofertas de Chile
               </h1>
               <p className="eco-lead">
-                Cupones de negocios locales, cada uno con su código. Elige uno y preséntalo al comprar.
+                Descubre las promociones publicadas por feriantes, emprendimientos y comercios. Abre una oferta, actívala y presenta tu código al comprar.
               </p>
             </div>
 
@@ -81,8 +81,7 @@ export default async function CuponeraPage() {
               </h2>
               <p className="eco-body">
                 Cada cupón de la cuponera es un descuento publicado por un comercio chileno. No
-                necesitas cuenta para verlo ni para compartirlo: abres el cupón, muestras el código
-                en el local y listo.
+                necesitas cuenta para verlo ni para compartirlo: abre el cupón, activa tu beneficio y presenta tu código en el local.
               </p>
             </div>
             <dl className="eco-dl" style={{ marginTop: "var(--space-2xl)" }}>
@@ -91,8 +90,8 @@ export default async function CuponeraPage() {
                 <dd>Filtra por negocio y abre la oferta que te sirva.</dd>
               </div>
               <div className="eco-dl__pair">
-                <dt>Muestra el código</dt>
-                <dd>El cupón trae un código y un QR que el comercio usa para validarlo.</dd>
+                <dt>Activa y muestra el código</dt>
+                <dd>Abre la promoción con el enlace o QR y activa tu cupón. El comercio verifica el código al canjear.</dd>
               </div>
               <div className="eco-dl__pair">
                 <dt>Compártelo</dt>
@@ -114,7 +113,7 @@ export default async function CuponeraPage() {
             </div>
             <div>
               <Link href="/auth/registro" className="eco-btn">
-                Comenzar gratis
+                Probar 7 días
               </Link>
             </div>
           </div>

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { Search, Ticket, X } from "lucide-react"
+import { couponArtworkUrl } from "@/lib/coupon-artwork-url"
 
 export interface CuponeraCoupon {
   id: string
@@ -11,6 +12,7 @@ export interface CuponeraCoupon {
   coupon_code: string
   discount_percentage: number
   generated_image_url: string | null
+  logo_url?: string | null
 }
 
 export function CuponeraGrid({ coupons }: { coupons: CuponeraCoupon[] }) {
@@ -64,24 +66,18 @@ export function CuponeraGrid({ coupons }: { coupons: CuponeraCoupon[] }) {
           {results.map((coupon) => (
             <Link key={coupon.id} href={`/cupon/${coupon.id}`} className="eco-card">
               <div className="eco-card__media">
-                {coupon.generated_image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={coupon.generated_image_url}
+                    src={couponArtworkUrl(coupon)}
                     alt={`Cupón de ${coupon.business_name ?? "comercio"}: ${coupon.title}`}
                     loading="lazy"
                   />
-                ) : (
-                  <span className="eco-card__fallback" aria-hidden="true">
-                    {coupon.discount_percentage}%
-                  </span>
-                )}
-                <span className="eco-card__tag">-{coupon.discount_percentage}%</span>
+
               </div>
               <div className="eco-card__body">
                 <h2 className="eco-card__title">{coupon.title}</h2>
                 <p className="eco-card__biz">{coupon.business_name}</p>
-                <p className="eco-card__code">{coupon.coupon_code}</p>
+                <p className="eco-card__code">Ver oferta y activar →</p>
               </div>
             </Link>
           ))}

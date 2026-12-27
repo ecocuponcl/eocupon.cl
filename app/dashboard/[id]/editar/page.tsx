@@ -39,6 +39,7 @@ function buildImageUrl(
   params.set("discount", String(discount))
   if (logo) params.set("logo", logo)
   if (url) params.set("url", url)
+  params.set("v", "2")
   return `/api/coupon-image?${params.toString()}`
 }
 

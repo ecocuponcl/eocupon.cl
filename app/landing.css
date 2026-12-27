@@ -1238,3 +1238,23 @@ section.eco-pricing-offer { background: #f7f5ed; }
   .eco-prod__media img { transition: none; }
   .eco-prod__link:hover .eco-prod__media img { transform: none; }
 }
+
+/* Coupon visual system RC1 (scoped; no change to business rules). */
+.eco-card { background:#fff8ef; color:#18283c; border-radius:1rem; }
+.eco-card__media, .eco-coupon__media { background:#18283c; }
+.eco-card__media img, .eco-coupon__media img { object-fit:contain; }
+.eco-card__code { background:#18283c; color:#fff8ef; font-weight:700; padding:.7rem; }
+.eco-card__title { white-space:normal; overflow-wrap:anywhere; color:#18283c; }
+.eco-card__biz { color:#516070; }
+.eco-coupon { background:#fff8ef; color:#18283c; border-radius:1rem; }
+.eco-coupon__intro { padding:1.25rem 1.5rem; display:grid; gap:.6rem; background:#fff8ef; color:#18283c; }
+.eco-coupon__intro p { margin:0; }
+.eco-coupon__intro .eco-coupon__title { font-size:clamp(1.8rem,4vw,2.8rem); }
+.eco-coupon__intro .eco-coupon__offer { font-weight:750; color:#9d3d22; font-size:1.35rem; }
+.eco-coupon__intro .eco-btn { justify-self:start; background:#18283c; color:#fff8ef; border-color:#18283c; }
+.eco-coupon__media--vertical { max-height:34rem; background:#18283c; }
+.eco-coupon__body, .eco-coupon__toolbar { background:#fff8ef; color:#18283c; }
+.eco-coupon__code, .eco-coupon .eco-note, .eco-coupon .eco-activate { background:#fbe0cd; color:#18283c; }
+.eco-coupon__code-label,.eco-coupon__code-hint,.eco-coupon .eco-activate__head svg { color:#73503b; }
+.eco-coupon .eco-seg button[aria-pressed="true"] { background:#18283c; color:#fff8ef; }
+.eco-coupon .eco-activate .eco-btn--primary { background:#18283c; border-color:#18283c; color:#fff8ef; }
