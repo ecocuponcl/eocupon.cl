@@ -37,9 +37,13 @@ export default async function Integrations(){
             <a href="#asistentes">Conectar mi asistente →</a>
           </div>
           <h2>¿Qué quieres promocionar?</h2>
-          <details open><summary>Tengo una tienda Jumpseller</summary>
+          <details open><summary>Vendo por Instagram o todavía no tengo tienda</summary>
+            <p>Empieza con Emprendedor. Conecta una cuenta profesional si ya tienes una, o crea una en Instagram. También puedes empezar sin redes: crea tu promoción, añade una imagen propia o de tu asistente y comparte el enlace y QR por el canal que prefieras.</p>
+            <Link href={user ? "/integraciones?onboarding=instagram#comercios" : "/auth/registro"}>Empezar con Instagram →</Link>
+          </details>
+          <details><summary>Tengo una tienda Jumpseller</summary>
             <p>Conecta la tienda autorizada, sincroniza y selecciona un producto con su foto, descripción, precio y disponibilidad. Revisa los datos, define el beneficio y crea la publicidad desde el cupón. El QR abre EcoCupon; desde allí el cliente puede continuar a tu tienda. Los descuentos no se aplican automáticamente en el checkout.</p>
-            <a href="#comercios">Conectar o sincronizar tienda →</a>
+            <Link href="/integraciones?onboarding=jumpseller#comercios">Conectar o sincronizar tienda →</Link>
           </details>
           <details><summary>Vendo por Mercado Libre, Falabella, Google u otro canal</summary>
             <p>Si tus productos ya están sincronizados con Jumpseller, usa ese catálogo cuando estén disponibles allí. Si no, crea una promoción con tu propia foto, nombre, descripción, precio y enlace comercial. No se requiere una tienda Jumpseller ni se promete una sincronización directa con estos canales.</p>
@@ -50,7 +54,7 @@ export default async function Integrations(){
             <Link href={start}>Crear mi primera promoción →</Link>
           </details>
           <details><summary>Gestiono campañas para distintos comercios</summary>
-            <p>El Plan Agencia está en preparación para profesionales y equipos de marketing. El objetivo es coordinar promociones de clientes, investigación y análisis con herramientas autorizadas, sin compartir credenciales entre comercios.</p>
+            <p>El Plan Agencia está en preparación, con objetivo de hasta 10 comercios aislados para profesionales y equipos de marketing. El objetivo es coordinar promociones de clientes, investigación y análisis con herramientas autorizadas, sin compartir credenciales entre comercios.</p>
             <a href="#agencia">Conocer el onboarding de Agencia →</a>
           </details>
           <p>La composición publicitaria utiliza los datos reales de tu cupón. Revisa y descarga la pieza en Creative desde el panel; comparte la imagen junto con el enlace. La generación está sujeta al plan, disponibilidad y saldo.</p>
