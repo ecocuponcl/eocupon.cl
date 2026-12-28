@@ -1307,20 +1307,13 @@ export async function POST(req: Request) {
   return ok(id, result)
 }
 
-// Transporte Streamable HTTP sin estado:
-//   - Los clientes MCP (Accept JSON o versionados) reciben 405 con Allow en
-//     GET: antes respondíamos 307 a /integraciones y el escáner del portal
-//     seguía un redirect HTML sin terminar. La redirección amable se mantiene
-//     solo para navegadores (Accept text/html).
-//   - OPTIONS/POST/GET/DELETE exponen CORS explícito para que el preflight del
-//     portal (chatgpt.com) no quede pendiente: sin credenciales (Bearer
-//     explícito), wildcard es seguro.
-//   - DELETE responde 204: sesión stateless, cierre limpio para escáneres.
+// Transporte sin estado. El GET de MCP no debe devolver HTML.
+// Las llamadas privadas requieren Bearer explícito.
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Authorization, Content-Type, Accept, MCP-Protocol-Version, Idempotency-Key, Origin, X-Worker-Id",
+    "Authorization, Content-Type, Accept, MCP-Protocol-Version, MCP-Session-Id, Last-Event-ID, Idempotency-Key, Origin",
   "Access-Control-Expose-Headers": "MCP-Session-Id, WWW-Authenticate",
   "Access-Control-Max-Age": "86400",
   Vary: "Origin",
@@ -1349,6 +1342,6 @@ export function GET(req: Request) {
   }
   return new Response(null, {
     status: 405,
-    headers: withCors({ Allow: "POST, OPTIONS", "Cache-Control": "no-store" }),
+    headers: withCors({ Allow: "POST, OPTIONS, DELETE", "Cache-Control": "no-store" }),
   })
 }

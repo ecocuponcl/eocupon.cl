@@ -4,7 +4,7 @@
  * 1. Visibilidad: draft/unlisted/public — lógica de acceso
  * 2. API coupon-instance: draft rechaza canje, unlisted lo permite
  * 3. Página: draft solo visible para el dueño autenticado
- * 4. ZIP plugin: versión 2.0.0, 5 positivos, 3 negativos, 5 archivos
+ * 4. ZIP plugin: versión 2.0.1, 5 positivos, 3 negativos, 5 archivos
  * 5. Cuentas demo: preparación para OAuth real
  *
  * node scripts/test-draft-access-control.mjs
@@ -156,7 +156,7 @@ try {
 assert("ZIP existe y tiene contenido", zipExists)
 
 // Verificar hash SHA-256
-const SHA256_ESPERADO = "974e6e3d7b362e1f3045c256d914f755b954575dc9b6ca20f1e9a72899d0cad1"
+const SHA256_ESPERADO = "033ebf8c6305540fc37b59bd8793103d9677a72b3434bc9c4b6ab9baa6d2254a"
 function fileHash(path) {
   const content = readFileSync(path)
   return createHash('sha256').update(content).digest('hex')
@@ -190,7 +190,7 @@ const positive = openai?.review?.test_cases?.positive
 const negative = openai?.review?.test_cases?.negative
 assert("plugin.json es JSON válido", plugin !== null)
 assert("esquema Agent Plugins 1.0.0", plugin?.$schema === "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
-assert("versión = 2.0.0", plugin?.version === "2.0.0")
+assert("versión = 2.0.1", plugin?.version === "2.0.1")
 assert("nombre visible Ecocupon", openai?.interface?.displayName === "Ecocupon")
 assert("5 casos positivos", positive?.length === 5)
 assert("3 casos negativos", negative?.length === 3)
@@ -200,7 +200,7 @@ assert("8 herramientas exactas cubiertas", reviewedTools.size === expectedTools.
 assert("negativo: catálogo Emprendedor cubierto", negative?.some(tc => tc.prompt.includes("Emprendedor")))
 assert("negativo: revocación cubierta", negative?.some(tc => tc.prompt.includes("revoqué")))
 assert("negativo: aislamiento entre comercios", negative?.some(tc => tc.prompt.includes("otro comercio")))
-assert("categoría del paquete revisado", openai?.interface?.category === "Productivity")
+assert("categoría del paquete revisado", openai?.interface?.category === "Business & Operations")
 assert("país CL", openai?.publication?.countries?.includes("CL"))
 assert("onboarding incluido", openai?.onboardingSkill === "./skills/ecocupon/SKILL.md")
 assert("política de privacidad", openai?.interface?.privacyPolicyURL === "https://www.ecocupon.cl/privacidad")

@@ -7,7 +7,7 @@ const versions = ["2025-06-18","2025-03-26","2025-11-25"]
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept, Origin",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, Origin, MCP-Protocol-Version",
   "Access-Control-Max-Age": "86400",
   Vary: "Origin",
 }
@@ -27,7 +27,7 @@ const onboardingTool = {
 
 export async function POST(req:Request) {
   const origin=req.headers.get("origin")
-  if(origin && origin!==new URL(req.url).origin && origin!==SITE_URL) return new Response(null,{status:403,headers:CORS})
+  if(origin && origin!==new URL(req.url).origin && origin!==SITE_URL && origin!=="https://chatgpt.com" && origin!=="https://platform.openai.com") return new Response(null,{status:403,headers:CORS})
   if(!req.headers.get("content-type")?.startsWith("application/json")) return new Response(null,{status:415})
   if(Number(req.headers.get("content-length"))>16384) return new Response(null,{status:413})
   const msg=await req.json().catch(()=>null)

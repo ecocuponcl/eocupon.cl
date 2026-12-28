@@ -41,3 +41,6 @@ founder/
 
 # Respaldos locales de base de datos (nunca subir dumps al repo)
 backups/
+
+# Capturas privadas y pruebas OAuth locales
+docs/reports/openai-review-assets/
