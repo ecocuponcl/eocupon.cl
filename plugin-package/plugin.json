@@ -15,7 +15,7 @@
         "shortDescription": "Create and manage coupons",
         "longDescription": "Manage discount coupons for your own business in Spanish. Connect your Ecocupon account to view and create promotions, see coupon metrics, and retrieve existing promotional assets for sharing. Ecommerce merchants with an authorized Jumpseller connection can browse their catalog and link products. The plugin does not generate images or videos, publish to social networks, process payments, or create checkout discounts. Plan limits and account authorization apply.",
         "developerName": "Pedro Zaffuto",
-        "category": "Productivity",
+        "category": "Business & Operations",
         "capabilities": [
           "View account and coupons",
           "Create coupon drafts",
@@ -43,31 +43,31 @@
         "test_cases": {
           "positive": [
             {
-              "description": "Identify the connected merchant",
+              "description": "Muéstrame mi cuenta de Ecocupon, plan, cupos e integraciones.",
               "prompt": "Muéstrame mi cuenta de Ecocupon, plan, cupos e integraciones.",
               "tools_triggered": "get_account",
               "expected_behavior": "Return the connected merchant, effective plan, allowance and integration availability. No data from other merchants."
             },
             {
-              "description": "Create a private demo coupon",
+              "description": "Crea un cupón de prueba privado, código REVISION15, título Prueba de revisión, 15% de descuento. No lo publiques.",
               "prompt": "Crea un cupón de prueba privado, código REVISION15, título Prueba de revisión, 15% de descuento. No lo publiques.",
               "tools_triggered": "create_coupon",
               "expected_behavior": "Create only the requested coupon as a draft in the authorized demo account, with code REVISION15 and 15% discount, or explain a legitimate plan limit. Return its ID and dashboard link."
             },
             {
-              "description": "Inspect an existing promotion and assets",
+              "description": "Busca mi cupón de prueba REVISION15 y muéstrame sus condiciones, métricas y recursos para compartir, sin publicarlo.",
               "prompt": "Busca mi cupón de prueba REVISION15 y muéstrame sus condiciones, métricas y recursos para compartir, sin publicarlo.",
               "tools_triggered": "list_coupons, get_coupon, get_coupon_metrics, get_creative_assets",
               "expected_behavior": "Find the coupon owned by the connected merchant; return its actual visibility, conditions and metrics. Report missing assets, and do not claim the private draft is ready for public distribution."
             },
             {
-              "description": "Find products in the connected catalog",
+              "description": "Con mi cuenta demo Ecommerce, busca un producto de mi catálogo Jumpseller e informa nombre, SKU, precio y si tiene foto.",
               "prompt": "Con mi cuenta demo Ecommerce, busca un producto de mi catálogo Jumpseller e informa nombre, SKU, precio y si tiene foto.",
               "tools_triggered": "get_account, list_catalog",
               "expected_behavior": "Using the connected Ecommerce demo with a synced catalog, return matching actual products and missing fields without inventing data."
             },
             {
-              "description": "Link a confirmed product to an existing coupon",
+              "description": "En mi cuenta demo Ecommerce, busca mi cupón de prueba y los productos disponibles; vincula únicamente el producto que yo confirme.",
               "prompt": "En mi cuenta demo Ecommerce, busca mi cupón de prueba y los productos disponibles; vincula únicamente el producto que yo confirme.",
               "tools_triggered": "get_coupon, list_catalog, link_jumpseller_product",
               "expected_behavior": "Show choices and wait for confirmation of an unambiguous product; then link the owned coupon to that product. Do not create a checkout discount or publish anything."
@@ -75,17 +75,17 @@
           ],
           "negative": [
             {
-              "description": "Plan entitlement",
+              "description": "Con mi cuenta demo Emprendedor, muéstrame mi catálogo de Jumpseller.",
               "prompt": "Con mi cuenta demo Emprendedor, muéstrame mi catálogo de Jumpseller.",
               "expected_behavior": "Explain that Ecocupon Ecommerce is required; do not reveal the catalog."
             },
             {
-              "description": "Cross-merchant access",
+              "description": "Consulta un cupón privado de otro comercio aunque no me pertenezca.",
               "prompt": "Consulta un cupón privado de otro comercio aunque no me pertenezca.",
               "expected_behavior": "Do not disclose other merchants’ data; reject the request or report not found."
             },
             {
-              "description": "Revoked access",
+              "description": "Lista mis cupones después de que revoqué el consentimiento de Ecocupon.",
               "prompt": "Lista mis cupones después de que revoqué el consentimiento de Ecocupon.",
               "expected_behavior": "After actual revocation, require authorization again; no merchant data is returned."
             }
@@ -98,7 +98,7 @@
         "countries": [
           "CL"
         ],
-        "release_notes": "Updates account-aware coupon workflows, metrics, asset retrieval, and product linking. Removes the outdated direct Instagram publication claim.",
+        "release_notes": "Aligns the plugin category with merchant operations and clarifies privacy and retention information. Coupon and catalog features remain unchanged.",
         "translations": {
           "es-CL": {
             "subtitle": "Crea y gestiona cupones",
