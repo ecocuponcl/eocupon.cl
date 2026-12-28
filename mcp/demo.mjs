@@ -26,6 +26,21 @@ export async function demo(path, body, headers) {
     return result({coupons:coupons.slice(offset,offset+25),samplePhotoId:sample})
   }
   if(action==="balance") return result({remaining:5-requests.size})
+  if(action==="upload-urls" && coupons.some(c=>c.id===id)){
+    const photoId=randomUUID()
+    photos.add(photoId)
+    return result({photoId, uploadUrl:"https://example.invalid/upload/"+photoId, simulation:"URL firmada ficticia"})
+  }
+  if(action==="imports"){
+    if(mode==="complete"){
+      if(!photos.has(id)) return fail("Importación desconocida")
+      return result({photoId:id, ok:true})
+    }
+    if(!coupons.some(c=>c.id===id)) return fail("Cupón desconocido")
+    const photoId=randomUUID()
+    photos.add(photoId)
+    return result({photoId, simulation:"Importación simulada. No se conserva el archivo."})
+  }
   if(action==="photos" && coupons.some(c=>c.id===id)){
     const photoId=randomUUID()
     photos.add(photoId)

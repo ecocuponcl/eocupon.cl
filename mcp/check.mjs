@@ -7,7 +7,12 @@ const client=new Client({name:"ecocupon-check",version:"1"})
 try {
   await client.connect(new StdioClientTransport({command:process.execPath,args:[fileURLToPath(new URL("./server.mjs",import.meta.url)),"--demo"]}))
   const {tools}=await client.listTools()
-  assert.equal(tools.length,11)
+  assert.equal(tools.length,14)
+  const names=new Set(tools.map(t=>t.name))
+  const expected=["list_coupons","get_metrics","create_coupon","get_balance","upload_photo",
+    "create_photo_reference","register_import","import_photo","generate_creative","get_creative",
+    "preview_creative","save_creative","share_creative","revoke_creative"]
+  for(const name of expected) assert(names.has(name),"Falta la herramienta "+name)
   const call=async (name,args={})=>{
     const response=await client.callTool({name,arguments:args})
     assert(!response.isError,name)
@@ -18,9 +23,16 @@ try {
   console.log("DEMO ·",tools.length,"herramientas ·",coupons[0].title,coupons[0].discount_percentage+"%")
   const draft=await json("create_coupon",{title:"Café",business_name:"Cafetería Demo",discount_percentage:10,coupon_code:"CAFE10"})
   assert.equal(draft.is_public,false)
-  await json("get_metrics",{couponId:draft.id})
+  const metrics=await json("get_metrics",{couponId:draft.id})
+  assert.equal(metrics.redemptions,0)
+  const reference=await json("create_photo_reference",{couponId:draft.id})
+  assert.match(reference.uploadUrl,/^https:\/\//)
+  const registered=await json("register_import",{couponId:draft.id,photoId:reference.photoId})
+  assert.equal(registered.ok,true)
   await json("upload_photo",{couponId:draft.id,mime:"image/png",base64:"iVBORw0KGgo="})
-  const params={photoId:samplePhotoId,requestId:randomUUID()}
+  const imported=await json("import_photo",{couponId:draft.id,mime:"image/png",base64:"iVBORw0KGgo="})
+  assert.ok(imported.photoId)
+  const params={photoId:reference.photoId,requestId:randomUUID()}
   const {id}=await json("generate_creative",params)
   assert.equal((await json("generate_creative",params)).id,id)
   assert.equal((await json("get_balance")).remaining,4)
@@ -31,5 +43,5 @@ try {
   await json("save_creative",{generationId:id})
   assert((await json("share_creative",piece)).url.startsWith("https://example.invalid/"))
   await json("revoke_creative",piece)
-  console.log("11/11 operaciones simuladas. Sin llamadas a producción ni a proveedores de IA.")
+  console.log(tools.length+"/"+tools.length+" operaciones simuladas, incluida la referencia firmada, el registro de importación y la importación base64. Sin llamadas a producción ni a proveedores de IA.")
 } finally {await client.close()}
