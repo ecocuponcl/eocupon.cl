@@ -116,9 +116,10 @@ export async function createVideoJob(
 
   // Limitar parámetros a la configuración comprobada del worker.
   if (!params || typeof params !== "object" || Array.isArray(params)) fail(400, "Parámetros inválidos")
-  if (params.size !== undefined && params.size !== "1280*704") fail(400, "Resolución no admitida")
-  if (params.num_frames !== undefined && ![65, 97].includes(params.num_frames)) fail(400, "Cantidad de fotogramas no admitida")
-  if (params.fps !== undefined && params.fps !== 24) fail(400, "FPS no admitidos")
+  const VALID_VIDEO_SIZES = ["1280*704", "1080*1920"]
+  if (params.size !== undefined && !VALID_VIDEO_SIZES.includes(params.size)) fail(400, "Resolución no admitida")
+  if (params.num_frames !== undefined && ![65, 97, 300].includes(params.num_frames)) fail(400, "Cantidad de fotogramas no admitida")
+  if (params.fps !== undefined && params.fps !== 24 && params.fps !== 25) fail(400, "FPS no admitidos")
   const cap = Number(process.env.VIDEO_MONTHLY_LIMIT)
   if (!Number.isSafeInteger(cap) || cap < 1 || cap > 10) fail(503, "Cuota de video sin configurar")
 
@@ -131,7 +132,7 @@ export async function createVideoJob(
   const { data: result, error } = await db.rpc("reserve_video_job_v1", {
     p_owner: ownerId, p_coupon: couponId, p_prompt: prompt,
     p_image: imageBuffer ? imageBuffer.toString("base64") : null,
-    p_params: { size: "1280*704", num_frames: params.num_frames ?? 65, fps: 24 },
+    p_params: { size: params.size ?? "1080*1920", num_frames: params.num_frames ?? 300, fps: params.fps ?? 25 },
     p_cap: cap,
   })
   if (error || !result) fail(503)
