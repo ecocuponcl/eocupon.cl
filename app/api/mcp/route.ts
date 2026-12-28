@@ -2,6 +2,15 @@ import { createClient } from "@supabase/supabase-js"
 import { SITE_URL } from "@/lib/site-url"
 
 const versions = ["2025-06-18","2025-03-26","2025-11-25"]
+// CORS explícito también en el servidor público: los preflights del portal no
+// quedan pendientes y la cuponera pública sigue siendo solo-lectura.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, Origin",
+  "Access-Control-Max-Age": "86400",
+  Vary: "Origin",
+}
 const tool = {
   name:"list_public_coupons",
   description:"Consulta hasta 12 promociones públicas de Ecocupon. Verifica condiciones al abrir cada enlace.",
@@ -18,15 +27,15 @@ const onboardingTool = {
 
 export async function POST(req:Request) {
   const origin=req.headers.get("origin")
-  if(origin && origin!==new URL(req.url).origin && origin!==SITE_URL) return new Response(null,{status:403})
+  if(origin && origin!==new URL(req.url).origin && origin!==SITE_URL) return new Response(null,{status:403,headers:CORS})
   if(!req.headers.get("content-type")?.startsWith("application/json")) return new Response(null,{status:415})
   if(Number(req.headers.get("content-length"))>16384) return new Response(null,{status:413})
   const msg=await req.json().catch(()=>null)
   const id=msg?.id ?? null
-  const error=(code:number,message:string)=>Response.json({jsonrpc:"2.0",id,error:{code,message}})
-  const reply=(result:unknown)=>Response.json({jsonrpc:"2.0",id,result})
+  const error=(code:number,message:string)=>Response.json({jsonrpc:"2.0",id,error:{code,message}},{headers:CORS})
+  const reply=(result:unknown)=>Response.json({jsonrpc:"2.0",id,result},{headers:CORS})
   if(msg?.jsonrpc!=="2.0" || typeof msg.method!=="string") return error(-32600,"Solicitud no válida")
-  if(id===null) return new Response(null,{status:202})
+  if(id===null) return new Response(null,{status:202,headers:CORS})
   if(typeof id!=="string" && !Number.isSafeInteger(id)) return error(-32600,"Identificador no válido")
   if(msg.method==="initialize") return reply({
     protocolVersion:versions.includes(msg.params?.protocolVersion)?msg.params.protocolVersion:versions[0],
@@ -68,11 +77,16 @@ export async function POST(req:Request) {
   return reply({structuredContent:{coupons},content:[{type:"text",text:JSON.stringify({coupons})}]})
 }
 
-// Browser visits go to the demo. This stateless transport has no SSE stream.
+// Transporte stateless: OPTIONS expone CORS; GET responde 405 a clientes MCP
+// y mantiene la redirección solo para navegadores (Accept text/html).
+export function OPTIONS() {
+  return new Response(null,{status:204,headers:CORS})
+}
+
 export function GET(req: Request) {
-  const headers = { Vary: "Accept", "Cache-Control": "no-store" }
-  if (req.headers.get("accept")?.includes("text/event-stream")) {
-    return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } })
+  const headers = { ...CORS, Vary: "Accept", "Cache-Control": "no-store" }
+  if (req.headers.get("accept")?.includes("text/html")) {
+    return new Response(null, { status: 307, headers: { ...headers, Location: "/integraciones" } })
   }
-  return new Response(null, { status: 307, headers: { ...headers, Location: "/integraciones" } })
+  return new Response(null, { status: 405, headers: { ...headers, Allow: "POST, OPTIONS" } })
 }

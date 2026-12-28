@@ -63,13 +63,14 @@ export const dynamic = "force-dynamic"
 // Helpers de protocolo
 // ---------------------------------------------------------------------------
 const versions = ["2025-06-18", "2025-03-26", "2025-11-25"]
+const serverVersion = "2.0.1"
 const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 function ok(id: unknown, result: unknown) {
-  return Response.json({ jsonrpc: "2.0", id, result })
+  return Response.json({ jsonrpc: "2.0", id, result }, { headers: withCors() })
 }
 function err(id: unknown, code: number, message: string) {
-  return Response.json({ jsonrpc: "2.0", id, error: { code, message } })
+  return Response.json({ jsonrpc: "2.0", id, error: { code, message } }, { headers: withCors() })
 }
 function toolError(text: string) {
   return { isError: true, content: [{ type: "text", text }] }
@@ -1083,19 +1084,19 @@ async function toolCreativeCall(
 // ---------------------------------------------------------------------------
 export async function POST(req: Request) {
   if (process.env.ECOCUPON_MCP_ENABLED !== "true")
-    return new Response(null, { status: 404 })
+    return new Response(null, { status: 404, headers: withCors() })
 
   if (!req.headers.get("content-type")?.startsWith("application/json"))
-    return new Response(null, { status: 415 })
+    return new Response(null, { status: 415, headers: withCors() })
   if (Number(req.headers.get("content-length")) > 32768)
-    return new Response(null, { status: 413 })
+    return new Response(null, { status: 413, headers: withCors() })
 
   const msg = await req.json().catch(() => null)
   const id = msg?.id ?? null
 
   if (msg?.jsonrpc !== "2.0" || typeof msg.method !== "string")
     return err(id, -32600, "Solicitud no válida")
-  if (id === null) return new Response(null, { status: 202 })
+  if (id === null) return new Response(null, { status: 202, headers: withCors() })
   if (typeof id !== "string" && !Number.isSafeInteger(id))
     return err(id, -32600, "Identificador no válido")
 
@@ -1105,7 +1106,7 @@ export async function POST(req: Request) {
       protocolVersion: versions.includes(msg.params?.protocolVersion)
         ? msg.params.protocolVersion
         : versions[0],
-      serverInfo: { name: "ecocupon-private", version: "2.0.0" },
+      serverInfo: { name: "ecocupon-private", version: serverVersion },
       capabilities: { tools: {} },
       instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta (get_account) y explicar su plan. En Emprendedor ($9.000/mes o $80.000/año), el comercio crea promociones manuales con imagen propia o de Canva; Instagram es opcional y se gestiona desde integraciones. En Ecommerce ($29.900/mes), consulta el catálogo Jumpseller autorizado si está conectado y precompara el estado de cada producto (fotografía de catálogo vs pieza publicitaria). Guía hacia compartir el enlace o QR y revisar métricas según el plan. No solicites configuración técnica. La preparación de publicidad gráfica está disponible desde MCP: consulta get_balance, sube o importa la foto (upload_photo, create_photo_reference + register_import, import_photo), genera con generate_creative mode=compose (sin IA; mode=ai solo si paid_generation_available), revisa con preview_creative/get_creative, guarda con save_creative y comparte el archivo con share_creative; revoca con revoke_creative. Revisa get_creative_history para ver lo ya producido. El video publicitario sigue en beta del panel: no prometas generación de video por MCP. Ninguna acción publica automáticamente en redes sociales: compartir entrega archivo o enlace, no una publicación confirmada. Si business_name es null o vacío, usa el nombre de la tienda conectada (integrations.jumpseller.label) para identificar al comercio. Si integration_plan_mismatch no está vacío, explica claramente la discrepancia antes de intentar herramientas que requieren ese plan. Si list_catalog devuelve has_more:true, informa al comercio cuántos productos hay en total y ofrece paginar.",
     })
@@ -1130,10 +1131,10 @@ export async function POST(req: Request) {
       JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32001, message: detail } }),
       {
         status: 401,
-        headers: {
+        headers: withCors({
           "Content-Type": "application/json",
           "WWW-Authenticate": `Bearer realm="ecocupon", resource_metadata="${RESOURCE_METADATA}"`,
-        },
+        }),
       },
     )
   }
@@ -1306,10 +1307,48 @@ export async function POST(req: Request) {
   return ok(id, result)
 }
 
-// Redirigir visitas de browser a la guía de integraciones
-export function GET() {
+// Transporte Streamable HTTP sin estado:
+//   - Los clientes MCP (Accept JSON o versionados) reciben 405 con Allow en
+//     GET: antes respondíamos 307 a /integraciones y el escáner del portal
+//     seguía un redirect HTML sin terminar. La redirección amable se mantiene
+//     solo para navegadores (Accept text/html).
+//   - OPTIONS/POST/GET/DELETE exponen CORS explícito para que el preflight del
+//     portal (chatgpt.com) no quede pendiente: sin credenciales (Bearer
+//     explícito), wildcard es seguro.
+//   - DELETE responde 204: sesión stateless, cierre limpio para escáneres.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "Authorization, Content-Type, Accept, MCP-Protocol-Version, Idempotency-Key, Origin, X-Worker-Id",
+  "Access-Control-Expose-Headers": "MCP-Session-Id, WWW-Authenticate",
+  "Access-Control-Max-Age": "86400",
+  Vary: "Origin",
+}
+
+function withCors(headers: Record<string, string> = {}) {
+  return { ...CORS, ...headers }
+}
+
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: withCors() })
+}
+
+export function DELETE() {
+  return new Response(null, { status: 204, headers: withCors() })
+}
+
+// Navegador humano → guía de integraciones. Cliente MCP/escáner → 405+Allow.
+export function GET(req: Request) {
+  const accept = req.headers.get("accept") ?? ""
+  if (accept.includes("text/html")) {
+    return new Response(null, {
+      status: 307,
+      headers: withCors({ Location: "/integraciones", "Cache-Control": "no-store" }),
+    })
+  }
   return new Response(null, {
-    status: 307,
-    headers: { Location: "/integraciones", "Cache-Control": "no-store" },
+    status: 405,
+    headers: withCors({ Allow: "POST, OPTIONS", "Cache-Control": "no-store" }),
   })
 }

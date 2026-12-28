@@ -5,7 +5,7 @@ compatible ≠ complemento enviado ≠ complemento aprobado ≠ disponible.
 
 ## Estado verificado hoy (evidencia en el informe de iteración)
 
-- Endpoint remoto: `https://www.ecocupon.cl/api/mcp/coupons` (Streamable HTTP, protocolo 2025-11-25, `serverInfo ecocupon-private 2.0.0`).
+- Endpoint remoto: `https://www.ecocupon.cl/api/mcp/coupons` (Streamable HTTP, protocolo 2025-11-25, `serverInfo ecocupon-private 2.0.1`).
 - Discovery OAuth 2.1: `/.well-known/oauth-protected-resource` apunta al authorization server de Supabase (`/auth/v1`); metadata de authorization server completa (PKCE S256, registration_endpoint DCR, refresh_token).
 - PKCE + DCR: un cliente externo registró cliente dinámico con redirect_uri exacta de su listener y completó código → consentimiento → sesión (`auth.oauth_consents`/`auth.sessions` con `oauth_client_id`), con sesión persistida y renovación disponible (grant refresh_token declarado).
 - Aislamiento: lecturas MCP vía RPC `mcp_oauth_read_v1/v2` que solo ven filas del consentimiento activo del usuario; `coupons` tiene política `dashboard_session_only` que bloquea tokens de sesión OAuth para CRUD directo; INSERT/UPDATE/DELETE solo con `auth.uid() = user_id`.

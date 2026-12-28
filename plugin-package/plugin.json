@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ecocupon",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Manage discount coupons for your own business in Spanish. Connect your Ecocupon account to view and create promotions, see coupon metrics, and retrieve existing promotional assets for sharing. Ecommerce merchants with an authorized Jumpseller connection can browse their catalog and link products. The plugin does not generate images or videos, publish to social networks, process payments, or create checkout discounts. Plan limits and account authorization apply.",
   "author": {
     "name": "Ecocupon.cl",
