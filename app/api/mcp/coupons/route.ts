@@ -176,9 +176,11 @@ const tools = [
     name: "list_catalog",
     description:
       "Consulta el catálogo de productos sincronizados desde Jumpseller del comercio. " +
-      "Devuelve id, título, SKU, precio, stock, imagen y enlace de cada producto. " +
+      "Devuelve id, título, SKU, precio, stock, imagen (prep_photo_available), estado de publicidad (prep_ad_status) y enlace de cada producto. " +
       "Usa esto antes de create_coupon para elegir el producto a promocionar. " +
-      "Acepta un término de búsqueda opcional (ej: 'motul', 'aceite', 'pastillas').",
+      "Acepta un término de búsqueda opcional (ej: 'motul', 'aceite', 'pastillas'). " +
+      "El catálogo puede ser grande: usa offset para paginar (20 por página). " +
+      "Requiere plan Ecommerce de EcoCupon ($29.900/mes) y una tienda Jumpseller conectada en /integraciones.",
     inputSchema: {
       type: "object",
       properties: {
@@ -189,7 +191,7 @@ const tools = [
         },
         offset: {
           type: "integer",
-          description: "Número de productos a saltar (default 0).",
+          description: "Número de productos a saltar (default 0). Incrementa de 20 en 20 para paginar.",
           minimum: 0,
         },
       },
@@ -231,6 +233,7 @@ async function toolGetAccount(
     jumpseller: { connected: false, available: false },
     omnisend: { connected: false, available: true },
   }
+  let jumpsellerLabel: string | undefined
   if (admin) {
     const { data: accounts } = await admin
       .from("connect_accounts")
@@ -238,6 +241,7 @@ async function toolGetAccount(
       .eq("owner_id", userId)
     for (const a of accounts ?? []) {
       const p = a.provider as keyof typeof integrations
+      if (p === "jumpseller") jumpsellerLabel = a.label ?? undefined
       integrations[p] = {
         connected: true,
         label: a.label ?? undefined,
@@ -253,10 +257,37 @@ async function toolGetAccount(
     (plan === "business" || plan === "agencia") && ready("jumpseller")
   integrations.omnisend.available = ready("omnisend")
 
+  // Fallback de identidad: si business_name está vacío, usar el nombre de la tienda conectada.
+  const resolvedBusinessName =
+    (profile?.business_name && profile.business_name.trim() !== "")
+      ? profile.business_name
+      : (jumpsellerLabel ?? null)
+
+  // Detectar discrepancia integración conectada pero plan insuficiente.
+  const jumpsellerConnected = integrations.jumpseller.connected
+  const jumpsellerAvailable = integrations.jumpseller.available
+  const integrationPlanMismatch: Array<{ integration: string; reason: string }> = []
+  if (jumpsellerConnected && !jumpsellerAvailable) {
+    integrationPlanMismatch.push({
+      integration: "jumpseller",
+      reason:
+        "Tu tienda Jumpseller está conectada, pero tu plan actual (" +
+        PLAN_LIMITS[plan].label +
+        ") no incluye el catálogo de Ecommerce. Para usar list_catalog y link_jumpseller_product, " +
+        "actualiza al plan Ecommerce de EcoCupon ($29.900/mes) en /dashboard/cuenta.",
+    })
+  }
+
   return toolOk({
     user_id: userId,
     email: profile?.email ?? null,
-    business_name: profile?.business_name ?? null,
+    business_name: resolvedBusinessName,
+    business_name_source:
+      (profile?.business_name && profile.business_name.trim() !== "")
+        ? "profile"
+        : jumpsellerLabel
+          ? "jumpseller_integration"
+          : "none",
     plan_stored: storedPlan,
     plan_effective: plan,
     plan_label: limits.label,
@@ -278,6 +309,7 @@ async function toolGetAccount(
       omnisend: ready("omnisend"),
     },
     integrations,
+    integration_plan_mismatch: integrationPlanMismatch,
     assistant_access: {
       // Acceso MCP privado incluido en los planes pagados.
       enabled: plan !== "free",
@@ -530,20 +562,46 @@ async function toolListCatalog(
   })
   if (error) return toolError("No se pudo consultar el catálogo: " + error.message)
 
+  // La RPC devuelve { connected, provider?, products, offset, page_size, total_count? }
+  // — no un array directo. Desenvuelve el array de productos antes de enriquecer.
+  if (!data?.connected) {
+    return toolOk({
+      connected: false,
+      products: [],
+      message: data?.message ?? "No hay una tienda Jumpseller conectada. Ve a /integraciones para autorizar.",
+    })
+  }
+
+  const rawProducts: unknown[] = Array.isArray(data?.products) ? data.products : []
+  const totalCount: number | null = typeof data?.total_count === "number" ? data.total_count : null
+  const hasMore = totalCount !== null
+    ? offset + pageSize < totalCount
+    : rawProducts.length === pageSize
+
   // Enriquecer cada producto con el estado de preparación comercial.
   // Separación explícita: fotografía de catálogo vs creatividad publicitaria.
-  const enriched = Array.isArray(data) ? data.map((p: Record<string, unknown>) => {
+  const enriched = rawProducts.map((p: unknown) => {
     const state = buildProductPrepState({ product: p as Parameters<typeof buildProductPrepState>[0]["product"] })
     return {
-      ...p,
+      ...(p as Record<string, unknown>),
       prep_photo_source: state.photoSource,
       prep_photo_available: state.catalogPhotoUrl !== null,
       prep_ad_status: state.adCreativeStatus,
       prep_limitations: state.limitations,
     }
-  }) : data
+  })
 
-  return toolOk(enriched)
+  return toolOk({
+    connected: true,
+    provider: "jumpseller",
+    products: enriched,
+    offset,
+    page_size: pageSize,
+    total_count: totalCount,
+    has_more: hasMore,
+    photos_available: enriched.filter((p) => p.prep_photo_available).length,
+    photos_missing: enriched.filter((p) => !p.prep_photo_available).length,
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -575,7 +633,7 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
-      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta y explicar su plan. En Emprendedor ($9.000/mes o $80.000/año), el comercio crea promociones manuales con imagen propia o de Canva; Instagram es opcional y se gestiona desde integraciones. En Ecommerce ($29.900/mes), consulta el catálogo Jumpseller autorizado si está conectado y precompara el estado de cada producto (fotografía de catálogo vs pieza publicitaria). Guía hacia compartir el enlace o QR y revisar métricas según el plan. No solicites configuración técnica. La preparación de publicidad se hace en el panel (Crear publicidad). No prometas generación de imágenes, videos ni publicación automatizada desde MCP.",
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta (get_account) y explicar su plan. En Emprendedor ($9.000/mes o $80.000/año), el comercio crea promociones manuales con imagen propia o de Canva; Instagram es opcional y se gestiona desde integraciones. En Ecommerce ($29.900/mes), consulta el catálogo Jumpseller autorizado si está conectado y precompara el estado de cada producto (fotografía de catálogo vs pieza publicitaria). Guía hacia compartir el enlace o QR y revisar métricas según el plan. No solicites configuración técnica. La preparación de publicidad se hace en el panel (Crear publicidad). No prometas generación de imágenes, videos ni publicación automatizada desde MCP. Si business_name es null o vacío, usa el nombre de la tienda conectada (integrations.jumpseller.label) para identificar al comercio. Si integration_plan_mismatch no está vacío, explica claramente la discrepancia antes de intentar herramientas que requieren ese plan. Si list_catalog devuelve has_more:true, informa al comercio cuántos productos hay en total y ofrece paginar.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
@@ -670,11 +728,17 @@ export async function POST(req: Request) {
   }
   const minimum = TOOL_MINIMUM[toolName]
   if (minimum && PLAN_RANK[plan] < PLAN_RANK[minimum]) {
-    return ok(id, toolError(
-      "Esta operación requiere el plan " + PLAN_LIMITS[minimum].label +
-      " o superior. Tu plan actual es " + PLAN_LIMITS[plan].label +
-      ". Actualiza en /dashboard/cuenta.",
-    ))
+    const minLabel = PLAN_LIMITS[minimum].label
+    const curLabel = PLAN_LIMITS[plan].label
+    // Mensaje diferenciado según herramienta para no confundir planes EcoCupon con planes Jumpseller.
+    const upgradeHint =
+      toolName === "list_catalog" || toolName === "link_jumpseller_product"
+        ? `Esta operación requiere el plan ${minLabel} de EcoCupon ($29.900/mes). ` +
+          `Tu plan actual de EcoCupon es ${curLabel}. ` +
+          "Nota: esto es independiente de tu plan de Jumpseller — necesitas actualizar tu suscripción en EcoCupon (/dashboard/cuenta)."
+        : `Esta operación requiere el plan ${minLabel} de EcoCupon o superior. ` +
+          `Tu plan actual es ${curLabel}. Actualiza en /dashboard/cuenta.`
+    return ok(id, toolError(upgradeHint))
   }
 
   switch (toolName) {
