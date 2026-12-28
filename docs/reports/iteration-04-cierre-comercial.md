@@ -37,3 +37,85 @@ Deploy de preview de esta rama: `https://ecocupon-pqnj2nym7-ecocupon.vercel.app`
 `/integraciones` y no entrega datos; el desafío 401/`WWW-Authenticate` se
 comprobó contra producción en iteraciones previas). Promoción a producción:
 pendiente de autorización.
+
+---
+
+# Iteración 05 — funcionalidad real para cualquier cliente
+
+Rama `iter04/cierre-complemento-creative`. Preview verificado:
+`https://ecocupon-ghyr4evy9-ecocupon.vercel.app` (home 200; `/dashboard/mis-cupones`
+exige sesión; `GET /api/webhooks/jumpseller` 405; `POST /api/coupons/store-discount`
+sin origin 403; `/api/creative/balance` responde según autenticación/flag).
+Producción no promovida.
+
+## Commits
+
+- `7c83a49` feat(mcp): paridad remota de Creative reutilizando el servicio del panel + guard de paridad.
+- `35bf4df` feat(creative): precio promocional exacto del cupón y historial de piezas en el panel.
+- `112362c` feat(video): worker FFmpeg portable 1080x1920 y tamaños verticales en la cola.
+- `9c4eae7` feat(store): estados del descuento en Jumpseller con confirmación manual y webhook idempotente.
+- `a48edd2` fix(creative): consolidación del PR #20 (fotos del producto vinculado, borradores privados, catálogo paginado) fusionada sobre la iteración.
+- docs(iter05): este informe.
+
+## Cambios funcionales
+
+- **MCP remoto (P0)**: `tools/list` pasa de 8 a 20 operaciones. Creative remoto
+  (balance, upload/import/referencia firmada/registro, generate compose|ai,
+  consulta, preview PNG, save, share, revoke, historial) delega en
+  `lib/creative/service` con Bearer OAuth validado (consent, plan pro+,
+  cuota mensual, RLS/storage privado): cero lógica duplicada; `preview_creative`
+  devuelve imagen base64 MCP. `get_account.creative.generation_via_mcp=true`
+  solo cuando Creative está habilitado; video declarado `video_via_mcp:false`.
+  Guard de regresión: `node mcp/parity-remote.mjs` (PASS: 14 stdio + 21 exigidas remotas).
+- **Creative integrado (P0)**: `priceText` ahora emite «Antes $P → Ahora $Q»
+  calculado con el descuento exacto del cupón (FZ25 anunciará $115.000 →
+  $97.750 con 15%: nunca otra condición); nueva acción `GET /api/creative/history/<cupón>`
+  con últimas 10 generaciones y piezas (preview/descarga/enlace activo),
+  consumida por el historial del modal y por `get_creative_history` MCP.
+- **Infraestructura de video (P0)**: `scripts/worker/creative-video.mjs`,
+  worker portable Node22+FFmpeg que consume la cola existente
+  (`/api/creative/video/next|done|fail` con VIDEO_WORKER_KEY), compone 1080x1920
+  H.264 12 s con barras, precio/descuento del cupón y QR solo si la promoción
+  está publicada (si no, marca BORRADOR), sube al storage firmado del job y
+  reporta done/fail. La cola acepta tamaño vertical y 300 frames. El dashboard ya
+  tenía alta de job, estados queued/running/done/failed, barrido de huérfanos y
+  descarga/stream firmado: sin duplicación.
+- **Descuentos Jumpseller (P1)**: migración `20261228160000` (aplicada en ecobase)
+  añade `coupons.store_discount_state` (pending_config → confirmed_in_store →
+  order_associated) y `coupon_store_orders` (PK order_id, sin acceso anon/auth).
+  `POST /api/coupons/store-discount` confirma manualmente (sesión propia,
+  CSRF por origin). `POST /api/webhooks/jumpseller` firmado HMAC-SHA256 con
+  `JUMPSELLER_WEBHOOK_SECRET` (503 hasta configurarse), registra pedidos de
+  forma idempotente y solo avanza el estado; un pedido nunca se cuenta como
+  canje validado. El panel muestra instrucciones paso a paso y el botón de
+  confirmación; MCP expone `store_discount_state` y su texto honesto.
+- **Distribución (P1)**: PNG vía `pieces/<id>/download` (attachment) y enlace
+  público 30 días con revocación; MP4 vía `/stream` con URL firmada; el estado
+  de publicación manual vs automática queda separado (Instagram sigue apagado).
+- **Revisión de PRs (P1)**: PR #19 revisado sin hallazgos sensibles (fetch/secret/
+  innerHTML) y CI verde; PR #20 revisado y consolidado con cherry-pick `a48edd2`
+  sobre esta rama (sus archivos también tocados aquí): al fusionar esta rama,
+  PR #20 queda supersedido y puede cerrarse; PR #19 no presenta conflicto con
+  estos cambios (archivos disjuntos).
+
+## Pruebas ejecutadas
+
+`pnpm lint` (0 errores, 6 avisos preexistentes) · `pnpm build` OK (dos corridas,
+incluida la fusionada) · `node mcp/parity-remote.mjs` PASS · `node mcp/server.mjs
+--check` 14/14 · `node --test mcp/server.test.mjs` 2/2 · `tests/creative|creative-qr`
+8/8 · `scripts/test-creative-catalog.mjs` 3/3 · migración aplicada y verificada por
+SQL read-only. Piezas reales 4Time (6 PNG + 2 MP4) persistieron en la iteración 04
+como evidencia de composición; los archivos docs/reports NO cuentan como evidencia
+de integración: la integración es la nueva superficie MCP remota + panel + cola.
+
+## Pendientes que requieren decisión/humano
+
+1. Hosting del worker de video (VM/contenedor/cron con FFmpeg) y fijar
+   `VIDEO_ENABLED`, `VIDEO_WORKER_KEY`, `VIDEO_MONTHLY_LIMIT` en servidor; sin
+   eso la pestaña Video sigue oculta por flag. No se contrató infraestructura.
+2. `JUMPSELLER_WEBHOOK_SECRET` y registro del webhook en el panel de la tienda
+   (titular) para activar la conciliación de pedidos.
+3. Promoción a producción de esta rama (preview ya validado) — decisión del titular.
+4. Consentimiento QA final (identidad + aislamiento + revocación) y prueba móvil
+   E2E con Playwright real (suite existente pendiente de correr con sesión de prueba).
+5. App Meta / conector ChatGPT: siguen siendo pasos de terceros documentados.
