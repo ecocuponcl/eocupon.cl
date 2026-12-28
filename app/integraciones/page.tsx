@@ -43,14 +43,14 @@ export default async function Integrations(){
           <a href="#canva">Diseño</a>
           <a href="#asistentes">Asistentes IA</a>
         </nav>
-        <section className={s.panel} aria-labelledby="choose-path">
+        {!user && <section className={s.panel} aria-labelledby="choose-path">
           <h2 id="choose-path">¿Cómo vendes?</h2>
           <div className={s.tiles}>
             <article className={s.tile}><h3>Emprendedor</h3><p>Vende por redes, ferias o servicios. Crea tu promoción con una foto propia y valida el canje con Ecocupon.</p><Link href={user ? "/integraciones?onboarding=instagram#comercios" : "/auth/registro"}>Empezar con Instagram</Link><p><Link href={start}>Continuar sin redes</Link></p></article>
             <article className={s.tile}><h3>Ecommerce</h3><p>Conecta Jumpseller, selecciona un producto y prepara una campaña. El descuento en tu tienda requiere una regla válida de checkout.</p><Link href={user ? "/integraciones?onboarding=jumpseller#comercios" : "/auth/registro"}>Conectar mi tienda</Link></article>
             <article className={s.tile}><h3>Otros canales</h3><p>Si vendes en otros marketplaces, usa el catálogo que ya sincronizas con Jumpseller o ingresa los datos reales de tu producto.</p><Link href={start}>Crear con mis datos</Link></article>
           </div>
-        </section>
+        </section>}
         <Connect/>
         <section id="canva" className={s.panel}>
           <div className={s.panelTitle}><div><h2>Diseña con Canva</h2><p>Emprendedor y Ecommerce · Trabaja con tu propia cuenta.</p></div></div>
@@ -70,7 +70,7 @@ export default async function Integrations(){
             <article className={s.tile} id="claude"><h3>Claude</h3><p>Conecta tu comercio para trabajar con tus productos y cupones.</p><details><summary>Configurar conexión</summary><ol><li>En Claude, abre Personalizar → Conectores.</li><li>Añade un conector personalizado con esta dirección.</li><li>Inicia sesión y autoriza Ecocupon.</li></ol><Copy value={merchantUrl}/><a href="https://support.claude.com/en/articles/11176164">Guía de conexión ↗</a></details></article>
             <article className={s.tile} id="gemini"><h3>Gemini</h3><p>Prepara textos o imágenes y añádelos a tu promoción.</p><div className={s.actions}><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a><Link href={start}>Crear promoción</Link></div><small>Utiliza archivos propios. No hay sincronización directa verificada.</small></article>
           </div>
-          <div className={s.prompt}><h3>Prueba tu primera petición</h3><Copy value={merchantPrompt}/></div>
+          <details className={s.advanced}><summary>Ejemplo de primera petición</summary><Copy value={merchantPrompt}/></details>
           <details id="conectar" className={s.advanced}><summary>Configuración avanzada (CLI y MCP)</summary>
             <p>Inicia sesión en Ecocupon y autoriza cada asistente por separado. Si falla el acceso, vuelve a autenticar el conector.</p>
             <h3>Servidor comercial</h3><Copy value={merchantUrl}/>
@@ -79,8 +79,8 @@ export default async function Integrations(){
             <h3>Kiro y otros clientes</h3><p>Utiliza Streamable HTTP y un cliente compatible con OAuth.</p>
           </details>
         </section>
-        <section id="agencia" className={s.panel}><h2>¿Gestionas varios comercios?</h2><p>Consulta las opciones de Agencia. La gestión multicomercio todavía está en preparación.</p><Link href="/precios#agencia">Consultar Agencia →</Link></section>
-        <section id="probar" className={s.panel}><h2>Explora la cuponera</h2><Link href="/cuponera">Ver ofertas públicas →</Link><details className={s.advanced}><summary>Acceso público para asistentes</summary><PublicCoupons/><Copy value={publicUrl}/><Copy value={publicPrompt}/><small>Solo lectura de promociones públicas.</small></details></section>
+        <details id="agencia" className={s.advanced}><summary>Gestionar varios comercios</summary><p>La gestión multicomercio está en preparación.</p><Link href="/precios#agencia">Consultar Agencia →</Link></details>
+        <details id="probar" className={s.advanced}><summary>Cuponera y acceso público para asistentes</summary><Link href="/cuponera">Ver ofertas públicas →</Link><PublicCoupons/><Copy value={publicUrl}/><Copy value={publicPrompt}/><small>Solo lectura de promociones públicas.</small></details>
       </div>
     </main>
     {!user && <EcoFooter/>}
