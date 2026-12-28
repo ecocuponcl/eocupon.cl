@@ -4,13 +4,14 @@
  * 1. Visibilidad: draft/unlisted/public — lógica de acceso
  * 2. API coupon-instance: draft rechaza canje, unlisted lo permite
  * 3. Página: draft solo visible para el dueño autenticado
- * 4. ZIP plugin: versión 2.0.0, 7 positivos, 3 negativos, 5 entradas
+ * 4. ZIP plugin: versión 2.0.0, 5 positivos, 3 negativos, 5 archivos
  * 5. Cuentas demo: preparación para OAuth real
  *
  * node scripts/test-draft-access-control.mjs
  */
 
-import { createReadStream } from 'fs'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { createHash } from 'crypto'
 
 let passed = 0, failed = 0
@@ -144,7 +145,8 @@ section("ZIP plugin ChatGPT — verificación del archivo")
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 
-const zipPath = resolve('/Users/mac/dev/2026/noviembre/eocupon.cl/docs/runbooks/rc1/ecocupon-plugin.zip')
+const root = fileURLToPath(new URL('../', import.meta.url))
+const zipPath = resolve(root, 'docs/runbooks/rc1/ecocupon-plugin.zip')
 let zipExists = false
 try {
   const stat = readFileSync(zipPath)
@@ -154,7 +156,7 @@ try {
 assert("ZIP existe y tiene contenido", zipExists)
 
 // Verificar hash SHA-256
-const SHA256_ESPERADO = "573f338278a739011f188924ce0e90de6239beeeb99e86b29adac537ded8d5f1"
+const SHA256_ESPERADO = "974e6e3d7b362e1f3045c256d914f755b954575dc9b6ca20f1e9a72899d0cad1"
 function fileHash(path) {
   const content = readFileSync(path)
   return createHash('sha256').update(content).digest('hex')
@@ -169,38 +171,50 @@ assert("SHA-256 del ZIP coincide con el generado",
 // ── 8. Contenido lógico del plugin.json ─────────────────────────────────────
 section("plugin.json — contenido y herramientas")
 
-// Verificar el plugin.json en el directorio del build
-const pluginJsonPath = '/tmp/ecocupon-plugin-build/plugin.json'
-let plugin = null
-try { plugin = JSON.parse(readFileSync(pluginJsonPath, 'utf8')) } catch { plugin = null }
-
+// Read the exact reviewed archive, not a stale temporary build.
+const expectedEntries = ["assets/icon-dark.png", "assets/icon.png", "mcp.json", "plugin.json", "skills/ecocupon/SKILL.md"]
+const readZipEntry = name => execFileSync('unzip', ['-p', zipPath, name])
+let entries = [], plugin = null
+try {
+  entries = execFileSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' }).trim().split(/\r?\n/).sort()
+  plugin = JSON.parse(readZipEntry('plugin.json').toString('utf8'))
+} catch { /* Report assertions below. */ }
+assert("ZIP contiene exactamente los cinco archivos revisados", JSON.stringify(entries) === JSON.stringify(expectedEntries))
+for (const entry of expectedEntries) {
+  let matches = false
+  try { matches = readZipEntry(entry).equals(readFileSync(resolve(root, 'plugin-package', entry))) } catch {}
+  assert("fuente coincide con ZIP: " + entry, matches)
+}
+const openai = plugin?.extensions?.["com.openai"]
+const positive = openai?.review?.test_cases?.positive
+const negative = openai?.review?.test_cases?.negative
 assert("plugin.json es JSON válido", plugin !== null)
+assert("esquema Agent Plugins 1.0.0", plugin?.$schema === "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json")
 assert("versión = 2.0.0", plugin?.version === "2.0.0")
-assert("7 casos positivos", plugin?.review?.testCases?.length === 7)
-assert("3 casos negativos", plugin?.review?.negativeTestCases?.length === 3)
-assert("get_coupon cubierto en casos positivos",
-  plugin?.review?.testCases?.some(tc => tc.prompt.toLowerCase().includes("detalle") || tc.expectedResponse?.includes("get_coupon")))
-assert("get_creative_assets cubierto",
-  plugin?.review?.testCases?.some(tc => tc.prompt.toLowerCase().includes("recursos") || tc.expectedResponse?.includes("get_creative_assets")))
-assert("list_catalog cubre mensaje de plan Ecommerce",
-  plugin?.review?.testCases?.some(tc => tc.expectedResponse?.includes("Ecommerce")))
-assert("negativo: catálogo Emprendedor cubierto",
-  plugin?.review?.negativeTestCases?.some(tc => tc.prompt.toLowerCase().includes("emprendedor")))
-assert("negativo: revocación cubre 401",
-  plugin?.review?.negativeTestCases?.some(tc => tc.expectedResponse?.includes("401")))
-assert("category = business", plugin?.extensions?.["com.openai"]?.category === "business")
-assert("countryAvailability = CL",
-  plugin?.extensions?.["com.openai"]?.countryAvailability?.includes("CL"))
+assert("nombre visible Ecocupon", openai?.interface?.displayName === "Ecocupon")
+assert("5 casos positivos", positive?.length === 5)
+assert("3 casos negativos", negative?.length === 3)
+const reviewedTools = new Set((positive ?? []).flatMap(tc => (tc.tools_triggered ?? "").split(",").map(x => x.trim())))
+const expectedTools = ["get_account", "list_coupons", "get_coupon", "get_coupon_metrics", "get_creative_assets", "create_coupon", "link_jumpseller_product", "list_catalog"]
+assert("8 herramientas exactas cubiertas", reviewedTools.size === expectedTools.length && expectedTools.every(t => reviewedTools.has(t)))
+assert("negativo: catálogo Emprendedor cubierto", negative?.some(tc => tc.prompt.includes("Emprendedor")))
+assert("negativo: revocación cubierta", negative?.some(tc => tc.prompt.includes("revoqué")))
+assert("negativo: aislamiento entre comercios", negative?.some(tc => tc.prompt.includes("otro comercio")))
+assert("categoría del paquete revisado", openai?.interface?.category === "Productivity")
+assert("país CL", openai?.publication?.countries?.includes("CL"))
+assert("onboarding incluido", openai?.onboardingSkill === "./skills/ecocupon/SKILL.md")
+assert("política de privacidad", openai?.interface?.privacyPolicyURL === "https://www.ecocupon.cl/privacidad")
+assert("condiciones", openai?.interface?.termsOfServiceURL === "https://www.ecocupon.cl/condiciones")
 
 // ── 9. mcp.json — URL y OAuth ───────────────────────────────────────────────
 section("mcp.json — servidor y autenticación")
 
-const mcpJsonPath = '/tmp/ecocupon-plugin-build/mcp.json'
 let mcp = null
-try { mcp = JSON.parse(readFileSync(mcpJsonPath, 'utf8')) } catch { mcp = null }
+try { mcp = JSON.parse(readZipEntry('mcp.json').toString('utf8')) } catch { mcp = null }
 
 const server = mcp?.mcpServers?.ecocupon
 assert("mcp.json es JSON válido", mcp !== null)
+assert("transporte streamable-http", server?.type === "streamable-http")
 assert("URL del servidor correcta",
   server?.url === "https://www.ecocupon.cl/api/mcp/coupons")
 assert("auth.type = oauth",
@@ -216,7 +230,7 @@ assert("scope offline_access incluido",
 section("Cuentas demo — preparación para OAuth")
 
 // Verificar que los archivos de demo existen y tienen los datos correctos
-const demoAccountsPath = '/Users/mac/dev/2026/noviembre/eocupon.cl/docs/runbooks/rc1/03-demo-accounts.md'
+const demoAccountsPath = resolve(root, 'docs/runbooks/rc1/03-demo-accounts.md')
 let demoContent = ""
 try { demoContent = readFileSync(demoAccountsPath, 'utf8') } catch { demoContent = "" }
 
@@ -231,7 +245,7 @@ assert("aislamiento documentado",
   demoContent.toLowerCase().includes("aislamiento") || demoContent.toLowerCase().includes("rls"))
 
 // Verificar comandos de demo para OAuth
-const demoCommandsPath = '/Users/mac/dev/2026/noviembre/eocupon.cl/docs/runbooks/rc1/14-demo-commands.md'
+const demoCommandsPath = resolve(root, 'docs/runbooks/rc1/14-demo-commands.md')
 let demoCommands = ""
 try { demoCommands = readFileSync(demoCommandsPath, 'utf8') } catch { demoCommands = "" }
 

@@ -20,3 +20,26 @@
 .copy code {flex:1 1 320px;min-width:0;font-size:.95rem;user-select:all;white-space:pre-wrap}
 .copy button {background:#dcfb87;color:#103e32;padding:.6rem 1rem;border-radius:2rem;font-size:.95rem;min-height:44px;font-weight:700;cursor:pointer}
 @media(max-width:780px){.intro {grid-template-columns:minmax(0,1fr);gap:2rem}.guide{font-size:1rem}.guide :global(.eco-btn){max-width:100%;white-space:normal;text-align:center;min-height:48px;height:auto;padding-block:.8rem}}
+
+/* Centro de trabajo: los detalles de conexión avanzados no compiten con las tareas comerciales. */
+.workspace {max-width:1080px;margin:auto;display:grid;gap:1.25rem}
+.hero {padding:clamp(1.4rem,4vw,3rem);background:#f4f8f6;border:1px solid #174b391a;border-radius:1.5rem}
+.hero h1 {font-size:clamp(2rem,4vw,3.4rem);margin:0;letter-spacing:-.04em}
+.hero p {max-width:54ch}
+.quickNav {display:flex;flex-wrap:wrap;gap:.6rem}
+.quickNav a {padding:.65rem 1rem;border:1px solid #174b3926;border-radius:2rem;background:white;text-decoration:none!important;font-weight:650}
+.panel {background:#fff;border:1px solid #174b3926;border-radius:1.25rem;padding:clamp(1rem,3vw,2rem);scroll-margin-top:6rem}
+.panel h2 {margin:0 0 .5rem;font-size:clamp(1.5rem,2.5vw,2.1rem)}
+.panel p {margin:.7rem 0 1rem}
+.panelTitle {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.tiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.tile {border:1px solid #174b3926;border-radius:1rem;padding:1.15rem;background:#fafcfb;min-width:0}
+.tile h3,.prompt h3 {font-size:1.17rem;font-weight:700;margin:0 0 .5rem}
+.tile small {display:block;margin-top:.9rem;color:#53645e;font-size:.84rem;line-height:1.5}
+.tile summary,.advanced summary {font-weight:650;cursor:pointer;color:#174b39;padding:.6rem 0}
+.tile ol {list-style:decimal;padding-left:1.2rem}
+.tile .copy {display:block;font-size:.85rem;padding:.8rem}
+.tile .copy button {margin-top:.7rem}
+.prompt {margin-top:1.4rem}
+.advanced {margin-top:1rem;border-top:1px solid #174b3926;padding-top:.6rem}
+@media(max-width:850px){.tiles {grid-template-columns:1fr}.workspace{gap:1rem}.quickNav{gap:.4rem}.quickNav a{font-size:.9rem}}

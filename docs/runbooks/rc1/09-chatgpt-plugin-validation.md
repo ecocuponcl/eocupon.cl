@@ -1,7 +1,9 @@
 # 09 — Validación del paquete del complemento ChatGPT
 
-ZIP generado: `docs/runbooks/rc1/ecocupon-plugin.zip` (5 entradas: plugin.json,
-mcp.json, assets/icon.png, assets/icon-dark.png).
+ZIP exacto cargado en el portal: `docs/runbooks/rc1/ecocupon-plugin.zip` (5 archivos: plugin.json, mcp.json, skills/ecocupon/SKILL.md, assets/icon.png, assets/icon-dark.png).
+
+SHA-256: `974e6e3d7b362e1f3045c256d914f755b954575dc9b6ca20f1e9a72899d0cad1`.
+Fuentes en `plugin-package/`; verificar con `node scripts/test-draft-access-control.mjs`. El portal mostró OAuth autorizado, dominio verificado y 8 herramientas sin hallazgos en el escaneo del 28-12-2026. Esto no equivale a aprobación.
 
 ## Herramientas vigentes (8 — actualizado RC1 consolidación)
 
@@ -20,10 +22,10 @@ mcp.json, assets/icon.png, assets/icon-dark.png).
 
 | Requisito | Estado en el paquete |
 | --- | --- |
-| Nombre/categoría/país | EcoCupon · business · CL (`extensions.com.openai`) |
-| OAuth | `mcp.json` → server `https://www.ecocupon.cl/api/mcp/coupons` con `auth.type=oauth`, URLs de Supabase Auth, `client.mode=dcr`, scopes base `openid email offline_access` |
-| 5 casos positivos | `get_account`, `list_coupons`, `get_coupon`, `create_coupon`, `get_creative_assets` |
-| 3 casos negativos | plan insuficiente (Emprendedor → list_catalog); `link_jumpseller_product` sin Ecommerce; revocación → 401 sin datos |
+| Nombre/categoría/país | Ecocupon · Productivity · CL (Agent Plugins 1.0.0) |
+| OAuth | `mcp.json` → server `https://www.ecocupon.cl/api/mcp/coupons` con `type=streamable-http`, `auth.type=oauth`, URLs de Supabase Auth, `client.mode=dcr`, scopes base `openid email offline_access` |
+| 5 casos positivos | identidad, borrador, consulta y recursos/métricas, catálogo, vínculo confirmado (cubren las 8 herramientas) |
+| 3 casos negativos | plan insuficiente (Emprendedor → list_catalog); aislamiento entre comercios; revocación → nueva autorización, sin datos |
 | Datos de demostración | cuentas `demo-emprendedor@ecocupon.cl` / `demo-ecommerce@ecocupon.cl` (`03-demo-accounts.md`); contraseñas solo para el titular |
 | Descripción sin promesas | sin «IA», sin catálogo prometido en la descripción corta; generación/publicidad no anunciada desde chat |
 | Video | guión en `docs/runbooks/video-openai-walkthrough.md`; **grabación pendiente por el titular** |
@@ -41,9 +43,7 @@ mcp.json, assets/icon.png, assets/icon-dark.png).
 
 ## Pendiente externo
 
-Grabación del video (5 positivos + 3 negativos con las cuentas demo) y envío
-al portal; confirmar si el portal exige verificación de dominio adicional al
-`/.well-known/oauth-protected-resource` existente.
+Grabación real del video (5 positivos + 3 negativos con cuentas demo; verificar antes el catálogo demo Ecommerce), URL del video y envío al portal. Revisar las recomendaciones de categoría y retención de datos del portal; no cambiar el ZIP escaneado sin repetir el escaneo. No afirmar aprobación hasta confirmación oficial.
 
 ## Materiales Jumpseller Partners
 

@@ -60,7 +60,7 @@ node /tmp/cert-storefront-mcp.mjs   # o reproducir desde 05-jumpseller-storefron
 curl -s https://www.ecocupon.cl/privacidad | grep -ci "asistentes externos"   # >=1
 
 # 9) Paquete del complemento
-python3 -c "import json;d=json.load(open('plugin-package/plugin.json'));print(len(d['review']['testCases']),len(d['review']['negativeTestCases']))"  # 5 3
+node scripts/test-draft-access-control.mjs  # ZIP exacto, fuentes y casos 5+3
 unzip -l docs/runbooks/rc1/ecocupon-plugin.zip
 ```
 
