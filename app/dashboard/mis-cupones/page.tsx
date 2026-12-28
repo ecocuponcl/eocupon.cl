@@ -26,6 +26,63 @@ interface Coupon {
   views: number
   shares_count: number
   created_at: string
+  store_discount_state: string | null
+}
+
+const storeDiscountLabels: Record<string, string> = {
+  pending_config: "Descuento pendiente de configurar en la tienda",
+  confirmed_in_store: "Descuento confirmado en la tienda",
+  order_associated: "Pedido de la tienda asociado a este código",
+}
+
+/**
+ * Estado del descuento en Jumpseller, con confirmación manual del comercio.
+ * EcoCupon administra la campaña; la tienda conserva precios y checkout.
+ * Ningún estado se infiere solo: el comercio confirma y los pedidos llegan por
+ * webhook firmado con registro idempotente por order_id.
+ */
+function StoreDiscount({ coupon, onConfirmed }: {
+  coupon: { id: string; coupon_code: string; store_discount_state: string | null }
+  onConfirmed: (state: string) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const state = coupon.store_discount_state ?? "pending_config"
+  const label = storeDiscountLabels[state] ?? storeDiscountLabels.pending_config
+  return (
+    <details className="rounded-md border p-3 text-sm">
+      <summary className="cursor-pointer font-medium" aria-label={label}>{label}</summary>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Cupón creado en Ecocupon con el código <strong>{coupon.coupon_code}</strong>. El descuento en tu
+        tienda se configura manualmente una sola vez con ese mismo código; luego los pedidos que lo usen
+        quedan asociados aquí mediante webhook firmado. Un pedido no cuenta como canje validado.
+      </p>
+      <ol className="mt-2 list-decimal pl-5 text-xs text-muted-foreground">
+        <li>En el panel de Jumpseller crea una promoción «Productos seleccionados» con condición de cupón usando el código {coupon.coupon_code} (requiere plan Jumpseller Pro o superior).</li>
+        <li>Define la misma vigencia y los topes que anuncia tu promoción en Ecocupon.</li>
+        <li>Guarda la promoción y pulsa el botón de abajo para reflejar el estado real.</li>
+      </ol>
+      {state === "pending_config" && (
+        <Button size="sm" variant="outline" className="mt-2" disabled={busy}
+          onClick={async () => {
+            setBusy(true); setError("")
+            try {
+              const res = await fetch("/api/coupons/store-discount", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ couponId: coupon.id }),
+              })
+              const data = await res.json()
+              if (!res.ok) throw Error(data.error || "Intenta nuevamente")
+              onConfirmed("confirmed_in_store")
+            } catch (e) { setError(e instanceof Error ? e.message : "Error de conexión") }
+            finally { setBusy(false) }
+          }}>
+          {busy ? "Guardando…" : "Ya configuré el código en mi tienda"}
+        </Button>
+      )}
+      {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
+    </details>
+  )
 }
 
 export default function MisCuponesPage() {
@@ -48,7 +105,7 @@ export default function MisCuponesPage() {
       const [couponsResult, profileResult] = await Promise.all([
         supabase
           .from("coupons")
-          .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, expires_campaign_at, views, shares_count, created_at")
+          .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, expires_campaign_at, views, shares_count, created_at, store_discount_state")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false }),
         supabase
@@ -180,6 +237,7 @@ export default function MisCuponesPage() {
                 />
                 {share && <DashboardCouponShare data={share} />}
                 {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} />}
+                {catalogAllowed && <StoreDiscount coupon={coupon} onConfirmed={state => setCoupons(coupons.map(c => c.id === coupon.id ? { ...c, store_discount_state: state } : c))} />}
               </div>
             )
           })}
