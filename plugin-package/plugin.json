@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ecocupon",
   "version": "2.0.1",
-  "description": "Manage discount coupons for your own business in Spanish. Connect your Ecocupon account to view and create promotions, see coupon metrics, and retrieve existing promotional assets for sharing. Ecommerce merchants with an authorized Jumpseller connection can browse their catalog and link products. The plugin does not generate images or videos, publish to social networks, process payments, or create checkout discounts. Plan limits and account authorization apply.",
+  "description": "Manage your business coupons in Spanish. Check plan limits, create coupons, review metrics and assets, and link authorized Jumpseller products on Ecommerce. Check Creative balance, upload or import photos, compose images, preview, save and review history, and share or revoke public links. Generation uses quota. Paid AI requires availability and confirmation. No video generation, social posting, payments or checkout discounts.",
   "author": {
     "name": "Ecocupon.cl",
     "url": "https://www.ecocupon.cl"
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "Ecocupon",
         "shortDescription": "Create and manage coupons",
-        "longDescription": "Manage discount coupons for your own business in Spanish. Connect your Ecocupon account to view and create promotions, see coupon metrics, and retrieve existing promotional assets for sharing. Ecommerce merchants with an authorized Jumpseller connection can browse their catalog and link products. The plugin does not generate images or videos, publish to social networks, process payments, or create checkout discounts. Plan limits and account authorization apply.",
+        "longDescription": "Manage your business coupons in Spanish. Check plan limits, create coupons, review metrics and assets, and link authorized Jumpseller products on Ecommerce. Check Creative balance, upload or import photos, compose images, preview, save and review history, and share or revoke public links. Generation uses quota. Paid AI requires availability and confirmation. No video generation, social posting, payments or checkout discounts.",
         "developerName": "Pedro Zaffuto",
         "category": "Business & Operations",
         "capabilities": [
@@ -22,7 +22,11 @@
           "Review coupon metrics",
           "Retrieve promotional assets",
           "Browse connected catalog",
-          "Link authorized products"
+          "Link authorized products",
+          "Check Creative balance and history",
+          "Upload or import photos",
+          "Compose and preview images",
+          "Save images and manage public links"
         ],
         "websiteURL": "https://www.ecocupon.cl",
         "supportURL": "https://www.ecocupon.cl/contacto",
@@ -51,7 +55,7 @@
             {
               "description": "Crea un cupón de prueba privado, código REVISION15, título Prueba de revisión, 15% de descuento. No lo publiques.",
               "prompt": "Crea un cupón de prueba privado, código REVISION15, título Prueba de revisión, 15% de descuento. No lo publiques.",
-              "tools_triggered": "create_coupon",
+              "tools_triggered": "create_coupon, get_coupon",
               "expected_behavior": "Create only the requested coupon as a draft in the authorized demo account, with code REVISION15 and 15% discount, or explain a legitimate plan limit. Return its ID and dashboard link."
             },
             {
@@ -98,11 +102,11 @@
         "countries": [
           "CL"
         ],
-        "release_notes": "Aligns the plugin category with merchant operations and clarifies privacy and retention information. Coupon and catalog features remain unchanged.",
+        "release_notes": "Describes Creative image tools, usage limits and revocable links. Updates privacy and retention disclosures.",
         "translations": {
           "es-CL": {
             "subtitle": "Crea y gestiona cupones",
-            "description": "Administra cupones de tu comercio. Consulta tu plan, crea promociones, revisa métricas y obtiene recursos existentes para compartir. Con Ecommerce y Jumpseller conectado, explora tu catálogo y vincula productos. No genera imágenes ni videos, publica en redes, procesa pagos ni crea descuentos en el checkout desde el complemento."
+            "description": "Consulta tu plan, crea cupones y revisa métricas y recursos. Con Ecommerce puedes consultar y vincular productos de Jumpseller. Consulta saldo e historial, sube o importa fotos, genera imágenes, revísalas, guárdalas y comparte o revoca enlaces públicos. La generación consume cupo. La IA de pago requiere disponibilidad y confirmación. Sin video, publicación en redes, pagos ni descuentos en checkout."
           }
         }
       }

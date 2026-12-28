@@ -4,10 +4,12 @@
 //   node scripts/gmail-oauth.mjs <ruta-al-client_secret.json> [puerto]
 //
 // Abre la URL que imprime, autoriza con la cuenta correcta, y el script
-// captura el código solo. Al final imprime el refresh token para ponerlo en
-// GMAIL_REFRESH_TOKEN (no lo guarda en disco).
+// captura el código solo. Al final escribe los valores en
+// .env.gmail.generated (gitignored, permisos 0600) SIN imprimirlos en la
+// terminal: el historial de shell y los logs de sesión no deben contener
+// secretos. Mueve los valores a Vercel (producción) por canal privado.
 import http from "node:http"
-import { readFileSync } from "node:fs"
+import { readFileSync, writeFileSync, chmodSync } from "node:fs"
 
 const [file, portArg] = process.argv.slice(2)
 if (!file) {
@@ -73,14 +75,27 @@ const server = http.createServer(async (req, res) => {
       console.error("\nFallo el canje del código:", JSON.stringify(json))
       process.exit(1)
     }
-    console.log("\n==================== RESULTADO ====================")
-    console.log("GMAIL_CLIENT_ID=" + cfg.client_id)
-    console.log("GMAIL_CLIENT_SECRET=" + cfg.client_secret)
-    console.log("GMAIL_REFRESH_TOKEN=" + json.refresh_token)
-    console.log("===================================================")
     if (!json.refresh_token) {
-      console.log("(sin refresh_token: repite con prompt=consent; ya lo pide el script)")
+      console.error("Google no devolvió refresh_token: repite con prompt=consent (ya lo pide el script).")
+      process.exit(1)
     }
+    // Nunca imprimir secretos en la terminal: quedan en scrollback, logs de
+    // sesión y capturas. Se escriben a un archivo local restringido.
+    const outFile = new URL("../../.env.gmail.generated", import.meta.url).pathname
+    const mask = (v) => String(v).slice(0, 4) + "…" + String(v).slice(-3)
+    writeFileSync(outFile,
+      "# Generado por scripts/gmail-oauth.mjs — NO versionar. Mover a Vercel y borrar.\n" +
+      "GMAIL_CLIENT_ID=" + cfg.client_id + "\n" +
+      "GMAIL_CLIENT_SECRET=" + cfg.client_secret + "\n" +
+      "GMAIL_REFRESH_TOKEN=" + json.refresh_token + "\n",
+      { mode: 0o600 })
+    chmodSync(outFile, 0o600)
+    console.log("\n==================== RESULTADO ====================")
+    console.log("Valores escritos en " + outFile + " (permisos 0600, fuera de git).")
+    console.log("GMAIL_CLIENT_ID=" + mask(cfg.client_id))
+    console.log("GMAIL_CLIENT_SECRET=" + mask(cfg.client_secret))
+    console.log("GMAIL_REFRESH_TOKEN=" + mask(json.refresh_token))
+    console.log("===================================================")
   } catch (err) {
     console.error("\nError de red:", err.message)
     process.exit(1)

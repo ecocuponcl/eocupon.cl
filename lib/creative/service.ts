@@ -9,11 +9,11 @@ import type { PlanType } from "@/lib/plans"
 import { validateSupabaseJwtClaims } from "@/lib/oauth/security"
 import { assertPublicHttpsUrl } from "@/lib/security/url.mjs"
 
-function fail(status:number, error="Recurso no disponible"):never {
-  throw Response.json({error},{status})
+function fail(status:number, error="Recurso no disponible", where="creative"):never {
+  throw Response.json({error},{status,headers:{"x-eco-fail":where}})
 }
-function uuid(value:unknown) {
-  if(typeof value!=="string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}[0-9a-f]{12}$/i.test(value)) fail(400)
+function uuid(value:unknown, where="uuid") {
+  if(typeof value!=="string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) fail(400,"Parámetro inválido ("+where+")","uuid:"+where)
   return value
 }
 type PhotoSource = "upload" | "catalog" | "import"
@@ -22,9 +22,9 @@ type GenerationMode = "compose" | "ai"
 export async function creative(req:Request, path:string[]) {
   const [action,id,mode] = path
   const cap = Number(process.env.CREATIVE_MONTHLY_LIMIT)
-  if(process.env.CREATIVE_ENABLED!=="true" || !Number.isSafeInteger(cap) || cap<1) fail(404)
+  if(process.env.CREATIVE_ENABLED!=="true" || !Number.isSafeInteger(cap) || cap<1) fail(404,"Creative no está habilitado en este entorno")
   const db = createAdminClient()
-  if(!db) fail(503)
+  if(!db) fail(503,"Servicio no disponible","creative:db")
   const storage = db.storage.from("creative-private")
   const post = req.method==="POST"
   const reqOrigin = new URL(req.url).origin
@@ -35,8 +35,8 @@ export async function creative(req:Request, path:string[]) {
   if (auth && (!bearer || process.env.ECOCUPON_MCP_ENABLED !== "true")) fail(401)
   // CSRF estricto para sesiones por cookie; con Bearer no se exige Origin (clientes
   // CLI/MCP no lo envían), pero si llega un Origin ajeno se rechaza igualmente.
-  if (post && !bearer && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
-  if (post && bearer && originHeader !== null && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
+  if (post && !bearer && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403,"La solicitud no proviene del sitio autorizado. Recarga EcoCupon e inténtalo nuevamente.")
+  if (post && bearer && originHeader !== null && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403,"Origen no autorizado")
   const publicRead = !post && ["public","cover-photo","cover-piece"].includes(action)
   let user = null
   if (!publicRead) {
@@ -66,7 +66,7 @@ export async function creative(req:Request, path:string[]) {
       user = (await (await createClient()).auth.getUser()).data.user
     }
   }
-  if(!publicRead && !user) fail(401)
+  if(!publicRead && !user) fail(401,"Inicia sesión para preparar la pieza gráfica")
   const owner = user?.id
 
   // El plan efectivo se resuelve en servidor para cada acción: los asistentes
@@ -81,15 +81,21 @@ export async function creative(req:Request, path:string[]) {
   const aiConfigured = Boolean(process.env.CREATIVE_PROVIDER_URL && process.env.CREATIVE_PROVIDER_KEY)
 
   async function coupon(c:string,u:string) {
-    const {data} = await db!.from("coupons")
+    const {data,error} = await db!.from("coupons")
       .select("id,business_name,title,discount_percentage,description,conditions,coupon_code,logo_url,is_public,expires_campaign_at,redemption_period")
-      .eq("id",uuid(c)).eq("user_id",u).maybeSingle()
-    if(!data) fail(404)
+      .eq("id",uuid(c,"coupon-id")).eq("user_id",u).maybeSingle()
+    // Un fallo de la consulta no es lo mismo que un cupón inexistente o ajeno.
+    if(error) {
+      console.warn("[creative] coupon lookup failed", { code: error.code })
+      fail(503,"No se pudo consultar el cupón. Intenta nuevamente.")
+    }
+    if(!data) fail(404,"Cupón no disponible para esta cuenta")
     return data
   }
   // Precio de referencia cuando el cupón está vinculado a un producto del
-  // catálogo conectado del mismo comercio.
-  async function priceText(couponId: string, ownerId: string) {
+  // catálogo conectado del mismo comercio. El precio promocional se calcula
+  // con el descuento exacto del cupón: la pieza nunca anuncia otra condición.
+  async function priceText(couponId: string, ownerId: string, discount: number) {
     const { data: offer } = await db!
       .from("connect_offers")
       .select("product_id")
@@ -102,20 +108,23 @@ export async function creative(req:Request, path:string[]) {
       .eq("id", offer.product_id)
       .maybeSingle()
     const value = product?.discount_price ?? product?.price ?? null
-    return typeof value === "number" && Number.isFinite(value)
-      ? "$" + new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(value)
-      : null
+    if (typeof value !== "number" || !Number.isFinite(value)) return null
+    const clp = (n: number) => "$" + new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(n)
+    const pct = Number.isInteger(discount) && discount > 0 && discount < 100 ? discount : null
+    return pct
+      ? `Antes ${clp(value)} → Ahora ${clp(Math.round(value * (1 - pct / 100)))}`
+      : clp(value)
   }
   async function put(key:string,bytes:Buffer) {
     const {error}=await storage.upload(key,bytes,{contentType:"image/png"})
-    if(error) fail(503)
+    if(error) fail(503,"Servicio no disponible","creative:storage")
   }
   async function storePhoto(source:PhotoSource, bytes:Buffer, couponId:string) {
     const photoId=randomUUID()
     const key=owner+"/"+photoId+".png"
     await put(key,bytes)
     const {error}=await db!.from("creative_photos").insert({id:photoId,path:key,owner_id:owner,coupon_id:couponId,source})
-    if(error){await storage.remove([key]);fail(503)}
+    if(error){await storage.remove([key]);fail(503,"No se pudo registrar la foto","creative:photo-insert")}
     return photoId
   }
   async function readPhotoBuffer(path:string) {
@@ -133,7 +142,7 @@ export async function creative(req:Request, path:string[]) {
   // Publicar una foto o un diseño terminado como portada no genera ni consume créditos.
   // La referencia de la oferta es la autorización pública; revocarla retira el acceso.
   if (action === "cover-photo" || action === "cover-piece") {
-    const coverId = uuid(id)
+    const coverId = uuid(id,"cover")
     let ownerId: string, couponId: string, objectPath: string
     let offerHash: string | null = null
     if (action === "cover-photo") {
@@ -152,7 +161,11 @@ export async function creative(req:Request, path:string[]) {
     const currentHash = fingerprint(offer)
     const coverPath = "/api/creative/" + action + "/" + coverId + "/" + currentHash
     if (!post && mode !== currentHash) fail(404)
-    if (!publishable(offer) || (offerHash && fingerprint(offer) !== offerHash) || !objectPath.startsWith(ownerId + "/")) fail(404)
+    if (!objectPath.startsWith(ownerId + "/") || (offerHash && fingerprint(offer) !== offerHash)) fail(404)
+    if (!publishable(offer)) {
+      if (post) fail(409,"Guarda la pieza en privado. La portada pública requiere una promoción publicada y vigente.")
+      fail(404)
+    }
     if (post) {
       requirePlan("pro","Las portadas requieren el plan Instagram o superior.")
       const result = await db.from("coupons").update({generated_image_url:coverPath}).eq("id",couponId).eq("user_id",ownerId).eq("is_public",true).select("id").maybeSingle()
@@ -169,7 +182,7 @@ export async function creative(req:Request, path:string[]) {
   if(action==="balance" && !post) {
     const {count,error}=await db.from("creative_usage").select("*",{count:"exact",head:true})
       .eq("owner_id",owner).eq("period",new Date().toISOString().slice(0,7)+"-01")
-    if(error) fail(503)
+    if(error) fail(503,"Servicio no disponible","creative:storage")
     return Response.json({
       remaining:Math.max(0,cap-(count??0)),
       plan,
@@ -183,31 +196,31 @@ export async function creative(req:Request, path:string[]) {
   // ── Fotografía propia (web) ────────────────────────────────────────────────
   if(action==="photos" && post) {
     requirePlan("pro","Las piezas gráficas requieren el plan Instagram o superior.")
-    const size=Number(req.headers.get("content-length"))
-    if(!size || size>10*1024*1024) fail(413,"Máximo 10 MiB")
+    const bytes=Buffer.from(await req.arrayBuffer())
+    if(!bytes.byteLength || bytes.byteLength>10*1024*1024) fail(413,"Máximo 10 MiB","creative:photos-size")
     const photoId=await importBytes(
-      Buffer.from(await req.arrayBuffer()),
+      bytes,
       req.headers.get("content-type")||"",
-      "upload", uuid(id))
+      "upload", uuid(id,"photos-coupon"))
     return Response.json({photoId},{status:201})
   }
 
   // ── Imagen aportada desde fuera (asistente del comercio, web) ──────────────
   if(action==="imports" && post && id && mode!=="complete") {
     requirePlan("pro","Las piezas gráficas requieren el plan Instagram o superior.")
-    const size=Number(req.headers.get("content-length"))
-    if(!size || size>10*1024*1024) fail(413,"Máximo 10 MiB")
+    const bytes=Buffer.from(await req.arrayBuffer())
+    if(!bytes.byteLength || bytes.byteLength>10*1024*1024) fail(413,"Máximo 10 MiB","creative:imports-size")
     const photoId=await importBytes(
-      Buffer.from(await req.arrayBuffer()),
+      bytes,
       req.headers.get("content-type")||"",
-      "import", uuid(id))
+      "import", uuid(id,"imports-coupon"))
     return Response.json({photoId},{status:201})
   }
 
   // ── URL de carga firmada para clientes MCP ─────────────────────────────────
   if(action==="upload-urls" && post) {
     requirePlan("pro","Las piezas gráficas requieren el plan Instagram o superior.")
-    await coupon(uuid(id),owner!)
+    await coupon(uuid(id,"uploadurls-coupon"),owner!)
     const photoId=randomUUID()
     const key=owner+"/"+photoId+".png"
     const {data,error}=await db.storage.from("creative-private").createSignedUploadUrl(key)
@@ -223,10 +236,10 @@ export async function creative(req:Request, path:string[]) {
   // ── Registro de la imagen ya subida con la URL firmada ─────────────────────
   if((action==="imports" || action==="photos") && post && id && mode==="complete") {
     requirePlan("pro","Las piezas gráficas requieren el plan Instagram o superior.")
-    const photoId=uuid(id)
+    const photoId=uuid(id,"register-photo")
     const key=owner+"/"+photoId+".png"
     const body=await req.json().catch(()=>null)
-    const couponId=uuid(body?.couponId)
+    const couponId=uuid(body?.couponId,"register-coupon")
     await coupon(couponId,owner!)
     const {data:existing}=await db.from("creative_photos").select("id").eq("id",photoId).eq("owner_id",owner).maybeSingle()
     if(existing) return Response.json({photoId})
@@ -239,7 +252,7 @@ export async function creative(req:Request, path:string[]) {
     const {error}=await db.from("creative_photos").insert({
       id:photoId,path:key,owner_id:owner,coupon_id:couponId,
       source:action==="imports"?"import":"upload"})
-    if(error) fail(503)
+    if(error) fail(503,"Servicio no disponible","creative:storage")
     return Response.json({photoId},{status:201})
   }
 
@@ -247,9 +260,12 @@ export async function creative(req:Request, path:string[]) {
   if(action==="catalog-photos" && post) {
     requirePlan("business","Elegir la fotografía del catálogo requiere el plan Jumpseller o Agencia.")
     const body=await req.json().catch(()=>null)
-    const productId=uuid(body?.productId)
-    const couponId=uuid(body?.couponId ?? id)
+    const productId=uuid(body?.productId,"catalog-product")
+    const couponId=uuid(body?.couponId ?? id,"catalog-coupon")
     await coupon(couponId,owner!)
+    const {data:linked,error:linkError}=await db.from("connect_offers").select("product_id").eq("coupon_id",couponId).maybeSingle()
+    if(linkError) fail(503,"No se pudo verificar el producto vinculado")
+    if(linked && linked.product_id !== productId) fail(409,"La fotografía debe corresponder al producto vinculado")
     const {data:product}=await db.from("connect_products")
       .select("id,account_id,image_url,title")
       .eq("id",productId).maybeSingle()
@@ -275,13 +291,13 @@ export async function creative(req:Request, path:string[]) {
     requirePlan("pro","Las piezas gráficas requieren el plan Instagram o superior.")
     if(requestedMode==="ai" && !aiConfigured)
       fail(503,"La generación con IA no está habilitada en este servidor. Usa la composición automática.")
-    const k=uuid(req.headers.get("Idempotency-Key"))
-    const {data:photo}=await db.from("creative_photos").select("*").eq("id",uuid(photoId)).eq("owner_id",owner).single()
+    const k=uuid(req.headers.get("Idempotency-Key"),"idempotency")
+    const {data:photo}=await db.from("creative_photos").select("*").eq("id",uuid(photoId,"generation-photo")).eq("owner_id",owner).single()
     if(!photo) fail(404)
     const offer=await coupon(photo.coupon_id,owner!)
-    const offerForRender={...offer,price_text:await priceText(offer.id,owner!)}
+    const offerForRender={...offer,price_text:await priceText(offer.id,owner!,offer.discount_percentage)}
     const {data:job,error}=await db.rpc("reserve_creative",{u:owner,c:offer.id,p:photoId,k,h:fingerprint(offer),cap,m:requestedMode})
-    if(error) fail(503)
+    if(error) fail(503,"Servicio no disponible","creative:storage")
     if(job.error) fail(job.error,job.error===429?"Cuota mensual agotada":"Revisa la oferta")
     if(job.fresh) {
       let uncertain=false
@@ -310,13 +326,51 @@ export async function creative(req:Request, path:string[]) {
     }
     return Response.json({id:job.id,mode:requestedMode,remaining:Math.max(0,job.remaining-(job.fresh ? 1 : 0))})
   }
+  // ── Historial de piezas generadas del cupón (panel y MCP) ──────────────────
+  if(action==="history" && !post) {
+    const couponId=uuid(id,"history-coupon")
+    const offer=await coupon(couponId,owner!)
+    const {data:gens,error:gensError}=await db.from("creative_generations")
+      .select("id,status,mode,created_at")
+      .eq("owner_id",owner).eq("coupon_id",couponId)
+      .order("created_at",{ascending:false}).limit(10)
+    if(gensError) fail(503,"No se pudo leer el historial","creative:history")
+    const generationIds=(gens??[]).map(g=>g.id)
+    let pieces: {id:string;generation_id:string;format:string}[]=[]
+    let links: {piece_id:string;revoked_at:string|null;expires_at:string}[]=[]
+    if(generationIds.length){
+      const [piecesResult,linksResult]=await Promise.all([
+        db.from("coupon_creatives").select("id,generation_id,format").in("generation_id",generationIds),
+        db.from("creative_links").select("piece_id,revoked_at,expires_at").in("piece_id",
+          (await db.from("coupon_creatives").select("id").in("generation_id",generationIds)).data?.map(p=>p.id)??[]),
+      ])
+      pieces=piecesResult.data??[]
+      links=linksResult.data??[]
+    }
+    const live=publishable(offer)
+    const now=Date.now()
+    return Response.json({
+      coupon_id:couponId,
+      live,
+      generations:(gens??[]).map(g=>({
+        id:g.id,status:g.status,mode:g.mode,created_at:g.created_at,
+        pieces:pieces.filter(p=>p.generation_id===g.id).map(p=>({
+          id:p.id,format:p.format,
+          preview_url:SITE_URL+"/api/creative/pieces/"+p.id+"/preview",
+          download_url:live?SITE_URL+"/api/creative/pieces/"+p.id+"/download":null,
+          active_link:links.some(l=>l.piece_id===p.id&&!l.revoked_at&&Date.parse(l.expires_at)>now),
+        })),
+      })),
+    })
+  }
+
   let pieceId:string|undefined
   if(publicRead) {
     const {data}=await db.from("creative_links").select("piece_id").eq("token_hash",hash(id))
       .is("revoked_at",null).gt("expires_at",new Date().toISOString()).single()
     if(!data) fail(404)
     pieceId=data.piece_id
-  } else if(action==="pieces") pieceId=uuid(id)
+  } else if(action==="pieces") pieceId=uuid(id,"piece")
   else if(!["generations","photos","imports","upload-urls","catalog-photos"].includes(action?? "")) fail(404)
   const piece=pieceId?(await db.from("coupon_creatives").select("*").eq("id",pieceId).single()).data:null
   if(pieceId && !piece) fail(404)
@@ -338,7 +392,7 @@ export async function creative(req:Request, path:string[]) {
     if((await db.from("creative_links").update({revoked_at:new Date().toISOString()}).eq("piece_id",piece.id)).error) fail(503)
     return Response.json({ok:true})
   }
-  if(!live && (publicRead || post || mode!=="preview")) fail(409)
+  if(!live && (publicRead || post || mode!=="preview")) fail(409,"La pieza es un borrador: comparte solo cuando la promoción esté publicada y vigente","creative:live-gate")
   if(post){
     if(mode!=="links" || g.status!=="saved") fail(409)
     const token=randomBytes(32).toString("hex")
@@ -350,3 +404,4 @@ export async function creative(req:Request, path:string[]) {
   return new Response(data,{headers:{"Content-Type":"image/png","Cache-Control":"private, no-store",
     "Content-Disposition":mode==="download"?"attachment; filename=ecocupon-"+piece.format+".png":"inline"}})
 }
+
