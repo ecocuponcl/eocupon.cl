@@ -750,10 +750,14 @@ async function toolListCatalog(
     products: enriched,
     offset,
     page_size: pageSize,
+    // Conteos GLOBALES del catálogo filtrado (sin LIMIT/OFFSET) — de la RPC
     total_count: totalCount,
+    global_with_image: typeof data?.global_with_image === "number" ? data.global_with_image : null,
+    global_without_image: typeof data?.global_without_image === "number" ? data.global_without_image : null,
+    // Conteos de PÁGINA (productos devueltos en esta llamada)
+    page_photos_available: enriched.filter((p) => p.prep_photo_available).length,
+    page_photos_missing: enriched.filter((p) => !p.prep_photo_available).length,
     has_more: hasMore,
-    photos_available: enriched.filter((p) => p.prep_photo_available).length,
-    photos_missing: enriched.filter((p) => !p.prep_photo_available).length,
   })
 }
 

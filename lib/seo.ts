@@ -56,11 +56,13 @@ export function pageMetadata({
   absoluteTitle = false,
   type = 'website',
   image = DEFAULT_OG_IMAGE,
-}: PageMetadataOptions): Metadata {
+  noindex = false,
+}: PageMetadataOptions & { noindex?: boolean }): Metadata {
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
     alternates: { canonical: path },
+    ...(noindex && { robots: { index: false, follow: false } }),
     openGraph: {
       type,
       locale: 'es_CL',

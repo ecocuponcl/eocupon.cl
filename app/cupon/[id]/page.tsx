@@ -56,9 +56,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = `${data.discount_percentage}% de descuento en ${data.business_name}`
   const description = `${data.title} — cupón de ${data.business_name}, canjeable con código.`
 
-  // Construimos la URL de la imagen del cupón para que WhatsApp (y cualquier
-  // scraper de OG) la descargue directamente. Se necesita una URL absoluta;
-  // usamos SITE_URL para que funcione tanto en producción como en staging.
   const ogImageParams = new URLSearchParams({
     v: "2",
     coupon: id,
@@ -71,11 +68,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   })
   const ogImageUrl = new URL(customArtwork(data) ?? `/api/coupon-image?${ogImageParams.toString()}`, SITE_URL).toString()
 
+  // Cupones no públicos (draft / unlisted): no indexar.
+  // La página sigue siendo accesible por UUID (capability URL), pero no
+  // debe aparecer en buscadores. Los cupones públicos sí se indexan.
+  const noindex = !data.is_public
+
   return pageMetadata({
     title,
     description,
     path: `/cupon/${id}`,
     image: { url: ogImageUrl, width: 800, height: 600, alt: title },
+    noindex,
   })
 }
 
@@ -190,9 +193,13 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
     unlimited: "canjes ilimitados",
   }
 
+  // Visibilidad para la UI y el JSON-LD
+  const visibility = coupon.is_public ? "public" : "draft"
+
   return (
     <EcoPage>
-      <JsonLd
+      {/* JSON-LD solo para cupones públicos; drafts/unlisted no se indexan */}
+      {coupon.is_public && <JsonLd
         data={couponJsonLd({
           id: coupon.id,
           title: coupon.title,
@@ -204,14 +211,14 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
           expiresAt: coupon.expires_campaign_at,
           expired: isExpired,
         })}
-      />
-      <JsonLd
+      />}
+      {coupon.is_public && <JsonLd
         data={breadcrumbJsonLd([
           { name: "Inicio", path: "/" },
           { name: "Cuponera", path: "/cuponera" },
           { name: coupon.title, path: `/cupon/${coupon.id}` },
         ])}
-      />
+      />}
       <EcoHeader />
 
       <main className="eco-section--s">
@@ -221,6 +228,16 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
               <ArrowLeft size={16} aria-hidden="true" />
               {back.label}
             </Link>
+            {/* Banner de visibilidad para cupones no públicos (hallazgo 2) */}
+            {visibility !== "public" && (
+              <div className="eco-note eco-note--warn" style={{ marginTop: "0.75rem", fontSize: "0.875rem" }}>
+                <strong>Borrador</strong> — este cupón no está publicado en la cuponera.
+                Solo tú puedes verlo por este enlace.{" "}
+                <a href={`/dashboard/${coupon.id}`} style={{ fontWeight: 600 }}>
+                  Publicar desde el panel ↗
+                </a>
+              </div>
+            )}
           </div>
 
           <article className="eco-coupon">
