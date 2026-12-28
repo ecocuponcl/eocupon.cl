@@ -28,13 +28,23 @@ try {
   assert.equal(stdioNames.length, 14, "el servidor stdio debe exponer 14 operaciones")
 
   const rename = { get_metrics: "get_coupon_metrics" }
-  const requiredRemote = [
+  // Unión con deduplicación: antes esta lista sumaba 21 entradas porque
+  // get_coupon_metrics aparecía dos veces (una por el renombre de get_metrics
+  // y otra como operación remota extra). El catálogo remoto real es 20
+  // herramientas únicas; el verificador debe exigir exactamente esas 20.
+  const requiredRemote = [...new Set([
     ...stdioNames.map(n => rename[n] ?? n),
     "get_account", "get_coupon", "get_coupon_metrics", "get_creative_assets",
     "get_creative_history", "list_catalog", "link_jumpseller_product",
-  ].sort()
+  ])].sort()
+  assert.equal(requiredRemote.length, 20, "las operaciones remotas exigidas deben ser 20 únicas (21 contaba un duplicado de get_coupon_metrics)")
+  assert.equal(new Set(requiredRemote).size, requiredRemote.length, "la lista de operaciones remotas exigidas no debe tener duplicados")
 
+  const declaredList = [...remote.matchAll(/name:\s*"([a-z_]+)",\s*(?:description|inputSchema)/g)].map(m => m[1])
   const declared = new Set([...remote.matchAll(/name:\s*"([a-z_]+)"/g)].map(m => m[1]))
+  assert.equal(declaredList.length, 20, "el array tools del endpoint remoto debe declarar exactamente 20 herramientas")
+  assert.equal(new Set(declaredList).size, declaredList.length, "el endpoint remoto declara herramientas duplicadas")
+
   const minimumStart = remote.indexOf("TOOL_MINIMUM")
   const minimumBlock = remote.slice(minimumStart, remote.indexOf("}", minimumStart))
 
@@ -49,6 +59,7 @@ try {
   assert(remote.includes('from "@/lib/creative/service"'), "las ops Creative remotas deben reutilizar el servicio del panel")
   assert(!remote.includes("sharp("), "el endpoint MCP remoto no debe componer imágenes directamente")
   console.log("PASS paridad MCP: stdio", stdioNames.length, "ops · remotas exigidas", requiredRemote.length,
+    "(20 únicas; el conteo previo de 21 era un duplicado de get_coupon_metrics en el verificador)",
     "·", requiredRemote.join(","))
 } finally {
   await client.close()

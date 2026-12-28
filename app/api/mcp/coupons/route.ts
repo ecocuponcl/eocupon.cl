@@ -55,6 +55,7 @@ import { validateSupabaseJwtClaims } from "@/lib/oauth/security"
 import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 import { buildProductPrepState } from "@/lib/product-prep"
 import { creative as runCreativeService } from "@/lib/creative/service"
+import { SITE_URL } from "@/lib/site-url"
 
 export const dynamic = "force-dynamic"
 
@@ -575,7 +576,7 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, oaut
     .order("id")
     .range(start, start + 24)
   if (error) return toolError("No se pudieron leer los cupones.")
-  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const SITE = SITE_URL
   const enriched = (data ?? []).map((row: Record<string, unknown>) => {
     const expiry = row.expires_campaign_at as string | null
     const notExpired = !expiry || Date.parse(expiry) > Date.now()
@@ -802,7 +803,7 @@ async function toolGetCoupon(
     return toolOk(data)
   }
   // Sesión directa
-  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const SITE = SITE_URL
   const fields = [
     "id", "title", "business_name", "discount_percentage", "coupon_code",
     "description", "conditions", "is_public", "redemption_period",
@@ -838,7 +839,7 @@ async function toolGetCreativeAssets(
     if (!data || data.found === false) return toolError("Cupón no encontrado.")
     return toolOk(data)
   }
-  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const SITE = SITE_URL
   const { data, error } = await anonDb
     .from("coupons")
     .select("id,title,business_name,coupon_code,discount_percentage,conditions,is_public,expires_campaign_at,generated_image_url,store_discount_state")
@@ -958,16 +959,20 @@ async function callCreativeService(
   const headers: Record<string, string> = { Authorization: "Bearer " + token }
   if (contentType) headers["Content-Type"] = contentType
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey
-  if (body !== undefined) {
-    headers["Content-Length"] = String(
-      typeof body === "string" ? Buffer.byteLength(body) : (body as ArrayBuffer).byteLength,
-    )
-  }
   const target = new Request(new URL(pathname, req.url), {
     method, headers, body: body as BodyInit | undefined,
   })
   const segments = pathname.replace(/^\/api\/creative\/?/, "").split("/").filter(Boolean)
-  return await runCreativeService(target, segments)
+  try {
+    return await runCreativeService(target, segments)
+  } catch (error) {
+    // El servicio del panel señala los errores lanzando Response JSON (401/403/
+    // 404/409/413/429/503). Sin este puente, Next los convierte en 500 vacíos y
+    // el cliente MCP pierde el mensaje honesto del gate o del estado.
+    if (error instanceof Response) return error
+    console.error("[mcp-creative]", error instanceof Error ? error.message : "error desconocido")
+    return Response.json({ error: "Creative no disponible" }, { status: 503 })
+  }
 }
 
 async function creativeToolResult(res: Response) {
@@ -980,7 +985,7 @@ async function creativeToolResult(res: Response) {
     }
   }
   const data = await res.json().catch(() => null)
-  if (!res.ok) return toolError((data as { error?: string } | null)?.error ?? `Creative no disponible (HTTP ${res.status}).`)
+  if (!res.ok) return toolError(data?.error ?? `Creative respondió HTTP ${res.status}.`)
   return toolOk(data)
 }
 
@@ -1116,7 +1121,7 @@ export async function POST(req: Request) {
   //
   // resource_metadata apunta a nuestro /.well-known/oauth-protected-resource,
   // que a su vez declara Supabase Auth como AS.
-  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const SITE = SITE_URL
   const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const RESOURCE_METADATA = `${SITE}/.well-known/oauth-protected-resource`
 

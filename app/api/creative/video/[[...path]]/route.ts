@@ -24,6 +24,7 @@ import {
   recordWorkerHeartbeat,
   verifyWorkerKey,
   prepareVideoUpload,
+  uploadVideoFile,
   type VideoParams,
 } from "@/lib/creative/video-jobs"
 
@@ -47,7 +48,7 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
   const isWorkerRoute =
     (get && seg0 === "next") ||
     (post && seg0 === "heartbeat") ||
-    (post && seg0 && (seg1 === "done" || seg1 === "fail"))
+    (post && seg0 && (seg1 === "done" || seg1 === "fail" || seg1 === "upload"))
   if (!isWorkerRoute && post && req.headers.get("origin") !== new URL(req.url).origin) {
     fail(403)
   }
@@ -80,6 +81,20 @@ async function handle(req: Request, context: { params: Promise<{ path?: string[]
       await failVideoJob(job.id, workerId, "No se pudo preparar la subida")
       throw error
     }
+  }
+
+  // POST /api/creative/video/:id/upload — el worker entrega el MP4; el
+  // servidor lo almacena con service role (la clave nunca sale del servidor).
+  if (post && seg0 && seg1 === "upload") {
+    verifyWorkerKey(req)
+    const workerId = req.headers.get("x-worker-id")
+    if (!workerId || workerId.length > 128) fail(400, "Identificador de trabajador inválido")
+    const type = req.headers.get("content-type") ?? ""
+    if (!type.startsWith("video/mp4")) fail(415, "Se esperaba video/mp4")
+    const bytes = Buffer.from(await req.arrayBuffer())
+    const videoPath = await uploadVideoFile(seg0, workerId, bytes)
+    await completeVideoJob(seg0, workerId, videoPath)
+    return Response.json({ ok: true, videoPath })
   }
 
   // POST /api/creative/video/:id/done

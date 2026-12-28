@@ -1,0 +1,15 @@
+{
+  "name": "ecocupon-video-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Worker FFmpeg de la cola de video Creative de EcoCupon (Node 22).",
+  "scripts": {
+    "start": "node creative-video.mjs",
+    "once": "WORKER_ONCE=1 node creative-video.mjs"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "sharp": "0.35.5"
+  }
+}

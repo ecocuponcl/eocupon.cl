@@ -16,14 +16,17 @@
  * desarrollador.
  *
  * Variables requeridas:
- *   ECOCUPON_URL        URL base HTTPS de la app (p.ej. https://www.ecocupon.cl)
- *   VIDEO_WORKER_KEY    la misma clave configurada en el servidor
- *   SUPABASE_URL        URL del proyecto Supabase (subida firmada)
- *   SUPABASE_ANON_KEY   clave anónima pública del proyecto
+ *   ECOCUPON_URL        URL base HTTPS de la app (preview para pruebas;
+ *                        producción solo con ECOCUPON_WORKER_ALLOW_PROD=1)
+ *   VIDEO_WORKER_KEY     la misma clave configurada en el servidor
  * Opcionales:
  *   WORKER_ID           identificador del worker (default: hostname+pid)
  *   FFMPEG_PATH         binario ffmpeg si no está en PATH
  *   WORKER_ONCE=1       procesa un solo trabajo y sale (útil para cron)
+ *
+ * El worker no usa claves de Supabase: el MP4 se entrega al servidor con
+ * POST /api/creative/video/:id/upload autenticado con VIDEO_WORKER_KEY y el
+ * servidor lo almacena con service role.
  */
 import { execFile as execFileCb } from "node:child_process"
 import { randomUUID } from "node:crypto"
@@ -38,12 +41,17 @@ import qrcode from "qrcode"
 const env = process.env
 const BASE = env.ECOCUPON_URL
 const KEY = env.VIDEO_WORKER_KEY
-const SB_URL = env.SUPABASE_URL
-const SB_ANON = env.SUPABASE_ANON_KEY
-for (const [name, value] of Object.entries({ ECOCUPON_URL: BASE, VIDEO_WORKER_KEY: KEY, SUPABASE_URL: SB_URL, SUPABASE_ANON_KEY: SB_ANON })) {
+for (const [name, value] of Object.entries({ ECOCUPON_URL: BASE, VIDEO_WORKER_KEY: KEY })) {
   if (!value) { console.error("Falta la variable " + name); process.exit(2) }
 }
 const WORKER_ID = env.WORKER_ID || `${hostname()}-${process.pid}`
+// Aislamiento: este worker no debe drenar la cola de producción por accidente.
+// Producción exige opt-in explícito (ECOCUPON_WORKER_ALLOW_PROD=1) con su clave
+// propia; las pruebas usan preview con VIDEO_WORKER_KEY distinto.
+if (new URL(BASE).hostname === "www.ecocupon.cl" && env.ECOCUPON_WORKER_ALLOW_PROD !== "1") {
+  console.error("Rechazado: ECOCUPON_URL apunta a producción. Worker de pruebas → preview.")
+  process.exit(2)
+}
 const FFMPEG = env.FFMPEG_PATH || "ffmpeg"
 const FONT = join(process.cwd(), "assets", "fonts", "DejaVuSans-Bold.ttf")
 const W = 1080, H = 1920, SECONDS = 12, FPS = 25
@@ -118,21 +126,29 @@ async function processJob(job, folder) {
 
   const upload = job.upload
   const bytes = readFileSync(out)
-  const form = new FormData()
-  form.append("file", new Blob([bytes], { type: "video/mp4" }), "video.mp4")
-  const url = `${SB_URL}/storage/v1/object/upload/sign/creative-private/${upload.path}?token=${encodeURIComponent(upload.token)}`
-  const res = await fetch(url, { method: "POST", headers: { apikey: SB_ANON }, body: form })
-  if (!res.ok) throw new Error("La subida firmada del video falló: HTTP " + res.status)
+  const res = await api(`/api/creative/video/${job.id}/upload`, {
+    method: "POST",
+    headers: { "Content-Type": "video/mp4", "Content-Length": String(bytes.byteLength) },
+    body: bytes,
+  })
+  if (!res.ok) throw new Error("La subida del video falló: HTTP " + res.status)
   return upload.path
 }
 
 async function reportDone(id, videoPath) {
-  const res = await api(`/api/creative/video/${id}/done`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ videoPath }),
-  })
-  if (!res.ok) throw new Error("done rechazado: HTTP " + res.status)
+  // El endpoint /upload ya completa el job en servidor; este reporte es
+  // tolerante a 404/409 (job ya done) para no marcar fallos espurios.
+  try {
+    const res = await api(`/api/creative/video/${id}/done`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ videoPath }),
+    })
+    if (!res.ok && res.status !== 404 && res.status !== 409)
+      throw new Error("done rechazado: HTTP " + res.status)
+  } catch (error) {
+    if (!/HTTP (404|409)/.test(String(error.message))) throw error
+  }
 }
 
 async function reportFail(id, message) {

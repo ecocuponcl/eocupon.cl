@@ -176,8 +176,37 @@ export async function claimNextVideoJob(workerId: string): Promise<VideoJob | nu
 }
 
 /**
+ * Sube el MP4 del job al bucket privado desde el servidor.
+ *
+ * El worker NO recibe claves de Supabase: entrega los bytes a
+ * POST /api/creative/video/:id/upload autenticado con VIDEO_WORKER_KEY y es
+ * este proceso (con service role en servidor) quien escribe en storage. La
+ * subida firmada anónima quedó descartada: RLS la rechaza para el bucket
+ * creative-private y enviar la service key al VPS expondría credenciales.
+ */
+export async function uploadVideoFile(
+  jobId: string,
+  workerId: string,
+  bytes: Buffer
+): Promise<string> {
+  if (bytes.byteLength === 0 || bytes.byteLength > 64 * 1024 * 1024)
+    fail(413, "El video excede el tamaño admitido")
+  const db = createAdminClient()
+  if (!db) fail(503)
+  const { data: job } = await db.from("video_jobs")
+    .select("owner_id").eq("id", jobId).eq("worker_id", workerId)
+    .eq("status", "running").maybeSingle()
+  if (!job) fail(404)
+  const path = `${job.owner_id}/${jobId}/video.mp4`
+  const { error } = await db.storage.from(VIDEO_BUCKET)
+    .upload(path, bytes, { contentType: "video/mp4", upsert: true })
+  if (error) fail(503, "No se pudo almacenar el video")
+  return path
+}
+
+/**
  * Marca el job como done y guarda la ruta del MP4 ya subido al bucket.
- * El notebook llama a esto después de subir el MP4 con la service_role key.
+ * Requiere que el archivo ya exista en storage (subida vía uploadVideoFile).
  */
 export async function completeVideoJob(
   jobId: string,

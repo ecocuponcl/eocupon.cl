@@ -57,3 +57,13 @@ Orden sugerido, un proveedor por ventana, con verificación tras cada paso:
 
 Regla de oro para todo el traspaso: valores solo por canal privado; en
 tickets/informes siempre identificadores enmascarados (prefijo/sufijo).
+
+## 4) Hallazgos de la iteración 05 (2026-12-28)
+
+| Hallazgo | Exposición | Acción inmediata | Rotación |
+| --- | --- | --- | --- |
+| `scripts/gmail-oauth.mjs` imprimía `GMAIL_CLIENT_SECRET` y `GMAIL_REFRESH_TOKEN` en la terminal (iteraciones previas; scrollback y logs de sesión del agente) | media (credenciales de envío de correo) | script corregido: escribe `.env.gmail.generated` 0600 y solo muestra prefijos enmascarados | rotar client secret y revocar refresh token en Google; actualizar `GMAIL_*` en Vercel |
+| Clave `OpenAI=sk-proj-…` en texto plano en `.env.vercel` (archivo local gitignored) | media | valor sustituido por marcador; grep `sk-proj-` = 0 en el repo | revocar la clave en platform.openai.com y reemplazar `OPENAI_API_KEY`/`CREATIVE_PROVIDER_KEY` en Vercel |
+| `VERCEL_OIDC_TOKEN` duplicado en `.env.local*` y `.env.vercel` | baja | tratarlo como caduco | eliminar tras rotar Supabase/Postgres |
+| Logs `.playwright-mcp` y diffs de evidencia | sin tokens de sesión ni claves (solo anon key pública) | — | opcional: archivar/borrar los logs antiguos |
+| Nueva segregación preview/producción | — | claves `VIDEO_WORKER_KEY` y `JUMPSELLER_WEBHOOK_SECRET` distintas por entorno; valores entregados en `.env.iter05-secrets.local` (0600, gitignored) | mover a un gestor de secretos del titular y borrar el archivo local |

@@ -12,13 +12,19 @@
  *   - MCP público: initialize/tools/list/get_onboarding_status/list_public_coupons
  *   - MCP público: rechaza herramientas privadas
  *
- * Para pruebas contra producción: BASE_URL=https://www.ecocupon.cl node scripts/test-mcp-oauth.mjs
+ * Para pruebas contra preview: BASE_URL=https://ecocupon-xxxx.vercel.app node scripts/test-mcp-oauth.mjs
  * Para pruebas locales: node scripts/test-mcp-oauth.mjs  (requiere pnpm dev corriendo)
+ * Producción (www.ecocupon.cl) solo con ECOCUPON_ALLOW_PROD_TESTS=1 explícito:
+ * las pruebas no deben consumir cuotas ni procesar trabajos reales de clientes.
  *
  * node scripts/test-mcp-oauth.mjs
  */
 
 const BASE_URL = process.env.BASE_URL ?? "http://localhost:3000"
+if (new URL(BASE_URL).hostname === "www.ecocupon.cl" && process.env.ECOCUPON_ALLOW_PROD_TESTS !== "1") {
+  console.error("Rechazado: BASE_URL apunta a producción. Usa preview o localhost.")
+  process.exit(2)
+}
 const MCP_URL = `${BASE_URL}/api/mcp/coupons`
 const RESOURCE_METADATA_URL = `${BASE_URL}/.well-known/oauth-protected-resource`
 
@@ -153,39 +159,27 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
   assert("get_account presente", list.json?.result?.tools?.some(t => t.name === "get_account"))
   assert("list_coupons presente", list.json?.result?.tools?.some(t => t.name === "list_coupons"))
   assert("list_catalog presente", list.json?.result?.tools?.some(t => t.name === "list_catalog"))
-  assert("6 herramientas disponibles", list.json?.result?.tools?.length === 6,
+  assert("get_creative_history presente", list.json?.result?.tools?.some(t => t.name === "get_creative_history"))
+  assert("generate_creative presente", list.json?.result?.tools?.some(t => t.name === "generate_creative"))
+  assert("preview_creative presente", list.json?.result?.tools?.some(t => t.name === "preview_creative"))
+  // Catálogo remoto real: 20 herramientas únicas. (El conteo previo de 21
+  // venía de un duplicado de get_coupon_metrics en el verificador, no del
+  // endpoint; mcp/parity-remote.mjs ahora deduplica y exige exactamente 20.)
+  assert("20 herramientas remotas únicas", list.json?.result?.tools?.length === 20,
     `tools: ${list.json?.result?.tools?.length}`)
+  assert("sin duplicados en tools/list",
+    new Set((list.json?.result?.tools ?? []).map(t => t.name)).size === (list.json?.result?.tools ?? []).length)
+  assert("ninguna herramienta de video expuesta por MCP",
+    !(list.json?.result?.tools ?? []).some(t => String(t.name).includes("video")))
   const expectedAnnotations = {
-    "get_account": [
-      true,
-      false,
-      false
-    ],
-    "list_coupons": [
-      true,
-      false,
-      false
-    ],
-    "get_coupon_metrics": [
-      true,
-      false,
-      false
-    ],
-    "create_coupon": [
-      false,
-      false,
-      true
-    ],
-    "link_jumpseller_product": [
-      false,
-      true,
-      false
-    ],
-    "list_catalog": [
-      true,
-      false,
-      false
-    ]
+    "get_account": [true, false, false],
+    "list_coupons": [true, false, false],
+    "get_coupon_metrics": [true, false, false],
+    "create_coupon": [false, false, true],
+    "link_jumpseller_product": [false, true, false],
+    "list_catalog": [true, false, false],
+    "generate_creative": [false, false, true],
+    "revoke_creative": [false, true, false],
   }
   for (const [name, [readOnlyHint, destructiveHint, openWorldHint]] of Object.entries(expectedAnnotations)) {
     const annotations = list.json?.result?.tools?.find(t => t.name === name)?.annotations

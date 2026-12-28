@@ -14,7 +14,12 @@ assert.equal(withPublicCouponLink(null, now),null)
 assert.equal("public_url" in base,false)
 const route = readFileSync(new URL("../app/api/mcp/coupons/route.ts", import.meta.url), "utf8")
 assert.doesNotMatch(route,/publish_to_instagram/)
-assert.match(route,/video_dashboard_available: false/)
+// El video por MCP sigue sin exponerse: bandera declarada en false y ninguna
+// herramienta de video en el catálogo remoto (verificado también por
+// scripts/test-mcp-remote-functional.mjs contra tools/list).
+assert.match(route,/video_via_mcp: false/)
+assert.match(route,/video_status: process\.env\.VIDEO_ENABLED/)
+assert.doesNotMatch(route,/name:\s*"generate_video/)
 assert.match(route,/integrations\.instagram\.available = false/)
 const publicRoute = readFileSync(new URL("../app/api/mcp/route.ts", import.meta.url), "utf8")
 assert.doesNotMatch(publicRoute,/Crear un video promocional/)
