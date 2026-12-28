@@ -24,7 +24,7 @@ export default function PrivacidadPage() {
           </div>
 
           <div className="eco-doc">
-            <p className="eco-doc__meta">Última actualización: 14 de julio de 2026</p>
+            <p className="eco-doc__meta">Última actualización: 28 de diciembre de 2026</p>
 
             <section>
               <h2>1. Marco legal</h2>
@@ -59,8 +59,8 @@ export default function PrivacidadPage() {
               <h2>3. Datos que recopilamos</h2>
               <ul>
                 <li>
-                  <strong>Datos de identificación y cuenta:</strong> correo electrónico, contraseña
-                  (almacenada de forma cifrada) y, si los proporcionas, el nombre de tu negocio.
+                  <strong>Datos de identificación y cuenta:</strong> correo electrónico, credenciales de autenticación
+                  gestionadas por el servicio de autenticación y, si los proporcionas, el nombre de tu negocio.
                 </li>
                 <li>
                   <strong>Datos de los cupones:</strong> título, descripción, porcentaje de
@@ -79,13 +79,35 @@ export default function PrivacidadPage() {
                   asistente compatible (por ejemplo ChatGPT, Claude o Codex) mediante OAuth, ese
                   asistente puede leer, solo con tu autorización expresa y solo de tu propio comercio,
                   tu plan, tus cupones y sus métricas, y crear cupones en tu nombre cuando tu plan lo
-                  permita. Los tokens de acceso se almacenan en Supabase Auth y en el servidor; nunca
-                  en el cliente. Puedes revocar el acceso en cualquier momento desde las conexiones de
+                  permita. Los accesos autorizados se gestionan mediante OAuth. El asistente autorizado recibe
+                  las credenciales de acceso necesarias para las operaciones consentidas. Puedes revocar el acceso en cualquier momento desde las conexiones de
                   tu cuenta o solicitándolo a ecocupon.cl@gmail.com; tras la revocación, el asistente
-                  deja de poder consultar o crear nada. No compartimos estos datos con terceros
-                  distintos del asistente que tú autorices.
+                  deja de poder consultar o crear nada. El asistente receptor gestiona los datos transferidos conforme a sus propias condiciones.
                 </li>
               </ul>
+            </section>
+
+            <section>
+              <h2>Datos de integraciones opcionales</h2>
+              <p>
+                Cuando autorizas Jumpseller, EcoCupon.cl consulta datos de tu tienda y de
+                su catálogo (identificadores, nombres, SKU, precios, stock, imágenes y
+                enlaces) para sincronizar productos y asociarlos a promociones. La conexión
+                de catálogo no cambia por sí sola los precios ni el checkout de la tienda.
+              </p>
+              <p>
+                Si la integración de Instagram está habilitada y la autorizas, se utilizan
+                identificadores de cuenta profesional, nombre de usuario y datos de
+                publicaciones y estadísticas disponibles para sincronización y difusión.
+                La publicación requiere una promoción pública y una acción de publicación.
+                Las conexiones utilizan credenciales de autorización gestionadas por el servidor.
+              </p>
+              <p>
+                Las fotografías y piezas publicitarias que preparas pueden almacenarse
+                como parte de tus promociones. Revisa su visibilidad antes de compartir
+                o publicar. Puedes desconectar las integraciones y solicitar la eliminación
+                de datos siguiendo nuestras <Link href="/eliminacion-de-datos">instrucciones</Link>.
+              </p>
             </section>
 
             <section>
@@ -110,6 +132,49 @@ export default function PrivacidadPage() {
             </section>
 
             <section>
+              <h2>Plazos y criterios de conservación de datos</h2>
+              <p>
+                El plazo de conservación depende de la finalidad de cada dato:
+              </p>
+              <ul>
+                <li>
+                  <strong>Cuenta y promociones:</strong> conservamos los datos de cuenta,
+                  cupones, métricas y archivos asociados mientras se mantenga la cuenta
+                  y sean necesarios para prestar el servicio. Los cupones y piezas no se
+                  eliminan automáticamente al vencer una oferta. Puedes solicitar su
+                  eliminación o la de tu cuenta.
+                </li>
+                <li>
+                  <strong>Integraciones:</strong> la conexión, las credenciales y los
+                  registros de catálogo y publicaciones vinculados a esa conexión se
+                  conservan mientras la conexión esté activa. Al desconectarla, se elimina
+                  la conexión local y sus registros dependientes; esto no elimina el
+                  contenido publicado ni los datos mantenidos por el proveedor externo.
+                </li>
+                <li>
+                  <strong>Asistentes y enlaces:</strong> las autorizaciones y enlaces
+                  temporales dejan de habilitar acceso al vencer o al revocarse.
+                  La revocación no equivale a la eliminación de datos transferidos con
+                  anterioridad ni al borrado inmediato de registros técnicos.
+                </li>
+                <li>
+                  <strong>Registros técnicos y copias de seguridad:</strong> sus plazos
+                  dependen de la configuración del servicio de infraestructura, la
+                  recuperación ante incidentes y las obligaciones legales aplicables.
+                  No ofrecemos un plazo fijo de borrado de copias que no podamos verificar.
+                </li>
+              </ul>
+              <p>
+                No aplicamos un borrado general automático por inactividad. Si solicitas
+                eliminar datos, verificaremos la titularidad y revisaremos los registros
+                y archivos correspondientes, los accesos que deban revocarse y cualquier
+                obligación de conservación aplicable. Puedes solicitar información sobre
+                el plazo aplicable a tus datos y su eliminación en nuestro{" "}
+                <Link href="/eliminacion-de-datos">procedimiento de eliminación</Link>.
+              </p>
+            </section>
+
+            <section>
               <h2>6. Transferencia internacional de datos</h2>
               <p>
                 Los datos pueden ser procesados por proveedores de infraestructura en el extranjero
@@ -125,8 +190,8 @@ export default function PrivacidadPage() {
                 al tratamiento de tus datos personales (derechos reconocidos en el artículo 12 de la
                 Ley). Para ejercerlos, escríbenos a{" "}
                 <a href="mailto:ecocupon.cl@gmail.com">ecocupon.cl@gmail.com</a> e indica el derecho
-                que deseas ejercer. También puedes eliminar tu cuenta desde la configuración de la
-                App. La Agencia de Protección de Datos Personales es la entidad encargada de velar
+                que deseas ejercer. Para solicitar la eliminación de datos, consulta las{" "}
+                <Link href="/eliminacion-de-datos">instrucciones de eliminación y desconexión</Link>. La Agencia de Protección de Datos Personales es la entidad encargada de velar
                 por el cumplimiento de esta Ley en Chile.
               </p>
             </section>
