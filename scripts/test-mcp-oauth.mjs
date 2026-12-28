@@ -176,8 +176,8 @@ section("Handshake MCP sin token (spec permite initialize/ping/tools/list sin au
     "list_coupons": [true, false, false],
     "get_coupon_metrics": [true, false, false],
     "create_coupon": [false, false, true],
-    "link_jumpseller_product": [false, true, false],
-    "list_catalog": [true, false, false],
+    "link_jumpseller_product": [false, false, true],
+    "list_catalog": [true, false, true],
     "generate_creative": [false, false, true],
     "revoke_creative": [false, true, false],
   }
