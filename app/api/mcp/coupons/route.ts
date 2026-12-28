@@ -225,12 +225,17 @@ const tools = [
       type: "object",
       properties: {
         coupon_id: { type: "string", description: "UUID del cupón." },
-        product_id: { type: "string", description: "UUID del producto en connect_products." },
+        product_id: { type: "string", description: "UUID del producto del catálogo, devuelto por list_catalog." },
       },
       required: ["coupon_id", "product_id"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    // upsert reversible (coupon_id PK → product_id FK): no elimina filas ni
+    // causa efectos externos; otro llamado con distinto product_id lo revierte.
+    // openWorldHint: true porque interactúa con Jumpseller, un sistema externo
+    // independientemente controlado (el catálogo sincronizado refleja el estado
+    // real de la tienda en la plataforma de terceros).
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
   },
   {
     name: "list_catalog",
@@ -257,7 +262,7 @@ const tools = [
       },
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
   },
   {
     name: "get_creative_history",
