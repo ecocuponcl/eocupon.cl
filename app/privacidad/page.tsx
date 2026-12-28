@@ -132,6 +132,49 @@ export default function PrivacidadPage() {
             </section>
 
             <section>
+              <h2>Plazos y criterios de conservación de datos</h2>
+              <p>
+                El plazo de conservación depende de la finalidad de cada dato:
+              </p>
+              <ul>
+                <li>
+                  <strong>Cuenta y promociones:</strong> conservamos los datos de cuenta,
+                  cupones, métricas y archivos asociados mientras se mantenga la cuenta
+                  y sean necesarios para prestar el servicio. Los cupones y piezas no se
+                  eliminan automáticamente al vencer una oferta. Puedes solicitar su
+                  eliminación o la de tu cuenta.
+                </li>
+                <li>
+                  <strong>Integraciones:</strong> la conexión, las credenciales y los
+                  registros de catálogo y publicaciones vinculados a esa conexión se
+                  conservan mientras la conexión esté activa. Al desconectarla, se elimina
+                  la conexión local y sus registros dependientes; esto no elimina el
+                  contenido publicado ni los datos mantenidos por el proveedor externo.
+                </li>
+                <li>
+                  <strong>Asistentes y enlaces:</strong> las autorizaciones y enlaces
+                  temporales dejan de habilitar acceso al vencer o al revocarse.
+                  La revocación no equivale a la eliminación de datos transferidos con
+                  anterioridad ni al borrado inmediato de registros técnicos.
+                </li>
+                <li>
+                  <strong>Registros técnicos y copias de seguridad:</strong> sus plazos
+                  dependen de la configuración del servicio de infraestructura, la
+                  recuperación ante incidentes y las obligaciones legales aplicables.
+                  No ofrecemos un plazo fijo de borrado de copias que no podamos verificar.
+                </li>
+              </ul>
+              <p>
+                No aplicamos un borrado general automático por inactividad. Si solicitas
+                eliminar datos, verificaremos la titularidad y revisaremos los registros
+                y archivos correspondientes, los accesos que deban revocarse y cualquier
+                obligación de conservación aplicable. Puedes solicitar información sobre
+                el plazo aplicable a tus datos y su eliminación en nuestro{" "}
+                <Link href="/eliminacion-de-datos">procedimiento de eliminación</Link>.
+              </p>
+            </section>
+
+            <section>
               <h2>6. Transferencia internacional de datos</h2>
               <p>
                 Los datos pueden ser procesados por proveedores de infraestructura en el extranjero
