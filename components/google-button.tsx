@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { trialAuthLink } from "@/lib/trial/navigation"
 import { browserAuthReturnTo } from "@/lib/auth-return"
+import { buildAuthCallbackUrl } from "@/lib/auth-callback"
 
 function GoogleIcon() {
   return (
@@ -39,7 +40,7 @@ export function GoogleButton({ onError }: { onError?: (msg: string) => void }) {
       provider: "google",
       options: {
         // PKCE stores its verifier in this origin; the callback must return here.
-        redirectTo: trialAuthLink(window.location.origin + "/auth/callback", browserAuthReturnTo()),
+        redirectTo: trialAuthLink(buildAuthCallbackUrl(), browserAuthReturnTo()),
       },
     })
     if (error) {

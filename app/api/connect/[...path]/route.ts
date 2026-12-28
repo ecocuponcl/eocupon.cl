@@ -30,10 +30,10 @@ import { readEffectivePlan } from "@/lib/plan-gate";
 // ---------------------------------------------------------------------------
 // Gates de plan por proveedor
 //   instagram → Pro o Business
-//   jumpseller → Business
+//   jumpseller → Business (o Pro para iniciar el flujo OAuth; la prueba se otorga al sync)
 //   omnisend   → sin restricción de plan
 // ---------------------------------------------------------------------------
-async function assertProviderPlan(supabase: any, uid: string, p: Provider): Promise<void> {
+async function assertProviderPlan(supabase: any, uid: string, p: Provider, action?: string): Promise<void> {
   if (p === "omnisend") return; // sin restricción de plan
 
   const plan = await readEffectivePlan(supabase, uid);
@@ -44,11 +44,20 @@ async function assertProviderPlan(supabase: any, uid: string, p: Provider): Prom
       403,
     );
   }
-  if (p === "jumpseller" && plan !== "business" && plan !== "agencia") {
-    throw new Failure(
-      "Conectar Jumpseller requiere Ecommerce o Agencia. Actualiza tu plan en Mi cuenta.",
-      403,
-    );
+  if (p === "jumpseller") {
+    // "start" y "callback" del flujo OAuth: se permite con plan pro para que el comercio
+    // pueda completar la autorización y recibir la prueba Ecommerce de 30 días.
+    // "sync": también se permite con pro porque la prueba se otorga dentro del sync.
+    // "link": requiere business confirmado (ya tiene la prueba activa o plan pagado).
+    if ((action === "start" || action === "sync") && plan === "pro") {
+      return; // permitir: la prueba se otorgará al primer sync exitoso
+    }
+    if (plan !== "business" && plan !== "agencia") {
+      throw new Failure(
+        "Conectar Jumpseller requiere Ecommerce o Agencia. Actualiza tu plan en Mi cuenta.",
+        403,
+      );
+    }
   }
   if (p === "publora" && plan === "free") {
     throw new Failure(
@@ -233,8 +242,8 @@ async function handle(req: NextRequest, ctx: Context) {
     if (!get && action === "start") {
       if (p === "omnisend" || p === "publora")
         throw new Failure("Este proveedor se conecta con una API key", 400);
-      // Gate de plan: instagram→Pro+, jumpseller→Business
-      await assertProviderPlan(supabase, uid, p);
+      // Gate de plan: instagram→Pro+, jumpseller→Pro+(start permite prueba), Business(sync/link)
+      await assertProviderPlan(supabase, uid, p, "start");
       if (!ready(p)) throw new Failure("Pendiente de configuración", 503);
       const state = randomBytes(32).toString("hex");
       checked(
@@ -336,8 +345,9 @@ async function handle(req: NextRequest, ctx: Context) {
       )
         throw new Failure("Autorización inválida");
       // Gate de plan también en el callback: si el plan cambió entre el inicio
-      // del flujo OAuth y el callback, rechazamos aquí.
-      await assertProviderPlan(supabase, uid, p);
+      // del flujo OAuth y el callback, rechazamos aquí. Para jumpseller también
+      // se permite pro en el callback (la prueba se activa en el sync posterior).
+      await assertProviderPlan(supabase, uid, p, "start");
       const consumed = checked(
         await db()
           .from("connect_states")
@@ -385,8 +395,8 @@ async function handle(req: NextRequest, ctx: Context) {
     if (!a) throw new Failure("Conexión inexistente", 404);
     if (action === "disconnect") await disconnect(a);
     else if (action === "sync") {
-      // sync de Jumpseller solo Business; sync de Instagram solo Pro+
-      await assertProviderPlan(supabase, uid, p);
+      // sync de Jumpseller solo Business (o pro con prueba pendiente); sync de Instagram solo Pro+
+      await assertProviderPlan(supabase, uid, p, "sync");
       await sync(a);
     }
     else if (
@@ -394,7 +404,7 @@ async function handle(req: NextRequest, ctx: Context) {
       (action === "publish" && p === "instagram")
     ) {
       // Gate de plan en las operaciones de escritura hacia el proveedor
-      await assertProviderPlan(supabase, uid, p);
+      await assertProviderPlan(supabase, uid, p, action);
       const body = await req.json();
       const coupon = checked(
         await coupons().eq("id", body.coupon).maybeSingle(),

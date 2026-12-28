@@ -14,6 +14,7 @@ import { TrialAuthAlternate } from "@/components/trial-auth-alternate"
 import { GoogleButton } from "@/components/google-button"
 import { browserAuthReturnTo } from "@/lib/auth-return"
 import { trialAuthLink } from "@/lib/trial/navigation"
+import { buildAuthCallbackUrl } from "@/lib/auth-callback"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 import { AlertCircle } from "lucide-react"
 
@@ -58,7 +59,7 @@ export default function LoginPage() {
         email: target,
         options: {
           shouldCreateUser: false,
-          emailRedirectTo: trialAuthLink(window.location.origin + "/auth/callback", browserAuthReturnTo()),
+          emailRedirectTo: trialAuthLink(buildAuthCallbackUrl(), browserAuthReturnTo()),
         },
       })
       // Never reveal whether an email belongs to a registered account.

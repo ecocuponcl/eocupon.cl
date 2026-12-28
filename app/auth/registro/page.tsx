@@ -12,6 +12,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { TrialAuthAlternate } from "@/components/trial-auth-alternate"
 import { GoogleButton } from "@/components/google-button"
 import { browserTrialReturnTo, trialAuthLink } from "@/lib/trial/navigation"
+import { buildAuthCallbackUrl } from "@/lib/auth-callback"
 import { traducirErrorAuth } from "@/lib/auth-errors"
 import { AlertCircle, CheckCircle } from "lucide-react"
 
@@ -29,8 +30,7 @@ export default function RegisterPage() {
     setLoading(true)
 
     const supabase = createClient()
-    const callback = process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
-      window.location.origin + "/auth/callback"
+    const callback = buildAuthCallbackUrl()
     const next = browserTrialReturnTo()
     const { error } = await supabase.auth.signUp({
       email,

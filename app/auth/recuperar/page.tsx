@@ -11,6 +11,7 @@ import { FieldGroup, Field, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { AlertCircle, Mail } from "lucide-react"
 import { traducirErrorAuth } from "@/lib/auth-errors"
+import { buildAuthCallbackUrl } from "@/lib/auth-callback"
 
 export default function RecoverPage() {
   const [email, setEmail] = useState("")
@@ -33,9 +34,7 @@ export default function RecoverPage() {
     //
     // Costo aceptado: quien escriba mal su correo no recibirá el aviso, y el
     // enlace simplemente no llegará.
-    const redirectTo =
-      process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ??
-      `${window.location.origin}/auth/callback?next=/auth/nueva-contraseña`
+    const redirectTo = buildAuthCallbackUrl() + "?next=/auth/nueva-contraseña"
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo,

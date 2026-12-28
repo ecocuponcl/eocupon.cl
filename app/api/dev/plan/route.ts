@@ -5,6 +5,7 @@ import { normalizePlan } from "@/lib/plans"
 
 /**
  * Cambia el plan de la cuenta dueña para probar ambos planes.
+ * También puede otorgar la prueba Ecommerce de Jumpseller (plan="jumpseller-trial").
  *
  * Doble candado: el código secreto y el correo autorizado, ambos en variables
  * de entorno. La escritura va con service role porque `plan_type` está revocado
@@ -40,11 +41,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Código incorrecto" }, { status: 403 })
   }
 
-  const plan = normalizePlan(body.plan)
   const admin = createAdminClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 
+  // plan="jumpseller-trial" → otorgar prueba Ecommerce 30 días (retroactivo para 4Time)
+  if (body.plan === "jumpseller-trial") {
+    const { data, error } = await admin.rpc("grant_jumpseller_ecommerce_trial", {
+      p_user: user.id,
+    })
+    if (error) {
+      console.error("[dev/plan] grant_jumpseller_ecommerce_trial error:", error.message)
+      return NextResponse.json({ error: "No se pudo otorgar la prueba: " + error.message }, { status: 500 })
+    }
+    return NextResponse.json({ ok: true, plan: "business", trial: data })
+  }
+
+  const plan = normalizePlan(body.plan)
   const { error } = await admin
     .from("profiles")
     .update({ plan_type: plan, updated_at: new Date().toISOString() })

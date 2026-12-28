@@ -171,8 +171,14 @@ export async function sync(a: Account) {
       await verifyPubloraConnection(open(current).token);
     } else {
       const c = await token(current);
-      if (a.provider === "jumpseller") await catalog(a, c);
-      else await insights(a, c);
+      if (a.provider === "jumpseller") {
+        await catalog(a, c);
+        // Intentar otorgar prueba Ecommerce de 30 días al primer sync exitoso.
+        // Fire-and-forget: si falla no interrumpe el sync ni lanza al usuario un error.
+        grantJumpsellerEcommerceTrial(a.owner_id).catch(() => {});
+      } else {
+        await insights(a, c);
+      }
     }
     checked(
       await db()
@@ -199,6 +205,26 @@ export async function sync(a: Account) {
         .eq("id", a.id)
         .eq("lease_until", lease),
     );
+  }
+}
+
+/**
+ * Otorga la prueba Ecommerce de 30 días al primer sync exitoso de Jumpseller.
+ * No lanza: los errores quedan en log. La función de BD es idempotente.
+ */
+async function grantJumpsellerEcommerceTrial(ownerId: string): Promise<void> {
+  const admin = db();
+  const { data, error } = await admin.rpc("grant_jumpseller_ecommerce_trial", {
+    p_user: ownerId,
+  });
+  if (error) {
+    console.error("[connect/jumpseller] grant_jumpseller_ecommerce_trial error:", error.message);
+    return;
+  }
+  if (data?.ok) {
+    console.info("[connect/jumpseller] prueba Ecommerce 30 días otorgada a", ownerId, "hasta", data.trial_ends_at);
+  } else {
+    console.info("[connect/jumpseller] prueba Ecommerce no otorgada:", data?.reason, "owner:", ownerId);
   }
 }
 export async function disconnect(a: Account) {
