@@ -12,6 +12,7 @@ import {
   open,
   products,
   ready,
+  refreshMetaToken,
   seal,
 } from "./providers";
 
@@ -59,9 +60,16 @@ export async function token(a: Account) {
     throw new Failure("Desconecta y vuelve a autorizar la cuenta.", 401);
   const c = open(a);
   if (c.expires && c.expires < Date.now() + 120000) {
-    if (a.provider !== "jumpseller" || !c.refresh)
+    if (a.provider === "jumpseller") {
+      if (!c.refresh)
+        throw new Failure("Desconecta y vuelve a autorizar la cuenta.", 401);
+      Object.assign(c, await exchange(a.provider, c.refresh, true));
+    } else if (a.provider === "instagram") {
+      // Meta long-lived tokens renew via fb_exchange_token (no refresh_token needed)
+      Object.assign(c, await refreshMetaToken(c.token));
+    } else {
       throw new Failure("Desconecta y vuelve a autorizar la cuenta.", 401);
-    Object.assign(c, await exchange(a.provider, c.refresh, true));
+    }
     await save(a, c);
   }
   return c;

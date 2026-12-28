@@ -10,7 +10,12 @@ export const metadata = pageMetadata({
   path: "/eliminacion-de-datos",
 })
 
-export default function EliminacionDeDatosPage() {
+export default async function EliminacionDeDatosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ code?: string }>
+}) {
+  const { code } = await searchParams
   return (
     <EcoPage>
       <EcoHeader />
@@ -19,6 +24,20 @@ export default function EliminacionDeDatosPage() {
           <div className="eco-headblock">
             <h1 className="eco-h2">Desconexión y eliminación de datos</h1>
           </div>
+
+          {/* Estado de solicitud enviada por Meta */}
+          {code && (
+            <div className="mb-6 rounded-xl border border-lime-300 bg-lime-50 px-5 py-4 text-sm text-[#142d24]">
+              <p className="font-semibold">Solicitud de eliminación recibida</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Código de confirmación: <code className="font-mono">{code}</code>.
+                Meta recibirá este código junto con la URL de esta página al verificar la solicitud.
+                Si tu solicitud incluye datos adicionales, contáctanos a{" "}
+                <a href="mailto:ecocupon.cl@gmail.com" className="underline">ecocupon.cl@gmail.com</a>.
+              </p>
+            </div>
+          )}
+
           <div className="eco-doc">
             <section>
               <h2>Desconectar una integración</h2>

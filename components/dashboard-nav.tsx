@@ -20,14 +20,43 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import { Plug, Plus, LayoutGrid, LogOut, QrCode, Menu, CreditCard } from "lucide-react"
+import {
+  Home,
+  Ticket,
+  ShoppingBag,
+  QrCode,
+  Plug,
+  User,
+  LogOut,
+  Menu,
+  ChevronRight,
+} from "lucide-react"
 import type { User as SupabaseUser } from "@supabase/supabase-js"
+import { cn } from "@/lib/utils"
 
 interface DashboardNavProps {
   user: SupabaseUser
+  /** Si la cuenta tiene acceso al catálogo (plan business+) */
+  catalogEnabled?: boolean
 }
 
-export function DashboardNav({ user }: DashboardNavProps) {
+/** Ítem de navegación. catalogOnly=true lo oculta si no hay catálogo habilitado. */
+const NAV_ITEMS = [
+  { href: "/dashboard",           label: "Inicio",    icon: Home,        exact: true  },
+  { href: "/dashboard/mis-cupones", label: "Cupones", icon: Ticket,      exact: false },
+  { href: "/integraciones",       label: "Canales",   icon: Plug,        exact: false },
+  { href: "/dashboard/cuenta",    label: "Mi cuenta", icon: User,        exact: false },
+] as const
+
+/** Catálogo solo se muestra cuando el plan lo permite */
+const CATALOG_ITEM = {
+  href: "/integraciones",
+  label: "Catálogo",
+  icon: ShoppingBag,
+  exact: false,
+} as const
+
+export function DashboardNav({ user, catalogEnabled = false }: DashboardNavProps) {
   const router = useRouter()
   const pathname = usePathname()
 
@@ -38,109 +67,145 @@ export function DashboardNav({ user }: DashboardNavProps) {
     router.refresh()
   }
 
-  const businessName = user.user_metadata?.business_name || "Mi Negocio"
+  const businessName =
+    (user.user_metadata?.business_name as string | undefined) || "Mi negocio"
 
-  const navLinks = [
-    { href: "/dashboard", label: "Panel", icon: LayoutGrid },
-    { href: "/dashboard/crear", label: "Crear", icon: Plus },
-    { href: "/dashboard/mis-cupones", label: "Mis cupones", icon: LayoutGrid },
-    { href: "/integraciones", label: "Canales", icon: Plug },
-    { href: "/dashboard/cuenta", label: "Mi cuenta", icon: CreditCard },
-  ]
+  // Construir lista de ítems según permisos
+  const items = catalogEnabled
+    ? [NAV_ITEMS[0], NAV_ITEMS[1], CATALOG_ITEM, NAV_ITEMS[2], NAV_ITEMS[3]]
+    : [...NAV_ITEMS]
+
+  const isActive = (href: string, exact: boolean) =>
+    exact ? pathname === href : pathname.startsWith(href)
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background">
       <div className="container mx-auto flex h-16 items-center justify-between px-4">
-        <div className="flex items-center gap-4">
-          {/* Logo */}
-          <Link href="/dashboard" className="flex items-center gap-2" aria-label="Ecocupon, inicio del panel">
-            <Image src="/icon.svg" alt="" width={40} height={40} className="rounded-xl" />
-            <span className="hidden text-xl font-bold text-foreground sm:inline">Ecocupon</span>
-          </Link>
+        {/* Logo */}
+        <Link
+          href="/dashboard"
+          className="flex items-center gap-2 shrink-0"
+          aria-label="Ecocupon — inicio del panel"
+        >
+          <Image src="/icon.svg" alt="" width={36} height={36} className="rounded-xl" />
+          <span className="hidden text-lg font-bold text-foreground sm:inline">Ecocupon</span>
+        </Link>
 
-          {/* Nav escritorio */}
-          <nav className="hidden items-center gap-1 md:flex">
-            {navLinks.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href}>
-                <Button
-                  variant={pathname === href ? "secondary" : "ghost"}
-                  size="sm"
-                  className="gap-2"
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </Button>
-              </Link>
-            ))}
-          </nav>
-        </div>
+        {/* Nav escritorio (md+) */}
+        <nav className="hidden items-center gap-0.5 md:flex" aria-label="Navegación principal">
+          {items.map(({ href, label, icon: Icon, exact }) => (
+            <Link key={href + label} href={href}>
+              <Button
+                variant={isActive(href, exact) ? "secondary" : "ghost"}
+                size="sm"
+                className="gap-1.5"
+                aria-current={isActive(href, exact) ? "page" : undefined}
+              >
+                <Icon className="h-4 w-4" />
+                <span className="hidden lg:inline">{label}</span>
+              </Button>
+            </Link>
+          ))}
+        </nav>
 
         <div className="flex items-center gap-2">
-          {/* Menú móvil */}
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="icon" className="md:hidden" aria-label="Abrir menú">
-                <Menu className="h-5 w-5" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-64">
-              <SheetHeader>
-                <SheetTitle className="flex items-center gap-2">
-                  <Image src="/icon.svg" alt="" width={32} height={32} className="rounded-lg" />
-                  Ecocupon
-                </SheetTitle>
-              </SheetHeader>
-              <nav className="mt-6 flex flex-col gap-1">
-                {navLinks.map(({ href, label, icon: Icon }) => (
-                  <SheetClose key={href} asChild>
-                    <Button
-                      asChild
-                      variant={pathname === href ? "secondary" : "ghost"}
-                      className="w-full justify-start gap-3"
-                    >
-                      <Link href={href} aria-current={pathname === href ? "page" : undefined}>
-                        <Icon className="h-4 w-4" />
-                        {label}
-                      </Link>
-                    </Button>
-                  </SheetClose>
-                ))}
-              </nav>
-              <div className="mt-auto border-t border-border pt-4">
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start gap-3 text-destructive hover:text-destructive"
-                  onClick={handleLogout}
-                >
-                  <LogOut className="h-4 w-4" />
-                  Cerrar sesión
-                </Button>
-              </div>
-            </SheetContent>
-          </Sheet>
-
-          {/* Menú de usuario */}
+          {/* Menú de usuario (escritorio) */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
+              <Button variant="outline" size="sm" className="hidden gap-2 md:flex">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#142d24] text-xs font-semibold text-[#bef264]">
                   {businessName.charAt(0).toUpperCase()}
                 </div>
-                <span className="hidden md:inline">{businessName}</span>
+                <span className="hidden max-w-[120px] truncate lg:inline">{businessName}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <div className="px-2 py-1.5">
-                <p className="text-sm font-medium">{businessName}</p>
-                <p className="text-xs text-muted-foreground">{user.email}</p>
+                <p className="text-sm font-medium truncate">{businessName}</p>
+                <p className="text-xs text-muted-foreground truncate">{user.email}</p>
               </div>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={handleLogout} className="text-destructive">
+              <DropdownMenuItem asChild>
+                <Link href="/dashboard/cuenta" className="cursor-pointer">
+                  <User className="mr-2 h-4 w-4" />
+                  Mi cuenta
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={handleLogout}
+                className="text-destructive focus:text-destructive cursor-pointer"
+              >
                 <LogOut className="mr-2 h-4 w-4" />
                 Cerrar sesión
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* Menú móvil (< md) */}
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className="md:hidden"
+                aria-label="Abrir menú de navegación"
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="flex w-72 flex-col p-0">
+              <SheetHeader className="border-b border-border px-5 py-4">
+                <SheetTitle className="flex items-center gap-2 text-left">
+                  <Image src="/icon.svg" alt="" width={28} height={28} className="rounded-lg" />
+                  Ecocupon
+                </SheetTitle>
+                {/* Perfil compacto */}
+                <div className="mt-2 flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#142d24] text-sm font-bold text-[#bef264]">
+                    {businessName.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{businessName}</p>
+                    <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                  </div>
+                </div>
+              </SheetHeader>
+
+              <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Menú móvil">
+                {items.map(({ href, label, icon: Icon, exact }) => (
+                  <SheetClose key={href + label} asChild>
+                    <Link
+                      href={href}
+                      aria-current={isActive(href, exact) ? "page" : undefined}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                        isActive(href, exact)
+                          ? "bg-[#142d24] text-white"
+                          : "text-foreground hover:bg-muted",
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {label}
+                      {isActive(href, exact) && (
+                        <ChevronRight className="ml-auto h-4 w-4 opacity-50" />
+                      )}
+                    </Link>
+                  </SheetClose>
+                ))}
+              </nav>
+
+              <div className="border-t border-border px-3 py-3">
+                <button
+                  onClick={handleLogout}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" />
+                  Cerrar sesión
+                </button>
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
     </header>

@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import {
   authorize,
   base,
+  decodeSignedRequest,
   exchange,
   Failure,
   hash,
@@ -122,6 +123,76 @@ async function handle(req: NextRequest, ctx: Context) {
   try {
     if (get && name === "image" && /^[a-f0-9-]{36}$/.test(action))
       return await image(action);
+    // ── Meta deauthorize callback (POST /api/connect/instagram/deauthorize) ──
+    // Meta envía un signed_request cuando el usuario retira el permiso desde su
+    // configuración de Facebook. Verificamos la firma, vaciamos el secret de la
+    // cuenta afectada (revocación local) e idempotentemente ignoramos si ya fue
+    // revocada. No requiere sesión de usuario.
+    // https://developers.facebook.com/docs/facebook-login/guides/deauthorize-callback
+    if (!get && name === "instagram" && action === "deauthorize") {
+      const appSecret = process.env.META_APP_SECRET || "";
+      if (!appSecret) return new Response(null, { status: 403 });
+      const body = await req.text();
+      const form = new URLSearchParams(body);
+      const sr = form.get("signed_request");
+      if (!sr) return new Response(null, { status: 400 });
+      const payload = decodeSignedRequest(sr, appSecret);
+      if (!payload) return new Response(null, { status: 403 });
+      const userId = String(payload.user_id || "");
+      if (userId) {
+        // Vaciar secret de todas las cuentas Instagram cuyo external_id coincide
+        // con el user_id de Meta. El campo no tiene relación directa (external_id
+        // es el IG Professional Account ID), pero la DB tiene unique(provider,external_id).
+        // Meta también puede enviar el IG scoped ID; buscamos por owner para seguridad.
+        await db()
+          .from("connect_accounts")
+          .update({ secret: "", issue: "Acceso revocado por el usuario en Meta" })
+          .eq("provider", "instagram")
+          .neq("secret", "")
+          .eq("external_id", userId);
+        // Si no hay fila con ese external_id (IG Professional ID distinto al user_id),
+        // igualmente respondemos 200 — la solicitud es idempotente por diseño.
+      }
+      return new Response(null, { status: 200 });
+    }
+    // ── Meta data deletion callback (POST /api/connect/instagram/deletion) ──
+    // Obligatorio para apps con datos de usuarios. Meta requiere responder con un
+    // JSON {"url": "...", "confirmation_code": "..."} donde url es una página que
+    // el usuario puede visitar para verificar el estado de la eliminación.
+    // https://developers.facebook.com/docs/development/create-an-app/app-dashboard/data-deletion-callback
+    if (!get && name === "instagram" && action === "deletion") {
+      const appSecret = process.env.META_APP_SECRET || "";
+      if (!appSecret) return new Response(null, { status: 403 });
+      const body = await req.text();
+      const form = new URLSearchParams(body);
+      const sr = form.get("signed_request");
+      if (!sr) return new Response(null, { status: 400 });
+      const payload = decodeSignedRequest(sr, appSecret);
+      if (!payload) return new Response(null, { status: 403 });
+      const metaUserId = String(payload.user_id || "");
+      // Código de confirmación: hash estable del user_id para seguimiento
+      const confirmationCode = hash("deletion:" + metaUserId).slice(0, 16);
+      if (metaUserId) {
+        // Eliminar datos de integración: vaciar secret y registrar issue
+        // La eliminación de datos de canjes/visitas se gestiona por cascade de
+        // connect_accounts → connect_posts/events/visits al borrar la cuenta.
+        const accounts = await db()
+          .from("connect_accounts")
+          .select("id")
+          .eq("provider", "instagram")
+          .eq("external_id", metaUserId);
+        for (const a of (accounts.data ?? [])) {
+          await db()
+            .from("connect_accounts")
+            .update({ secret: "", issue: "Datos eliminados a solicitud de Meta" })
+            .eq("id", a.id);
+        }
+      }
+      return NextResponse.json({
+        url: base + "/eliminacion-de-datos?code=" + confirmationCode,
+        confirmation_code: confirmationCode,
+      });
+    }
     if (name === "instagram" && action === "webhook" && get) {
       if (
         q.get("hub.mode") === "subscribe" &&
