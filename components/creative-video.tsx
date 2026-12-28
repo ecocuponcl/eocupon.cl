@@ -103,7 +103,7 @@ export function CreativeVideo({ couponId }: { couponId: string }) {
   const statusLabel: Record<JobStatus, string> = {
     idle:    "",
     queued:  "En cola…",
-    running: "Generando con Wan 2.2…",
+    running: "Componiendo el video…",
     done:    "✅ Video listo",
     failed:  "❌ Error en la generación",
   }
@@ -111,8 +111,7 @@ export function CreativeVideo({ couponId }: { couponId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-muted-foreground">
-        Beta interna: prueba controlada de vídeo corto. El QR del cupón se compone al final; no es un servicio comercial certificado.
-        La generación tarda entre 3 y 10 minutos.
+        Beta interna: video corto compuesto con tu imagen, precios y QR reales mediante FFmpeg en el worker autorizado; sin IA generativa. El QR solo se compone si la promoción está publicada.
       </p>
 
       <label className="flex flex-col gap-1 text-sm font-medium">

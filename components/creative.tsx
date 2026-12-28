@@ -9,6 +9,10 @@ import { CreativeVideo } from "@/components/creative-video"
 type Piece = { id: string; format: "square" | "feed" | "story" }
 type Preview = { pieces: Piece[]; saved: boolean; live: boolean; mode?: string }
 type Balance = { remaining: number; plan: string | null; ai_available: boolean; local_composition: boolean }
+type HistoryEntry = {
+  id: string; status: string; mode: string; created_at: string
+  pieces: { id: string; format: string; preview_url: string; download_url: string | null; active_link: boolean }[]
+}
 type CatalogProduct = { id: string; title: string; image_url: string | null }
 const labels = { square: "1:1", feed: "4:5", story: "9:16" }
 const api = "/api/creative/"
@@ -29,6 +33,7 @@ async function call(path: string, options?: RequestInit) {
 export function Creative({ couponId, catalogAllowed }: { couponId: string; catalogAllowed?: boolean }) {
   const [file, setFile] = useState<File>()
   const [balance, setBalance] = useState<Balance>()
+  const [history, setHistory] = useState<HistoryEntry[]>()
   const [view, setView] = useState<Preview>()
   const [index, setIndex] = useState(0)
   const [url, setUrl] = useState("")
@@ -108,7 +113,10 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
   return <Dialog onOpenChange={open => {
     if (open) {
       reset()
-      void run(async () => setBalance(await call("balance")))
+      void run(async () => {
+        setBalance(await call("balance"))
+        setHistory((await call("history/" + couponId)).generations ?? [])
+      })
     }
   }}>
     <DialogTrigger asChild><Button className="w-full" variant="outline">Crear pieza gráfica</Button></DialogTrigger>
@@ -212,6 +220,29 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
             {url && <input aria-label="Enlace para compartir" readOnly value={url} onFocus={e => e.target.select()} />}
           </>}
           {coverNotice && <p role="status">{coverNotice}</p>}
+          {history && history.length > 0 && (
+            <details className="rounded-md border p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Historial de piezas generadas ({history.length})</summary>
+              <ul className="mt-2 flex flex-col gap-2">
+                {history.map(g => (
+                  <li key={g.id} className="rounded border p-2">
+                    <p className="text-xs text-muted-foreground">
+                      {new Date(g.created_at).toLocaleString("es-CL")} · {g.mode === "ai" ? "fondo IA" : "composición automática"} · estado {g.status}
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-3">
+                      {g.pieces.map(p => (
+                        <span key={p.id} className="flex items-center gap-2">
+                          <a className="underline" href={p.preview_url} target="_blank" rel="noopener noreferrer">Ver {labels[p.format as keyof typeof labels] ?? p.format}</a>
+                          {p.download_url && <a className="underline" href={p.download_url} download>Descargar</a>}
+                          {p.active_link && <span className="text-xs">· enlace activo</span>}
+                        </span>
+                      ))}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           {error && <p role="alert" className="text-destructive">{error}</p>}
         </TabsContent>
 

@@ -88,8 +88,9 @@ export async function creative(req:Request, path:string[]) {
     return data
   }
   // Precio de referencia cuando el cupón está vinculado a un producto del
-  // catálogo conectado del mismo comercio.
-  async function priceText(couponId: string, ownerId: string) {
+  // catálogo conectado del mismo comercio. El precio promocional se calcula
+  // con el descuento exacto del cupón: la pieza nunca anuncia otra condición.
+  async function priceText(couponId: string, ownerId: string, discount: number) {
     const { data: offer } = await db!
       .from("connect_offers")
       .select("product_id")
@@ -102,9 +103,12 @@ export async function creative(req:Request, path:string[]) {
       .eq("id", offer.product_id)
       .maybeSingle()
     const value = product?.discount_price ?? product?.price ?? null
-    return typeof value === "number" && Number.isFinite(value)
-      ? "$" + new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(value)
-      : null
+    if (typeof value !== "number" || !Number.isFinite(value)) return null
+    const clp = (n: number) => "$" + new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(n)
+    const pct = Number.isInteger(discount) && discount > 0 && discount < 100 ? discount : null
+    return pct
+      ? `Antes ${clp(value)} → Ahora ${clp(Math.round(value * (1 - pct / 100)))}`
+      : clp(value)
   }
   async function put(key:string,bytes:Buffer) {
     const {error}=await storage.upload(key,bytes,{contentType:"image/png"})
@@ -279,7 +283,7 @@ export async function creative(req:Request, path:string[]) {
     const {data:photo}=await db.from("creative_photos").select("*").eq("id",uuid(photoId)).eq("owner_id",owner).single()
     if(!photo) fail(404)
     const offer=await coupon(photo.coupon_id,owner!)
-    const offerForRender={...offer,price_text:await priceText(offer.id,owner!)}
+    const offerForRender={...offer,price_text:await priceText(offer.id,owner!,offer.discount_percentage)}
     const {data:job,error}=await db.rpc("reserve_creative",{u:owner,c:offer.id,p:photoId,k,h:fingerprint(offer),cap,m:requestedMode})
     if(error) fail(503)
     if(job.error) fail(job.error,job.error===429?"Cuota mensual agotada":"Revisa la oferta")
@@ -310,6 +314,44 @@ export async function creative(req:Request, path:string[]) {
     }
     return Response.json({id:job.id,mode:requestedMode,remaining:Math.max(0,job.remaining-(job.fresh ? 1 : 0))})
   }
+  // ── Historial de piezas generadas del cupón (panel y MCP) ──────────────────
+  if(action==="history" && !post) {
+    const couponId=uuid(id)
+    const offer=await coupon(couponId,owner!)
+    const {data:gens,error:gensError}=await db.from("creative_generations")
+      .select("id,status,mode,created_at")
+      .eq("owner_id",owner).eq("coupon_id",couponId)
+      .order("created_at",{ascending:false}).limit(10)
+    if(gensError) fail(503)
+    const generationIds=(gens??[]).map(g=>g.id)
+    let pieces: {id:string;generation_id:string;format:string}[]=[]
+    let links: {piece_id:string;revoked_at:string|null;expires_at:string}[]=[]
+    if(generationIds.length){
+      const [piecesResult,linksResult]=await Promise.all([
+        db.from("coupon_creatives").select("id,generation_id,format").in("generation_id",generationIds),
+        db.from("creative_links").select("piece_id,revoked_at,expires_at").in("piece_id",
+          (await db.from("coupon_creatives").select("id").in("generation_id",generationIds)).data?.map(p=>p.id)??[]),
+      ])
+      pieces=piecesResult.data??[]
+      links=linksResult.data??[]
+    }
+    const live=publishable(offer)
+    const now=Date.now()
+    return Response.json({
+      coupon_id:couponId,
+      live,
+      generations:(gens??[]).map(g=>({
+        id:g.id,status:g.status,mode:g.mode,created_at:g.created_at,
+        pieces:pieces.filter(p=>p.generation_id===g.id).map(p=>({
+          id:p.id,format:p.format,
+          preview_url:SITE_URL+"/api/creative/pieces/"+p.id+"/preview",
+          download_url:live?SITE_URL+"/api/creative/pieces/"+p.id+"/download":null,
+          active_link:links.some(l=>l.piece_id===p.id&&!l.revoked_at&&Date.parse(l.expires_at)>now),
+        })),
+      })),
+    })
+  }
+
   let pieceId:string|undefined
   if(publicRead) {
     const {data}=await db.from("creative_links").select("piece_id").eq("token_hash",hash(id))
