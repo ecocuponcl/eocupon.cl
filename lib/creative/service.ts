@@ -22,7 +22,7 @@ type GenerationMode = "compose" | "ai"
 export async function creative(req:Request, path:string[]) {
   const [action,id,mode] = path
   const cap = Number(process.env.CREATIVE_MONTHLY_LIMIT)
-  if(process.env.CREATIVE_ENABLED!=="true" || !Number.isSafeInteger(cap) || cap<1) fail(404)
+  if(process.env.CREATIVE_ENABLED!=="true" || !Number.isSafeInteger(cap) || cap<1) fail(404,"Creative no está habilitado en este entorno")
   const db = createAdminClient()
   if(!db) fail(503)
   const storage = db.storage.from("creative-private")
@@ -35,8 +35,8 @@ export async function creative(req:Request, path:string[]) {
   if (auth && (!bearer || process.env.ECOCUPON_MCP_ENABLED !== "true")) fail(401)
   // CSRF estricto para sesiones por cookie; con Bearer no se exige Origin (clientes
   // CLI/MCP no lo envían), pero si llega un Origin ajeno se rechaza igualmente.
-  if (post && !bearer && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
-  if (post && bearer && originHeader !== null && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403)
+  if (post && !bearer && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403,"La solicitud no proviene del sitio autorizado. Recarga EcoCupon e inténtalo nuevamente.")
+  if (post && bearer && originHeader !== null && originHeader !== reqOrigin && originHeader !== siteOrigin) fail(403,"Origen no autorizado")
   const publicRead = !post && ["public","cover-photo","cover-piece"].includes(action)
   let user = null
   if (!publicRead) {
@@ -66,7 +66,7 @@ export async function creative(req:Request, path:string[]) {
       user = (await (await createClient()).auth.getUser()).data.user
     }
   }
-  if(!publicRead && !user) fail(401)
+  if(!publicRead && !user) fail(401,"Inicia sesión para preparar la pieza gráfica")
   const owner = user?.id
 
   // El plan efectivo se resuelve en servidor para cada acción: los asistentes
@@ -81,10 +81,15 @@ export async function creative(req:Request, path:string[]) {
   const aiConfigured = Boolean(process.env.CREATIVE_PROVIDER_URL && process.env.CREATIVE_PROVIDER_KEY)
 
   async function coupon(c:string,u:string) {
-    const {data} = await db!.from("coupons")
+    const {data,error} = await db!.from("coupons")
       .select("id,business_name,title,discount_percentage,description,conditions,coupon_code,logo_url,is_public,expires_campaign_at,redemption_period")
       .eq("id",uuid(c)).eq("user_id",u).maybeSingle()
-    if(!data) fail(404)
+    // Un fallo de la consulta no es lo mismo que un cupón inexistente o ajeno.
+    if(error) {
+      console.warn("[creative] coupon lookup failed", { code: error.code })
+      fail(503,"No se pudo consultar el cupón. Intenta nuevamente.")
+    }
+    if(!data) fail(404,"Cupón no disponible para esta cuenta")
     return data
   }
   // Precio de referencia cuando el cupón está vinculado a un producto del
@@ -152,7 +157,11 @@ export async function creative(req:Request, path:string[]) {
     const currentHash = fingerprint(offer)
     const coverPath = "/api/creative/" + action + "/" + coverId + "/" + currentHash
     if (!post && mode !== currentHash) fail(404)
-    if (!publishable(offer) || (offerHash && fingerprint(offer) !== offerHash) || !objectPath.startsWith(ownerId + "/")) fail(404)
+    if (!objectPath.startsWith(ownerId + "/") || (offerHash && fingerprint(offer) !== offerHash)) fail(404)
+    if (!publishable(offer)) {
+      if (post) fail(409,"Guarda la pieza en privado. La portada pública requiere una promoción publicada y vigente.")
+      fail(404)
+    }
     if (post) {
       requirePlan("pro","Las portadas requieren el plan Instagram o superior.")
       const result = await db.from("coupons").update({generated_image_url:coverPath}).eq("id",couponId).eq("user_id",ownerId).eq("is_public",true).select("id").maybeSingle()
@@ -250,6 +259,9 @@ export async function creative(req:Request, path:string[]) {
     const productId=uuid(body?.productId)
     const couponId=uuid(body?.couponId ?? id)
     await coupon(couponId,owner!)
+    const {data:linked,error:linkError}=await db.from("connect_offers").select("product_id").eq("coupon_id",couponId).maybeSingle()
+    if(linkError) fail(503,"No se pudo verificar el producto vinculado")
+    if(linked && linked.product_id !== productId) fail(409,"La fotografía debe corresponder al producto vinculado")
     const {data:product}=await db.from("connect_products")
       .select("id,account_id,image_url,title")
       .eq("id",productId).maybeSingle()
@@ -350,3 +362,4 @@ export async function creative(req:Request, path:string[]) {
   return new Response(data,{headers:{"Content-Type":"image/png","Cache-Control":"private, no-store",
     "Content-Disposition":mode==="download"?"attachment; filename=ecocupon-"+piece.format+".png":"inline"}})
 }
+

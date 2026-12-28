@@ -179,7 +179,7 @@ export default function MisCuponesPage() {
                   showActions
                 />
                 {share && <DashboardCouponShare data={share} />}
-                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} />}
+                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} isPublic={coupon.is_public} />}
               </div>
             )
           })}
@@ -188,3 +188,4 @@ export default function MisCuponesPage() {
     </div>
   )
 }
+
