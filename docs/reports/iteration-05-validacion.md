@@ -2,7 +2,10 @@
 
 Rama: `iter05/consolidacion-producto-comercial` (creada desde
 `iter04/cierre-complemento-creative`). Preview validado de punta a punta:
-`https://ecocupon-gtxg4d8qu-ecocupon.vercel.app`. Producción NO promovida.
+`https://ecocupon-gtxg4d8qu-ecocupon.vercel.app` (video) y consolidado final
+`https://ecocupon-b1h9abjnv-ecocupon.vercel.app` (batería completa re-ejecutada
+tras integrar el cherry-pick del PR #19). PR de consolidación: **#22** (abierto);
+PRs #19 y #20 cerrados como superseded. Producción NO promovida.
 Cuenta de pruebas: QA (`flowtest@gmail.com`, plan pro efectivo), nunca un
 cliente de pago; cupones creados son borradores privados `QA5MCP-*`.
 
@@ -49,7 +52,7 @@ cliente de pago; cupones creados son borradores privados `QA5MCP-*`.
 | Video — almacenamiento y reproducción | Subida firmada anónima rechazada (RLS 403/400) | Endpoint `/upload` autenticado con VIDEO_WORKER_KEY; storage con service role en servidor | Descarga firmada (`/stream`) y navegación móvil | `Content-Type: video/mp4`; MP4 H.264 1080x1920 12 s, 66.983 B | `docs/reports/iteration-05-assets/iteration-05-mobile-video.mp4` + captura de reproducción móvil | 0 | — |
 | Webhook Jumpseller | Secret ausente → 503 | Secretes propios para preview y producción (valores distintos, archivo local 0600); suite funcional | `scripts/test-webhook-jumpseller.mjs` contra preview | 7/7 PASS: firma inválida/ausente 401, JSON/código 400, firma válida 200 `matched:false`, reenvío idempotente | Salida de la suite; `vercel env ls` | 0 | Registrar el webhook en el panel de la tienda con el secret de producción (titular) y validar con un pedido real; rama `matched:true` queda cubierta por PK `order_id` + revisión |
 | Recorrido móvil completo | Pendiente de iteraciones previas | Script Playwright real (iPhone 390x844) contra preview con QA | `scripts/e2e/mobile-iter05.mjs` fases enqueue/verify | Login → dashboard; alta de job por API del panel con cookies; estado done; 3 piezas PNG (1080/1350/1920); reproducción MP4 | `docs/reports/iteration-05-assets/iteration-05-mobile-*.png|.mp4` | 0 | — |
-| Consolidación PRs | PR #19 y #20 abiertos sobre ramas paralelas | #20 ya consolidado por `a48edd2` (mismo contenido que `f70ccb5`); #19 cherry-pick `968f061` sobre la rama iter05 | `pnpm lint`/`pnpm build`/suites tras el cherry-pick | Ambos cambios viven en la rama iter05 sin regresiones; PRs #19/#20 cerrados como superseded apuntando al PR nuevo | PR iter05 + comentarios de cierre | 0 | Merge final a producción: decisión del titular |
+| Consolidación PRs | PR #19 y #20 abiertos sobre ramas paralelas | #20 ya consolidado por `a48edd2` (mismo contenido que `f70ccb5`); #19 cherry-pick `968f061` sobre la rama iter05 | `pnpm lint`/`pnpm/build`/suites tras el cherry-pick + batería completa contra el preview consolidado | Onboarding 3/3; OAuth/público 64/64; webhook 7/7; funcional remoto 49/49; sin regresiones. PR nuevo **#22** abierto; #19/#20 cerrados como superseded | PR #22 y comentarios de cierre | 0 | Merge a producción: decisión del titular |
 | Promoción a producción | No autorizada | — | — | No promovida; preview es el único entorno con los flags de prueba | `vercel ls` (solo previews nuevos) | 0 | Autorización explícita del titular |
 
 ## Regresiones ejecutadas tras los fixes
