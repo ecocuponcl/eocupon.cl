@@ -6,11 +6,29 @@
  * Feature flag: ECOCUPON_MCP_ENABLED=true (si no está, responde 404).
  *
  * Herramientas disponibles:
- *   get_account            — plan, límites e integraciones del comercio
- *   list_coupons           — cupones propios (paginados)
- *   get_coupon_metrics     — métricas de un cupón (vistas, compartidos, canjes)
- *   create_coupon          — crear cupón respetando límites y permisos del plan
- *   link_jumpseller_product— vincular cupón a producto de Jumpseller (Business)
+ *   get_account             — plan, límites e integraciones del comercio
+ *   list_coupons            — cupones propios (paginados)
+ *   get_coupon              — detalle de un cupón propio
+ *   get_coupon_metrics      — métricas de un cupón (vistas, compartidos, canjes)
+ *   get_creative_assets     — recursos listos para distribuir de un cupón
+ *   get_creative_history    — historial de piezas generadas de un cupón
+ *   create_coupon           — crear cupón respetando límites y permisos del plan
+ *   link_jumpseller_product — vincular cupón a producto de Jumpseller (Business)
+ *   list_catalog            — catálogo Jumpseller conectado (Business)
+ *   get_balance             — saldo mensual de composiciones Creative
+ *   upload_photo            — foto propia del producto (binario base64)
+ *   create_photo_reference  — URL firmada para subir imagen externa sin base64
+ *   register_import         — registra la imagen subida con la URL firmada
+ *   import_photo            — importa imagen externa (Canva/asistente) en base64
+ *   generate_creative       — genera las tres piezas (compose sin IA / ai de pago)
+ *   get_creative            — consulta formatos y estado de una generación
+ *   preview_creative        — PNG privado de un formato
+ *   save_creative           — guarda los tres formatos revisados
+ *   share_creative          — enlace público de 30 días a una pieza guardada
+ *   revoke_creative         — revoca los enlaces de un formato
+ *
+ * Las operaciones Creative delegan en el mismo servicio del dashboard
+ * (lib/creative/service): sin lógica duplicada, mismas cuotas y gates.
  *
  * Seguridad:
  *   - Todos los permisos se verifican en servidor; no se confía en instrucciones
@@ -36,6 +54,7 @@ import { ready } from "@/lib/connect/providers"
 import { validateSupabaseJwtClaims } from "@/lib/oauth/security"
 import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 import { buildProductPrepState } from "@/lib/product-prep"
+import { creative as runCreativeService } from "@/lib/creative/service"
 
 export const dynamic = "force-dynamic"
 
@@ -238,6 +257,158 @@ const tools = [
     },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
+  {
+    name: "get_creative_history",
+    description:
+      "Historial de piezas gráficas generadas para un cupón: generaciones recientes con estado, " +
+      "modalidad, formatos (1:1, 4:5, 9:16), vista previa y descarga cuando la promoción está publicada. " +
+      "No genera piezas; muestra lo ya producido.",
+    inputSchema: {
+      type: "object",
+      properties: { coupon_id: { type: "string", description: "UUID del cupón." } },
+      required: ["coupon_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "get_balance",
+    description:
+      "Saldo mensual de composiciones Creative del comercio y modalidades disponibles (composición automática sin IA; IA solo si el servidor la tiene configurada).",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "upload_photo",
+    description:
+      "Carga una foto del producto en base64 sin prefijo (máximo 10 MiB) y la asocia al cupón. Usa mime image/png, image/jpeg o image/webp.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        coupon_id: { type: "string", description: "UUID del cupón." },
+        mime: { type: "string", enum: ["image/png", "image/jpeg", "image/webp"] },
+        base64: { type: "string", description: "Bytes de la imagen en base64, sin prefijo data:." },
+      },
+      required: ["coupon_id", "mime", "base64"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "create_photo_reference",
+    description:
+      "Devuelve una URL de carga firmada para subir la imagen externa directamente a Supabase Storage, sin pasar base64 por el modelo. Requiere coupon_id.",
+    inputSchema: {
+      type: "object",
+      properties: { coupon_id: { type: "string", description: "UUID del cupón." } },
+      required: ["coupon_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "register_import",
+    description:
+      "Registra la imagen ya subida con la URL firmada y la asocia al cupón. Requiere coupon_id y photo_id.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        coupon_id: { type: "string", description: "UUID del cupón." },
+        photo_id: { type: "string", description: "UUID de la foto entregado por create_photo_reference." },
+      },
+      required: ["coupon_id", "photo_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "import_photo",
+    description:
+      "Importa una imagen externa (por ejemplo la generada por el asistente del comercio o Canva) en base64 sin prefijo y la asocia al cupón.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        coupon_id: { type: "string", description: "UUID del cupón." },
+        mime: { type: "string", enum: ["image/png", "image/jpeg", "image/webp"] },
+        base64: { type: "string", description: "Bytes de la imagen en base64, sin prefijo data:." },
+      },
+      required: ["coupon_id", "mime", "base64"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "generate_creative",
+    description:
+      "Genera las tres piezas (1:1, 4:5, 9:16) para la foto asociada. mode=compose usa composición automática sin IA; mode=ai requiere proveedor contratado. Consume una unidad del saldo mensual. Reutiliza request_id al reintentar (idempotencia).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        photo_id: { type: "string", description: "UUID de la foto asociada al cupón." },
+        request_id: { type: "string", description: "UUID estable por intención de generación." },
+        mode: { type: "string", enum: ["compose", "ai"], description: "Modalidad de generación." },
+      },
+      required: ["photo_id", "request_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "get_creative",
+    description: "Consulta formatos y estado de una generación (pending/ready/saved/failed).",
+    inputSchema: {
+      type: "object",
+      properties: { generation_id: { type: "string", description: "UUID de la generación." } },
+      required: ["generation_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "preview_creative",
+    description: "Devuelve la imagen PNG privada de un formato para revisión antes de guardar.",
+    inputSchema: {
+      type: "object",
+      properties: { piece_id: { type: "string", description: "UUID de la pieza." } },
+      required: ["piece_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "save_creative",
+    description: "Guarda los tres formatos revisados de una generación.",
+    inputSchema: {
+      type: "object",
+      properties: { generation_id: { type: "string", description: "UUID de la generación." } },
+      required: ["generation_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "share_creative",
+    description:
+      "Crea un enlace público de 30 días a una pieza guardada. No envía mensajes ni publica en redes: entrega el archivo para compartir.",
+    inputSchema: {
+      type: "object",
+      properties: { piece_id: { type: "string", description: "UUID de la pieza guardada." } },
+      required: ["piece_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
+  },
+  {
+    name: "revoke_creative",
+    description: "Revoca todos los enlaces públicos de un formato.",
+    inputSchema: {
+      type: "object",
+      properties: { piece_id: { type: "string", description: "UUID de la pieza." } },
+      required: ["piece_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+  },
 ]
 
 // ---------------------------------------------------------------------------
@@ -364,8 +535,12 @@ async function toolGetAccount(
       catalog_photos: plan === "business" || plan === "agencia",
       paid_generation_available: process.env.CREATIVE_ENABLED === "true" &&
         !!(process.env.CREATIVE_PROVIDER_URL && process.env.CREATIVE_PROVIDER_KEY),
-      generation_via_mcp: false,
-      video_dashboard_available: false,
+      generation_via_mcp: process.env.CREATIVE_ENABLED === "true" &&
+        Number(process.env.CREATIVE_MONTHLY_LIMIT) > 0 && plan !== "free",
+      generation_via_mcp_note: "generate_creative con mode=compose produce las tres piezas sin IA usando el mismo servicio del panel; mode=ai solo si el servidor tiene proveedor configurado.",
+      video_via_mcp: false,
+      video_dashboard_available: process.env.VIDEO_ENABLED === "true",
+      video_status: process.env.VIDEO_ENABLED === "true" ? "beta" : "desactivado",
       dashboard_url: "https://www.ecocupon.cl/dashboard",
     },
     plan_labels: Object.fromEntries(
@@ -389,7 +564,7 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, oaut
     "id", "title", "business_name", "discount_percentage", "coupon_code",
     "description", "conditions", "is_public", "redemption_period",
     "expires_campaign_at", "logo_url", "loyalty_goal", "loyalty_prize",
-    "views", "shares_count", "generated_image_url", "created_at",
+    "views", "shares_count", "generated_image_url", "store_discount_state", "created_at",
   ].join(",")
   const start = Math.max(0, offset)
   const { data, error } = await anonDb
@@ -632,7 +807,7 @@ async function toolGetCoupon(
     "id", "title", "business_name", "discount_percentage", "coupon_code",
     "description", "conditions", "is_public", "redemption_period",
     "expires_campaign_at", "logo_url", "loyalty_goal", "loyalty_prize",
-    "views", "shares_count", "generated_image_url", "created_at",
+    "views", "shares_count", "generated_image_url", "store_discount_state", "created_at",
   ].join(",")
   let query = anonDb.from("coupons").select(fields).eq("user_id", userId)
   if (couponId) query = query.eq("id", couponId)
@@ -666,7 +841,7 @@ async function toolGetCreativeAssets(
   const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
   const { data, error } = await anonDb
     .from("coupons")
-    .select("id,title,business_name,coupon_code,discount_percentage,conditions,is_public,expires_campaign_at,generated_image_url")
+    .select("id,title,business_name,coupon_code,discount_percentage,conditions,is_public,expires_campaign_at,generated_image_url,store_discount_state")
     .eq("user_id", userId).eq("id", couponId).maybeSingle()
   if (error || !data) return toolError("Cupón no encontrado.")
   const expiry = data.expires_campaign_at as string | null
@@ -694,6 +869,13 @@ async function toolGetCreativeAssets(
       : null,
     dashboard_url: `${SITE}/dashboard/${data.id}`,
     ready_to_share: isPublic && !!imgUrl && notExpired,
+    store_discount_state: data.store_discount_state ?? "pending_config",
+    store_discount_status_text:
+      (data.store_discount_state ?? "pending_config") === "confirmed_in_store"
+        ? "Descuento confirmado en la tienda (configuración manual del comercio)."
+        : (data.store_discount_state ?? "pending_config") === "order_associated"
+          ? "Se registró un pedido de la tienda asociado a este código."
+          : "Cupón creado en Ecocupon; el descuento en la tienda requiere configuración manual del código en Jumpseller.",
     missing,
   })
 }
@@ -762,6 +944,136 @@ async function toolListCatalog(
 }
 
 // ---------------------------------------------------------------------------
+// Operaciones Creative remotas — mismo servicio que el dashboard
+// ---------------------------------------------------------------------------
+async function callCreativeService(
+  req: Request,
+  token: string,
+  method: "GET" | "POST",
+  pathname: string,
+  body?: BodyInit,
+  contentType?: string,
+  idempotencyKey?: string,
+): Promise<Response> {
+  const headers: Record<string, string> = { Authorization: "Bearer " + token }
+  if (contentType) headers["Content-Type"] = contentType
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey
+  if (body !== undefined) {
+    headers["Content-Length"] = String(
+      typeof body === "string" ? Buffer.byteLength(body) : (body as ArrayBuffer).byteLength,
+    )
+  }
+  const target = new Request(new URL(pathname, req.url), {
+    method, headers, body: body as BodyInit | undefined,
+  })
+  const segments = pathname.replace(/^\/api\/creative\/?/, "").split("/").filter(Boolean)
+  return await runCreativeService(target, segments)
+}
+
+async function creativeToolResult(res: Response) {
+  const type = res.headers.get("content-type") ?? ""
+  if (type.startsWith("image/png")) {
+    const bytes = Buffer.from(await res.arrayBuffer())
+    return {
+      structuredContent: { mimeType: "image/png", bytes: bytes.byteLength },
+      content: [{ type: "image", mimeType: "image/png", data: bytes.toString("base64") }],
+    }
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) return toolError((data as { error?: string } | null)?.error ?? `Creative no disponible (HTTP ${res.status}).`)
+  return toolOk(data)
+}
+
+function requireUuidArg(value: unknown, field: string): string {
+  const text = typeof value === "string" ? value : ""
+  if (!UUID_RE.test(text)) throw new Error(field + " inválido.")
+  return text
+}
+
+async function toolCreativeCall(
+  req: Request,
+  token: string,
+  name: string,
+  args: Record<string, unknown>,
+) {
+  switch (name) {
+    case "get_balance":
+      return creativeToolResult(await callCreativeService(req, token, "GET", "/api/creative/balance"))
+    case "get_creative_history": {
+      const couponId = requireUuidArg(args.coupon_id, "coupon_id")
+      return creativeToolResult(await callCreativeService(req, token, "GET", `/api/creative/history/${couponId}`))
+    }
+    case "upload_photo":
+    case "import_photo": {
+      const couponId = requireUuidArg(args.coupon_id, "coupon_id")
+      const mime = typeof args.mime === "string" ? args.mime : ""
+      if (!["image/png", "image/jpeg", "image/webp"].includes(mime))
+        return toolError("mime debe ser image/png, image/jpeg o image/webp.")
+      const base64 = typeof args.base64 === "string" ? args.base64 : ""
+      if (base64.length < 4 || base64.length > 13981016 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64))
+        return toolError("base64 inválido o fuera del límite de 10 MiB.")
+      const bytes = Buffer.from(base64, "base64")
+      if (bytes.byteLength === 0 || bytes.byteLength > 10 * 1024 * 1024)
+        return toolError("La imagen supera 10 MiB.")
+      const action = name === "upload_photo" ? "photos" : "imports"
+      return creativeToolResult(await callCreativeService(
+        req, token, "POST", `/api/creative/${action}/${couponId}`, new Uint8Array(bytes), mime,
+      ))
+    }
+    case "create_photo_reference": {
+      const couponId = requireUuidArg(args.coupon_id, "coupon_id")
+      return creativeToolResult(await callCreativeService(
+        req, token, "POST", `/api/creative/upload-urls/${couponId}`, "{}", "application/json",
+      ))
+    }
+    case "register_import": {
+      const couponId = requireUuidArg(args.coupon_id, "coupon_id")
+      const photoId = requireUuidArg(args.photo_id, "photo_id")
+      return creativeToolResult(await callCreativeService(
+        req, token, "POST", `/api/creative/imports/${photoId}/complete`,
+        JSON.stringify({ couponId }), "application/json",
+      ))
+    }
+    case "generate_creative": {
+      const photoId = requireUuidArg(args.photo_id, "photo_id")
+      const requestId = requireUuidArg(args.request_id, "request_id")
+      const mode = args.mode === "ai" ? "ai" : "compose"
+      return creativeToolResult(await callCreativeService(
+        req, token, "POST", "/api/creative/generations",
+        JSON.stringify({ photoId, mode }), "application/json", requestId,
+      ))
+    }
+    case "get_creative": {
+      const generationId = requireUuidArg(args.generation_id, "generation_id")
+      return creativeToolResult(await callCreativeService(req, token, "GET", `/api/creative/generations/${generationId}`))
+    }
+    case "preview_creative": {
+      const pieceId = requireUuidArg(args.piece_id, "piece_id")
+      return creativeToolResult(await callCreativeService(req, token, "GET", `/api/creative/pieces/${pieceId}/preview`))
+    }
+    case "save_creative": {
+      const generationId = requireUuidArg(args.generation_id, "generation_id")
+      return creativeToolResult(await callCreativeService(
+        req, token, "POST", `/api/creative/generations/${generationId}/save`, "{}", "application/json",
+      ))
+    }
+    case "share_creative": {
+      const pieceId = requireUuidArg(args.piece_id, "piece_id")
+      return creativeToolResult(await callCreativeService(
+        req, token, "POST", `/api/creative/pieces/${pieceId}/links`, "{}", "application/json",
+      ))
+    }
+    case "revoke_creative": {
+      const pieceId = requireUuidArg(args.piece_id, "piece_id")
+      return creativeToolResult(await callCreativeService(
+        req, token, "POST", `/api/creative/pieces/${pieceId}/revoke`, "{}", "application/json",
+      ))
+    }
+  }
+  return toolError("Operación Creative no soportada.")
+}
+
+// ---------------------------------------------------------------------------
 // Handler principal
 // ---------------------------------------------------------------------------
 export async function POST(req: Request) {
@@ -790,7 +1102,7 @@ export async function POST(req: Request) {
         : versions[0],
       serverInfo: { name: "ecocupon-private", version: "2.0.0" },
       capabilities: { tools: {} },
-      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta (get_account) y explicar su plan. En Emprendedor ($9.000/mes o $80.000/año), el comercio crea promociones manuales con imagen propia o de Canva; Instagram es opcional y se gestiona desde integraciones. En Ecommerce ($29.900/mes), consulta el catálogo Jumpseller autorizado si está conectado y precompara el estado de cada producto (fotografía de catálogo vs pieza publicitaria). Guía hacia compartir el enlace o QR y revisar métricas según el plan. No solicites configuración técnica. La preparación de publicidad se hace en el panel (Crear publicidad). No prometas generación de imágenes, videos ni publicación automatizada desde MCP. Si business_name es null o vacío, usa el nombre de la tienda conectada (integrations.jumpseller.label) para identificar al comercio. Si integration_plan_mismatch no está vacío, explica claramente la discrepancia antes de intentar herramientas que requieren ese plan. Si list_catalog devuelve has_more:true, informa al comercio cuántos productos hay en total y ofrece paginar.",
+      instructions: "Bienvenido a EcoCupon.cl. Conversa en español. Empieza por consultar la cuenta (get_account) y explicar su plan. En Emprendedor ($9.000/mes o $80.000/año), el comercio crea promociones manuales con imagen propia o de Canva; Instagram es opcional y se gestiona desde integraciones. En Ecommerce ($29.900/mes), consulta el catálogo Jumpseller autorizado si está conectado y precompara el estado de cada producto (fotografía de catálogo vs pieza publicitaria). Guía hacia compartir el enlace o QR y revisar métricas según el plan. No solicites configuración técnica. La preparación de publicidad gráfica está disponible desde MCP: consulta get_balance, sube o importa la foto (upload_photo, create_photo_reference + register_import, import_photo), genera con generate_creative mode=compose (sin IA; mode=ai solo si paid_generation_available), revisa con preview_creative/get_creative, guarda con save_creative y comparte el archivo con share_creative; revoca con revoke_creative. Revisa get_creative_history para ver lo ya producido. El video publicitario sigue en beta del panel: no prometas generación de video por MCP. Ninguna acción publica automáticamente en redes sociales: compartir entrega archivo o enlace, no una publicación confirmada. Si business_name es null o vacío, usa el nombre de la tienda conectada (integrations.jumpseller.label) para identificar al comercio. Si integration_plan_mismatch no está vacío, explica claramente la discrepancia antes de intentar herramientas que requieren ese plan. Si list_catalog devuelve has_more:true, informa al comercio cuántos productos hay en total y ofrece paginar.",
     })
   if (msg.method === "ping") return ok(id, {})
   if (msg.method === "tools/list") return ok(id, { tools })
@@ -881,9 +1193,21 @@ export async function POST(req: Request) {
     get_coupon: "pro",
     get_coupon_metrics: "pro",
     get_creative_assets: "pro",
+    get_creative_history: "pro",
     create_coupon: "pro",
     link_jumpseller_product: "business",
     list_catalog: "business",
+    get_balance: "pro",
+    upload_photo: "pro",
+    create_photo_reference: "pro",
+    register_import: "pro",
+    import_photo: "pro",
+    generate_creative: "pro",
+    get_creative: "pro",
+    preview_creative: "pro",
+    save_creative: "pro",
+    share_creative: "pro",
+    revoke_creative: "pro",
   }
   const minimum = TOOL_MINIMUM[toolName]
   if (minimum && PLAN_RANK[plan] < PLAN_RANK[minimum]) {
@@ -931,6 +1255,19 @@ export async function POST(req: Request) {
       return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, oauthClient))
     case "get_creative_assets":
       return ok(id, await toolGetCreativeAssets(user.id, String(args.coupon_id ?? ""), anonDb, oauthClient))
+    case "get_creative_history":
+    case "get_balance":
+    case "upload_photo":
+    case "create_photo_reference":
+    case "register_import":
+    case "import_photo":
+    case "generate_creative":
+    case "get_creative":
+    case "preview_creative":
+    case "save_creative":
+    case "share_creative":
+    case "revoke_creative":
+      return ok(id, await toolCreativeCall(req, token, toolName, args))
     case "list_catalog":
       return ok(id, await toolListCatalog(
         user.id,
@@ -943,7 +1280,7 @@ export async function POST(req: Request) {
   // Writes: tokens OAuth usan la RPC security-definer (salta dashboard_session_only).
   // Los gates de plan se aplican tanto en el route como en el trigger de BD.
   // `plan` ya quedó resuelto arriba para el gate de acceso MCP.
-  let result: ReturnType<typeof toolOk | typeof toolError>
+  let result: any
   switch (toolName) {
     case "create_coupon":
       result = await toolCreateCoupon(user.id, plan, args, anonDb, oauthClient, profileBusinessName)
