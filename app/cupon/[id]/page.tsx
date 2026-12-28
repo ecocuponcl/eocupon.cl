@@ -71,6 +71,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Cupones no públicos (draft / unlisted): no indexar.
   // La página sigue siendo accesible por UUID (capability URL), pero no
   // debe aparecer en buscadores. Los cupones públicos sí se indexan.
+  // Nota: en generateMetadata no podemos verificar si tiene instancias sin
+  // un round-trip extra; usamos is_public como proxy conservador.
   const noindex = !data.is_public
 
   return pageMetadata({
@@ -119,6 +121,47 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
 
   if (!coupon) {
     notFound()
+  }
+
+  // ── Control de acceso según visibilidad ─────────────────────────────────
+  //
+  // public   (is_public=true)  → acceso libre para todos
+  // unlisted (is_public=false, tiene instancias de canje activas)
+  //          → acceso por capability URL; ya fue distribuido, se conserva
+  // draft    (is_public=false, sin instancias)
+  //          → solo el dueño autenticado puede ver y activar el cupón;
+  //            cualquier otro visitante recibe 404 (no revela existencia)
+  //
+  // Implementación:
+  //   1. Si is_public=true → pasar directamente
+  //   2. Si is_public=false → verificar si hay instancias (unlisted vs draft)
+  //   3. Si draft → verificar sesión del visitante; si no es el dueño → notFound()
+
+  let visibility: "public" | "unlisted" | "draft" = "public"
+
+  if (!coupon.is_public) {
+    // Verificar si existe al menos una instancia de canje (hace el cupón unlisted)
+    let hasInstances = false
+    if (reader) {
+      const { count } = await reader
+        .from("coupon_instances")
+        .select("id", { count: "exact", head: true })
+        .eq("coupon_id", coupon.id)
+        .limit(1)
+      hasInstances = (count ?? 0) > 0
+    }
+
+    if (hasInstances) {
+      visibility = "unlisted"
+    } else {
+      visibility = "draft"
+      // Draft: verificar que el visitante es el dueño autenticado
+      const { data: { user } } = await supabase.auth.getUser()
+      if (!user || user.id !== coupon.user_id) {
+        // No revelar existencia del cupón a usuarios no autorizados
+        notFound()
+      }
+    }
   }
 
   // Incrementa vistas vía RPC SECURITY DEFINER (evita abrir UPDATE a anon).
@@ -193,9 +236,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
     unlimited: "canjes ilimitados",
   }
 
-  // Visibilidad para la UI y el JSON-LD
-  const visibility = coupon.is_public ? "public" : "draft"
-
+  // Visibilidad ya calculada arriba en el control de acceso
   return (
     <EcoPage>
       {/* JSON-LD solo para cupones públicos; drafts/unlisted no se indexan */}
@@ -229,13 +270,19 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
               {back.label}
             </Link>
             {/* Banner de visibilidad para cupones no públicos (hallazgo 2) */}
-            {visibility !== "public" && (
+            {visibility === "draft" && (
               <div className="eco-note eco-note--warn" style={{ marginTop: "0.75rem", fontSize: "0.875rem" }}>
-                <strong>Borrador</strong> — este cupón no está publicado en la cuponera.
-                Solo tú puedes verlo por este enlace.{" "}
+                <strong>Borrador</strong> — este cupón no está publicado.
+                Solo tú puedes verlo porque estás autenticado como su propietario.{" "}
                 <a href={`/dashboard/${coupon.id}`} style={{ fontWeight: 600 }}>
                   Publicar desde el panel ↗
                 </a>
+              </div>
+            )}
+            {visibility === "unlisted" && (
+              <div className="eco-note" style={{ marginTop: "0.75rem", fontSize: "0.875rem" }}>
+                <strong>Enlace privado</strong> — accesible solo para quien tenga este enlace.
+                No aparece en la cuponera pública.
               </div>
             )}
           </div>

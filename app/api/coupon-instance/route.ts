@@ -134,6 +134,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Esta campaña ya venció" }, { status: 410 })
   }
 
+  // Control de acceso: draft (is_public=false sin instancias) no es activable.
+  // unlisted (is_public=false con instancias) sí: ya fue distribuido.
+  // Si is_public=false, verificar si tiene instancias para distinguir los dos estados.
+  if (!coupon.is_active_campaign) {
+    if (!admin) {
+      // Sin service key no podemos verificar; permitir por conservación de enlaces existentes
+      console.warn("[coupon-instance] is_public=false pero no hay service key para verificar instancias")
+    } else {
+      const { count } = await admin
+        .from("coupon_instances")
+        .select("id", { count: "exact", head: true })
+        .eq("coupon_id", coupon_id)
+        .limit(1)
+      const hasInstances = (count ?? 0) > 0
+      if (!hasInstances) {
+        // Es un draft: no activable (el dueño no debería haber distribuido este enlace)
+        return NextResponse.json({ error: "Este cupón no está disponible para canje" }, { status: 403 })
+      }
+      // Es unlisted: tiene instancias, el enlace fue distribuido → permitir
+    }
+  }
+
   // 3. Crear la instancia con service role.
   // Si el consumidor ya tiene una instancia activa para este cupón (mismo teléfono),
   // devolvemos la existente en lugar de crear un duplicado. Para cupones 'once'
