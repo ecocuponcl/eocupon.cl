@@ -236,7 +236,7 @@ export default function MisCuponesPage() {
                   showActions
                 />
                 {share && <DashboardCouponShare data={share} />}
-                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} />}
+                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} isPublic={coupon.is_public} />}
                 {catalogAllowed && <StoreDiscount coupon={coupon} onConfirmed={state => setCoupons(coupons.map(c => c.id === coupon.id ? { ...c, store_discount_state: state } : c))} />}
               </div>
             )
@@ -246,3 +246,4 @@ export default function MisCuponesPage() {
     </div>
   )
 }
+

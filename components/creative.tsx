@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CreativeVideo } from "@/components/creative-video"
+import { CATALOG_PAGE_SIZE, catalogQuery, linkedProductId, productsWithPhotos, type CatalogProduct } from "@/lib/creative/catalog"
 
 type Piece = { id: string; format: "square" | "feed" | "story" }
 type Preview = { pieces: Piece[]; saved: boolean; live: boolean; mode?: string }
@@ -13,14 +14,13 @@ type HistoryEntry = {
   id: string; status: string; mode: string; created_at: string
   pieces: { id: string; format: string; preview_url: string; download_url: string | null; active_link: boolean }[]
 }
-type CatalogProduct = { id: string; title: string; image_url: string | null }
 const labels = { square: "1:1", feed: "4:5", story: "9:16" }
 const api = "/api/creative/"
 
 async function call(path: string, options?: RequestInit) {
-  const res = await fetch(api + path, options)
-  const data = await res.json()
-  if (!res.ok) throw Error(data.error || "Intenta nuevamente")
+  const res = await fetch(api + path, { credentials: "same-origin", cache: "no-store", ...options })
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data) throw Error((data?.error || "No se pudo completar la solicitud") + " (" + res.status + ")" + (data?.requestId ? " · ref. " + data.requestId : ""))
   return data
 }
 
@@ -30,7 +30,7 @@ async function call(path: string, options?: RequestInit) {
  *  - Imagen aportada: fotografía propia, importación externa o catálogo.
  *  - Generación de pago: fondo con proveedor de IA, solo si está configurado.
  */
-export function Creative({ couponId, catalogAllowed }: { couponId: string; catalogAllowed?: boolean }) {
+export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: string; catalogAllowed?: boolean; isPublic: boolean }) {
   const [file, setFile] = useState<File>()
   const [balance, setBalance] = useState<Balance>()
   const [history, setHistory] = useState<HistoryEntry[]>()
@@ -42,6 +42,12 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
   const [source, setSource] = useState<"upload" | "catalog" | "import">("upload")
   const [catalog, setCatalog] = useState<CatalogProduct[]>()
   const [productId, setProductId] = useState("")
+  const [linkedId, setLinkedId] = useState("")
+  const [catalogSearch, setCatalogSearch] = useState("")
+  const [catalogQueryText, setCatalogQueryText] = useState("")
+  const [catalogPage, setCatalogPage] = useState(0)
+  const [catalogCount, setCatalogCount] = useState(0)
+  const [linkedMissingPhoto, setLinkedMissingPhoto] = useState(false)
   const [accent, setAccent] = useState("#18283c")
   const [coverNotice, setCoverNotice] = useState("")
   const [mode, setMode] = useState<"compose" | "ai">("compose")
@@ -68,23 +74,43 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
     if (!file) throw Error("Selecciona una imagen primero")
     if (file.size > 10485760) throw Error("La imagen supera 10 MiB")
     return (await call((source === "import" ? "imports/" : "photos/") + couponId, {
-      method: "POST", body: file, headers: source === "import"
-        ? { "Content-Type": file.type || "application/octet-stream" } : undefined,
+      method: "POST", body: file, headers: { "Content-Type": file.type || "application/octet-stream" },
     })).photoId
   }
 
-  async function loadCatalog() {
-    if (catalog) return
-    const res = await fetch("/api/connect/status?page=0")
+  async function loadCatalog(page = 0, search = "", initial = false) {
+    // El endpoint ya filtra por plan, propietario y cuenta Jumpseller.
+    const selected = initial ? "" : productId
+    const res = await fetch("/api/connect/status?" + catalogQuery(page, search, selected), { cache: "no-store" })
     const data = await res.json()
     if (!res.ok) throw Error("No se pudo leer el catálogo")
-    setCatalog((data.products ?? []).filter((p: CatalogProduct) => p.image_url))
+    let selectedProduct: CatalogProduct | null = data.selectedProduct ?? null
+    const linked = initial ? linkedProductId(data.offers ?? [], couponId) : linkedId
+    if (initial && linked) {
+      selectedProduct = (data.products ?? []).find((p: CatalogProduct) => p.id === linked) ?? null
+      if (!selectedProduct) {
+        const byId = await fetch("/api/connect/status?" + catalogQuery(0, "", linked), { cache: "no-store" })
+        if (!byId.ok) throw Error("No se pudo consultar el producto vinculado")
+        selectedProduct = (await byId.json()).selectedProduct ?? null
+      }
+      setLinkedId(linked)
+      setLinkedMissingPhoto(!selectedProduct?.image_url)
+      setProductId(selectedProduct?.image_url ? linked : "")
+    }
+    setCatalog(productsWithPhotos(data.products ?? [], selectedProduct))
+    setCatalogPage(page)
+    setCatalogCount(data.count ?? 0)
+    setCatalogQueryText(search)
   }
 
   function chooseSource(next: "upload" | "catalog" | "import") {
     setSource(next)
     reset()
-    if (next === "catalog") void run(loadCatalog)
+    if (next === "catalog") {
+      setCatalog(undefined); setCatalogSearch(""); setCatalogQueryText(""); setCatalogPage(0)
+      setLinkedId(""); setLinkedMissingPhoto(false)
+      void run(() => loadCatalog(0, "", true))
+    }
   }
 
   function reset() {
@@ -113,6 +139,7 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
   return <Dialog onOpenChange={open => {
     if (open) {
       reset()
+      setSource("upload")
       void run(async () => {
         setBalance(await call("balance"))
         setHistory((await call("history/" + couponId)).generations ?? [])
@@ -164,14 +191,32 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
               </div>
             </div>
             {source === "catalog" && (
-              <label className="flex flex-col gap-1 text-sm">
-                Producto del catálogo
-                <select className="border rounded px-2 py-1" value={productId} disabled={busy}
-                  onChange={e => {setProductId(e.target.value); setView(undefined); job.current = { key: "", photo: "", id: "" }}} aria-label="Producto del catálogo">
-                  <option value="">{catalog ? "Selecciona un producto…" : "Cargando catálogo…"}</option>
-                  {(catalog ?? []).map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
-                </select>
-              </label>
+              <div className="flex flex-col gap-2 text-sm">
+                {!linkedId && <>
+                  <div className="flex gap-2">
+                    <input className="min-w-0 flex-1 border rounded px-2 py-1" aria-label="Buscar producto por nombre o SKU"
+                      value={catalogSearch} placeholder="Nombre o SKU" onChange={e => setCatalogSearch(e.target.value)}
+                      onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void run(() => loadCatalog(0, catalogSearch)) } }} />
+                    <Button type="button" size="sm" variant="outline" onClick={() => run(() => loadCatalog(0, catalogSearch))}>Buscar</Button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={busy || catalogPage === 0}
+                      onClick={() => run(() => loadCatalog(catalogPage - 1, catalogQueryText))}>Anterior</Button>
+                    <span>Página {catalogPage + 1} de {Math.max(1, Math.ceil(catalogCount / CATALOG_PAGE_SIZE))}</span>
+                    <Button type="button" size="sm" variant="outline" disabled={busy || (catalogPage + 1) * CATALOG_PAGE_SIZE >= catalogCount}
+                      onClick={() => run(() => loadCatalog(catalogPage + 1, catalogQueryText))}>Siguiente</Button>
+                  </div>
+                </>}
+                {linkedMissingPhoto ? <p role="status">El producto vinculado no tiene una fotografía disponible. Sube una foto real del mismo producto.</p> : <label className="flex flex-col gap-1">
+                  {linkedId ? "Producto vinculado a esta promoción" : "Producto del catálogo"}
+                  <select className="border rounded px-2 py-1" value={productId} disabled={busy || !!linkedId}
+                    onChange={e => {setProductId(e.target.value); setView(undefined); job.current = { key: "", photo: "", id: "" }}} aria-label="Producto del catálogo">
+                    <option value="">{catalog ? "Selecciona un producto…" : "Cargando catálogo…"}</option>
+                    {(catalog ?? []).filter(p => !linkedId || p.id === linkedId).map(p => <option key={p.id} value={p.id}>{p.title}{p.sku ? " · " + p.sku : ""}</option>)}
+                  </select>
+                </label>}
+                {!linkedId && catalog?.length === 0 && <p role="status">No hay fotos en esta página. Busca por SKU o avanza a la siguiente.</p>}
+              </div>
             )}
           </fieldset>
           <fieldset className="flex flex-col gap-2" disabled={busy}>
@@ -189,11 +234,15 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
             <span><strong>Color de tu negocio</strong><br />Elige el tono que corresponde a tu marca o tienda. La importación automática del color aún no está disponible.</span>
           </label>
           {source === "import" && file && <Button variant="outline" disabled={busy} onClick={() => run(async () => {
-            const photo = await pickPhoto()
-            await call("cover-photo/" + photo, {method:"POST"})
-            setCoverNotice("Portada publicada sin consumir créditos.")
-          })}>Usar mi diseño original como portada · sin créditos</Button>}
-          <Button disabled={busy || !balance || !balance.remaining}
+            const photo = job.current.photo ||= await pickPhoto()
+            if (isPublic) {
+              await call("cover-photo/" + photo, {method:"POST"})
+              setCoverNotice("Portada guardada en la promoción sin consumir créditos.")
+            } else {
+              setCoverNotice("Imagen guardada de forma privada. Puedes componer la pieza sin publicar el cupón.")
+            }
+          })}>{isPublic ? "Usar mi diseño original como portada · sin créditos" : "Guardar imagen privada · sin créditos"}</Button>}
+          <Button disabled={busy || !balance || !balance.remaining || (source === "catalog" ? !productId : !file)}
             onClick={() => run(generate)}>{busy ? "Procesando…" : view ? "Regenerar · 1 unidad" : "Crear pieza · 1 unidad"}</Button>
           {view && current && <>
             <div className="flex gap-2 justify-center">{view.pieces.map((p, i) =>
@@ -217,7 +266,6 @@ export function Creative({ couponId, catalogAllowed }: { couponId: string; catal
                 })}>Revocar enlaces del formato</Button>
               </>}
             </div>
-            {url && <input aria-label="Enlace para compartir" readOnly value={url} onFocus={e => e.target.select()} />}
           </>}
           {coverNotice && <p role="status">{coverNotice}</p>}
           {history && history.length > 0 && (
