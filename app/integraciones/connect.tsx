@@ -201,7 +201,7 @@ export default function Connect() {
       if (!VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])) return false;
       if (onboardingProvider) return a.provider === onboardingProvider;
       if (a.provider === "publora") return Boolean(a.label);
-      if (a.provider === "jumpseller") return planAllows(userPlan, "business") || Boolean(a.label);
+      if (a.provider === "jumpseller") return planAllows(userPlan, "pro") || Boolean(a.label);
       return true;
     });
 
@@ -254,7 +254,8 @@ export default function Connect() {
           const pub = a.provider === "publora";
           const omn = a.provider === "omnisend";
           const required = PROVIDER_PLAN_REQUIRED[a.provider];
-          const allowed = planAllows(userPlan, required);
+          const trialEligible = shop && userPlan === "pro";
+          const allowed = trialEligible || planAllows(userPlan, required);
           // Bloquear por plan solo cuando hay sesión real (not null/undefined)
           const planGated = !isLoggedOut && !isLoading && !allowed;
 
@@ -278,11 +279,11 @@ export default function Connect() {
                 {required && (
                   <span
                     className={allowed ? s.badgeAllowed : s.badgeLocked}
-                    title={allowed
+                    title={trialEligible ? "Puedes iniciar la conexión y solicitar la prueba elegible" : allowed
                       ? `Incluido en tu plan ${PLAN_DISPLAY[userPlan]}`
                       : `Incluido en el plan ${PLAN_DISPLAY[required]}`}
                   >
-                    {PLAN_DISPLAY[required]}
+                    {trialEligible ? "Conexión habilitada" : PLAN_DISPLAY[required]}
                   </span>
                 )}
               </div>
@@ -346,7 +347,7 @@ export default function Connect() {
                 <div className={s.planGate}>
                   <p className={s.planGateMsg}>
                     {shop
-                      ? "Conectar Jumpseller requiere el plan Ecommerce o Agencia."
+                      ? "Conectar Jumpseller requiere Emprendedor o superior. El catálogo completo requiere Ecommerce o Agencia."
                       : pub
                         ? "Publora está pendiente de certificación."
                         : "Conectar Instagram requiere Emprendedor o superior."}

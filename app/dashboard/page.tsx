@@ -14,6 +14,8 @@ import {
   Store, Image as ImageIcon, Share2,
 } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
+import { MerchantOnboarding } from "@/components/merchant-onboarding"
+import { ONBOARDING_KEY, readPreferences, defaultPreferences, primaryRoute, type Preferences } from "@/lib/merchant-onboarding"
 
 // ────────────────────────────────────────────────────────────────────────────
 // Página principal del dashboard
@@ -64,9 +66,14 @@ export default async function DashboardPage() {
   // Cupones recientes (últimos 3 en el panel principal)
   const recentCoupons = coupons?.slice(0, 3) ?? []
 
+  const onboarding = readPreferences(user.user_metadata?.[ONBOARDING_KEY])
+  const preferences = onboarding ?? defaultPreferences(plan)
+  const actionRoute = primaryRoute(preferences.channel, plan)
+
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-8">
+      <MerchantOnboarding plan={plan} initial={onboarding} firstPromotion={!couponsError && stats.total === 0} />
       {/* Error de carga */}
       {couponsError && (
         <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
@@ -90,12 +97,12 @@ export default async function DashboardPage() {
             </h1>
           </div>
           {/* CTA principal: crear cupón */}
-          <Link href="/dashboard/crear">
+          <Link href={actionRoute}>
             <Button
               className="gap-2 bg-[#bef264] text-[#142d24] hover:bg-[#d4f78a] font-semibold"
             >
               <Plus className="h-4 w-4" />
-              Crear promoción
+              {preferences.channel === "ecommerce" && plan !== "free" ? "Promocionar producto" : "Crear promoción"}
             </Button>
           </Link>
         </div>
@@ -120,7 +127,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <MerchantStart plan={plan} trialLeft={trialLeft} firstPromotion={stats.total === 0} />
+      <MerchantStart plan={plan} trialLeft={trialLeft} firstPromotion={stats.total === 0} preferences={preferences} />
 
       {/* ── Métricas reales ────────────────────────────────────────────── */}
       <div className="grid gap-4 sm:grid-cols-3">
@@ -179,15 +186,15 @@ export default async function DashboardPage() {
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* Crear desde catálogo */}
-          <QuickAction
-            href={limits.jumpseller ? "/integraciones?onboarding=jumpseller#comercios" : "/dashboard/cuenta"}
+          {(preferences.channel === "ecommerce" || limits.jumpseller) && <QuickAction
+            href={plan !== "free" ? "/integraciones?onboarding=jumpseller#comercios" : "/dashboard/cuenta"}
             icon={<Store className="h-5 w-5" />}
             title="Desde catálogo"
             description="Importa un producto de Jumpseller"
-            locked={!limits.jumpseller}
-            lockLabel="Plan Ecommerce"
+            locked={plan === "free"}
+            lockLabel="Plan Emprendedor o superior"
             accent
-          />
+          />}
           {/* Crear oferta manual */}
           <QuickAction
             href="/dashboard/crear"
@@ -338,59 +345,36 @@ function QuickAction({
 }
 
 
-function MerchantStart({ plan, trialLeft, firstPromotion }: { plan: PlanType; trialLeft: number; firstPromotion: boolean }) {
-  const hasStore = plan === "business" || plan === "agencia"
+function MerchantStart({ plan, trialLeft, firstPromotion, preferences }: { plan: PlanType; trialLeft: number; firstPromotion: boolean; preferences: Preferences }) {
+  const shop = preferences.channel === "ecommerce"
+  const assistant = preferences.assistant
+  const assistantLabel = assistant === "chatgpt" ? "ChatGPT" : assistant === "claude" ? "Claude" : "Gemini"
   return (
     <section aria-labelledby="merchant-start-title" className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Crea tu primera promoción" : "Siguiente paso para vender más"}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {trialLeft > 0 ? "Tu prueba de Emprendedor no requiere tarjeta ni se renueva automáticamente." :
-              hasStore ? "Usa un producto real de tu tienda o crea una oferta con tus propios datos." :
-              plan === "free" ? "Explora el recorrido y elige un plan cuando quieras ampliar tus funciones." :
-              "Crea la oferta, prepara tu imagen y compártela con tu enlace o QR."}
-          </p>
+      <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Tu primera promoción" : "Siguiente campaña"}</h2>
+      {trialLeft > 0 && <p className="mt-1 text-sm text-muted-foreground">Prueba Emprendedor sin tarjeta ni renovación automática.</p>}
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border bg-background p-4">
+          <p className="font-semibold">{shop ? "1. Selecciona un producto" : "1. Prepara tu oferta"}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{shop ? "Utiliza el catálogo o crea con tus propios datos." : "Define producto, descuento y condiciones."}</p>
+          <Button asChild size="sm" className="mt-3"><Link href={primaryRoute(preferences.channel,plan)}>{shop && plan!=="free" ? "Mi tienda" : "Crear promoción"}</Link></Button>
+          {shop && <Link className="mt-2 block text-sm underline" href="/dashboard/crear">Crear manualmente</Link>}
         </div>
-        <Link href="/dashboard/cuenta" className="text-sm font-semibold text-primary underline">Ver condiciones de mi plan</Link>
-      </div>
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-emerald-100 bg-background p-4">
-          <p className="font-semibold">{hasStore ? "¿Ya tienes una tienda online?" : "¿Tienes una cuenta de Instagram?"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{hasStore ? "Conecta Jumpseller para recuperar fotos, descripción, precio y disponibilidad. Si vendes por otro canal, puedes crear una promoción manual." : "Puedes promocionar sin tienda online. La conexión profesional es opcional; también puedes compartir tu publicidad manualmente."}</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {hasStore ? <>
-              <Button asChild size="sm"><Link href="/integraciones?onboarding=jumpseller#comercios">Ya tengo Jumpseller</Link></Button>
-              <Button asChild size="sm" variant="outline"><a href="https://jumpseller.com?ref=eded027841" target="_blank" rel="sponsored noopener noreferrer">Crear tienda</a></Button>
-              <Link href="/dashboard/crear" className="self-center text-sm font-medium text-primary underline">Vendo en otro canal</Link>
-              <p className="basis-full text-xs text-muted-foreground">EcoCupon puede recibir una comisión por el enlace de creación de tienda.</p>
-            </> : <>
-              <Button asChild size="sm"><Link href={plan === "free" ? "/dashboard/cuenta" : "/integraciones?onboarding=instagram#comercios"}>Ya tengo Instagram</Link></Button>
-              <Button asChild size="sm" variant="outline"><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Crear mi Instagram</a></Button>
-              <Link href="/dashboard/crear" className="self-center text-sm font-medium text-primary underline">Continuar sin Instagram</Link>
-            </>}
-          </div>
+        <div className="rounded-xl border bg-background p-4">
+          <p className="font-semibold">2. Crea tu publicidad</p>
+          <p className="mt-1 text-sm text-muted-foreground">{preferences.design==="canva" ? "Exporta tu diseño de Canva e impórtalo en el cupón." : "Usa tu foto, catálogo o una imagen externa."}</p>
+          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard/mis-cupones">Mis promociones</Link></Button>
+          {preferences.design==="canva"&&<Link className="mt-2 block text-sm underline" href="/integraciones#canva">Guía de Canva</Link>}
         </div>
-        <div className="rounded-xl border border-emerald-100 bg-background p-4">
-          <p className="font-semibold">Crea, comparte y mide</p>
-          <ol className="mt-2 space-y-2 text-sm text-muted-foreground">
-            <li>1. Toma una foto y define una oferta para que tus clientes vuelvan.</li>
-            <li>2. Desde el cupón, sube una imagen propia o de Canva, o pide ayuda a tu asistente externo.</li>
-            <li>3. Descarga la publicidad, comparte el enlace y registra canjes con QR.</li>
-          </ol>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button asChild size="sm"><Link href="/dashboard/crear">Crear promoción</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link href="/dashboard/mis-cupones">Mis promociones</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link href="/integraciones#canva">Diseñar con Canva</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link href="/dashboard/preparar">Preparar con asistente</Link></Button>
-          </div>
+        <div className="rounded-xl border bg-background p-4">
+          <p className="font-semibold">3. Comparte y mide</p><p className="mt-1 text-sm text-muted-foreground">Descarga imagen, enlace y QR. Revisa visitas y canjes.</p>
+          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard/mis-cupones">Ver resultados</Link></Button>
         </div>
       </div>
-      <p className="mt-4 text-xs text-muted-foreground"><strong>Video publicitario · Beta interna.</strong> Todavía no disponible; anunciaremos su lanzamiento si supera las pruebas.</p>
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-        <Link href={hasStore ? "/integraciones?onboarding=jumpseller#comercios" : "/integraciones?onboarding=instagram#comercios"} className="font-medium text-primary underline">Gestionar conexiones</Link>
-        <Link href="/integraciones#asistentes" className="font-medium text-primary underline">ChatGPT, Claude o Gemini</Link>
-        <a href="https://wa.me/56979540471" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">Necesito ayuda</a>
+      <div className="mt-4 flex flex-wrap gap-4 text-sm">
+        <Link href="/integraciones#comercios" className="font-medium text-primary underline">Gestionar conexiones</Link>
+        {assistant!=="none" && <Link href={`/integraciones#${assistant}`} className="font-medium text-primary underline">Configurar {assistantLabel}</Link>}
+        <Link href="/dashboard/cuenta" className="font-medium text-primary underline">Mi plan</Link>
       </div>
     </section>
   )
