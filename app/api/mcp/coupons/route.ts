@@ -77,7 +77,10 @@ const tools = [
     name: "list_coupons",
     description:
       "Lista los cupones del comercio autenticado (paginados, 25 por página). " +
-      "Devuelve id, título, código, descuento, estado público, vencimiento y enlace público cuando está vigente.",
+      "Devuelve id, título, código, descuento, descripción, condiciones, visibilidad " +
+      "(draft/unlisted/public), vigencia, periodicidad de canje, métricas (vistas/compartidos/canjes), " +
+      "producto Jumpseller vinculado y URL pública cuando está vigente. " +
+      "Visibilidad: 'draft'=solo el dueño, 'unlisted'=accesible por enlace, 'public'=visible en cuponera.",
     inputSchema: {
       type: "object",
       properties: {
@@ -86,6 +89,23 @@ const tools = [
           description: "Número de cupones a saltar (default 0).",
           minimum: 0,
         },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
+    name: "get_coupon",
+    description:
+      "Recupera un cupón individual por UUID o código. " +
+      "Devuelve todos los campos: descripción, condiciones, visibilidad, periodicidad, " +
+      "métricas, producto Jumpseller vinculado, imagen, QR y URL pública. " +
+      "Usa esto tras list_coupons para ver el detalle completo o verificar un código específico.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        coupon_id: { type: "string", description: "UUID del cupón. Use este o coupon_code." },
+        coupon_code: { type: "string", description: "Código del cupón (ej: VERANO20). Use este o coupon_id." },
       },
       additionalProperties: false,
     },
@@ -106,10 +126,29 @@ const tools = [
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
   {
+    name: "get_creative_assets",
+    description:
+      "Devuelve los recursos publicitarios listos para distribuir de un cupón: " +
+      "imagen descargable (URL absoluta), QR, enlace público, condiciones y texto comercial listo para copiar. " +
+      "Informa qué falta para distribuir (imagen, publicación). " +
+      "No genera imágenes; solo informa lo que ya existe. " +
+      "Para importar una imagen de Canva o propia, usa el panel en /dashboard/crear.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        coupon_id: { type: "string", description: "UUID del cupón." },
+      },
+      required: ["coupon_id"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  {
     name: "create_coupon",
     description:
       "Crea un cupón de descuento. Requiere plan Emprendedor o superior (50/mes Emprendedor, ilimitado Ecommerce y Agencia). No crea ni activa códigos en el checkout de tiendas externas. Los campos " +
-      "logo_url y loyalty_goal solo están disponibles en planes pagados.",
+      "logo_url y loyalty_goal solo están disponibles en planes pagados. " +
+      "Si business_name no se especifica, se usa el nombre comercial de la cuenta.",
     inputSchema: {
       type: "object",
       properties: {
@@ -151,7 +190,7 @@ const tools = [
           description: "Premio al completar la tarjeta. Solo Pro/Business.",
         },
       },
-      required: ["title", "business_name", "discount_percentage", "coupon_code"],
+      required: ["title", "discount_percentage", "coupon_code"],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
@@ -343,9 +382,15 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, oaut
       operation: "list_coupons", page_offset: offset,
     })
     if (error || !Array.isArray(data)) return toolError("No se pudieron leer los cupones autorizados.")
-    return toolOk({ coupons: data.map((row: unknown) => withPublicCouponLink(row)) })
+    return toolOk({ coupons: data })
   }
-  const fields = "id,title,business_name,discount_percentage,coupon_code,is_public,expires_campaign_at"
+  // Sesión directa: seleccionar todos los campos relevantes + calcular visibilidad
+  const fields = [
+    "id", "title", "business_name", "discount_percentage", "coupon_code",
+    "description", "conditions", "is_public", "redemption_period",
+    "expires_campaign_at", "logo_url", "loyalty_goal", "loyalty_prize",
+    "views", "shares_count", "generated_image_url", "created_at",
+  ].join(",")
   const start = Math.max(0, offset)
   const { data, error } = await anonDb
     .from("coupons")
@@ -355,7 +400,18 @@ async function toolListCoupons(userId: string, offset: number, anonDb: any, oaut
     .order("id")
     .range(start, start + 24)
   if (error) return toolError("No se pudieron leer los cupones.")
-  return toolOk({ coupons: (data ?? []).map((row: unknown) => withPublicCouponLink(row)) })
+  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const enriched = (data ?? []).map((row: Record<string, unknown>) => {
+    const expiry = row.expires_campaign_at as string | null
+    const notExpired = !expiry || Date.parse(expiry) > Date.now()
+    const publicUrl = row.is_public && notExpired ? `${SITE}/cupon/${row.id}` : null
+    const imgUrl = typeof row.generated_image_url === "string" && row.generated_image_url.startsWith("/api/")
+      ? `${SITE}${row.generated_image_url}` : (row.generated_image_url ?? null)
+    // visibility: sin consulta de instancias en path directo para no ralentizar
+    const visibility = row.is_public ? "public" : "draft"
+    return { ...row, visibility, public_url: publicUrl, coupon_image_url: imgUrl, dashboard_url: `${SITE}/dashboard/${row.id}` }
+  })
+  return toolOk({ coupons: enriched })
 }
 
 async function toolGetCouponMetrics(userId: string, couponId: string, anonDb: any, oauthClient: boolean) {
@@ -389,10 +445,15 @@ async function toolCreateCoupon(
   args: Record<string, unknown>,
   anonDb: any,
   oauthClient: boolean,
+  profileBusinessName?: string | null,
 ) {
-  const { title, business_name, discount_percentage, coupon_code,
+  const { title, discount_percentage, coupon_code,
     description, conditions, is_public, redemption_period, expires_campaign_at,
     logo_url, loyalty_goal, loyalty_prize } = args
+
+  // business_name: usar el provisto, o el nombre comercial de la cuenta como default
+  const rawBusinessName = args.business_name ?? profileBusinessName ?? null
+  const business_name = rawBusinessName
 
   // Validación básica (en ambos paths)
   if (typeof title !== "string" || !title.trim() || title.length > 100)
@@ -543,6 +604,98 @@ async function toolLinkJumpsellerProduct(
   if (error) return toolError("No se pudo vincular el producto: " + error.message)
 
   return toolOk({ ok: true, coupon_id: couponId, product_id: productId })
+}
+
+async function toolGetCoupon(
+  userId: string,
+  couponId: string | null,
+  couponCode: string | null,
+  anonDb: any,
+  oauthClient: boolean,
+) {
+  if (!couponId && !couponCode)
+    return toolError("Debe indicar coupon_id (UUID) o coupon_code.")
+  if (couponId && !UUID_RE.test(couponId))
+    return toolError("coupon_id inválido.")
+  if (oauthClient) {
+    const params: Record<string, unknown> = { operation: "get_coupon" }
+    if (couponId) params.requested_coupon = couponId
+    if (couponCode) params.requested_code = couponCode
+    const { data, error } = await anonDb.rpc("mcp_oauth_read_v1", params)
+    if (error) return toolError("No se pudo leer el cupón: " + error.message)
+    if (!data || data.found === false) return toolError(data?.message ?? "Cupón no encontrado.")
+    return toolOk(data)
+  }
+  // Sesión directa
+  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const fields = [
+    "id", "title", "business_name", "discount_percentage", "coupon_code",
+    "description", "conditions", "is_public", "redemption_period",
+    "expires_campaign_at", "logo_url", "loyalty_goal", "loyalty_prize",
+    "views", "shares_count", "generated_image_url", "created_at",
+  ].join(",")
+  let query = anonDb.from("coupons").select(fields).eq("user_id", userId)
+  if (couponId) query = query.eq("id", couponId)
+  else query = query.ilike("coupon_code", couponCode!)
+  const { data, error } = await query.maybeSingle()
+  if (error || !data) return toolError("Cupón no encontrado.")
+  const expiry = data.expires_campaign_at as string | null
+  const notExpired = !expiry || Date.parse(expiry) > Date.now()
+  const visibility = data.is_public ? "public" : "draft"
+  const publicUrl = data.is_public && notExpired ? `${SITE}/cupon/${data.id}` : null
+  const imgUrl = typeof data.generated_image_url === "string" && data.generated_image_url.startsWith("/api/")
+    ? `${SITE}${data.generated_image_url}` : (data.generated_image_url ?? null)
+  return toolOk({ ...data, found: true, visibility, public_url: publicUrl, coupon_image_url: imgUrl, dashboard_url: `${SITE}/dashboard/${data.id}` })
+}
+
+async function toolGetCreativeAssets(
+  userId: string,
+  couponId: string,
+  anonDb: any,
+  oauthClient: boolean,
+) {
+  if (!UUID_RE.test(couponId)) return toolError("coupon_id inválido.")
+  if (oauthClient) {
+    const { data, error } = await anonDb.rpc("mcp_oauth_read_v1", {
+      operation: "get_creative_assets", requested_coupon: couponId,
+    })
+    if (error) return toolError("No se pudieron obtener los recursos: " + error.message)
+    if (!data || data.found === false) return toolError("Cupón no encontrado.")
+    return toolOk(data)
+  }
+  const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.ecocupon.cl"
+  const { data, error } = await anonDb
+    .from("coupons")
+    .select("id,title,business_name,coupon_code,discount_percentage,conditions,is_public,expires_campaign_at,generated_image_url")
+    .eq("user_id", userId).eq("id", couponId).maybeSingle()
+  if (error || !data) return toolError("Cupón no encontrado.")
+  const expiry = data.expires_campaign_at as string | null
+  const notExpired = !expiry || Date.parse(expiry) > Date.now()
+  const isPublic = data.is_public === true
+  const publicUrl = isPublic && notExpired ? `${SITE}/cupon/${data.id}` : null
+  const imgUrl = typeof data.generated_image_url === "string" && data.generated_image_url.startsWith("/api/")
+    ? `${SITE}${data.generated_image_url}` : (data.generated_image_url ?? null)
+  const missing: string[] = []
+  if (!imgUrl) missing.push("imagen del cupón")
+  if (!isPublic) missing.push("publicación del cupón")
+  return toolOk({
+    coupon_id: data.id,
+    title: data.title,
+    business_name: data.business_name,
+    coupon_code: data.coupon_code,
+    discount_percentage: data.discount_percentage,
+    conditions: data.conditions ?? null,
+    expires_campaign_at: data.expires_campaign_at ?? null,
+    visibility: isPublic ? "public" : "draft",
+    coupon_image_url: imgUrl,
+    public_url: publicUrl,
+    share_text: publicUrl
+      ? `${data.discount_percentage}% de descuento en ${data.business_name}. Código: ${data.coupon_code}. Canjea aquí: ${publicUrl}`
+      : null,
+    dashboard_url: `${SITE}/dashboard/${data.id}`,
+    ready_to_share: isPublic && !!imgUrl && notExpired,
+    missing,
+  })
 }
 
 async function toolListCatalog(
@@ -721,7 +874,9 @@ export async function POST(req: Request) {
   const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 }
   const TOOL_MINIMUM: Record<string, PlanType> = {
     list_coupons: "pro",
+    get_coupon: "pro",
     get_coupon_metrics: "pro",
+    get_creative_assets: "pro",
     create_coupon: "pro",
     link_jumpseller_product: "business",
     list_catalog: "business",
@@ -741,13 +896,37 @@ export async function POST(req: Request) {
     return ok(id, toolError(upgradeHint))
   }
 
+  // Leer perfil para business_name default en create_coupon (evita round-trip extra si ya lo tenemos)
+  let profileBusinessName: string | null = null
+  if (toolName === "create_coupon" && !args.business_name) {
+    if (oauthClient) {
+      // oauthPlan ya fue calculado con get_account; re-leer es barato
+      const { data: p } = await anonDb.rpc("mcp_oauth_read_v1", { operation: "get_account" })
+      if (p?.business_name) profileBusinessName = p.business_name
+      // fallback: label de Jumpseller ya no está disponible aquí sin admin — se omite
+    } else {
+      const { data: p } = await anonDb.from("profiles").select("business_name").eq("id", user.id).maybeSingle()
+      if (p?.business_name) profileBusinessName = p.business_name
+    }
+  }
+
   switch (toolName) {
     case "get_account":
       return ok(id, await toolGetAccount(user.id, anonDb, oauthClient))
     case "list_coupons":
       return ok(id, await toolListCoupons(user.id, Number(args.offset ?? 0), anonDb, oauthClient))
+    case "get_coupon":
+      return ok(id, await toolGetCoupon(
+        user.id,
+        typeof args.coupon_id === "string" ? args.coupon_id : null,
+        typeof args.coupon_code === "string" ? args.coupon_code.trim() : null,
+        anonDb,
+        oauthClient,
+      ))
     case "get_coupon_metrics":
       return ok(id, await toolGetCouponMetrics(user.id, String(args.coupon_id ?? ""), anonDb, oauthClient))
+    case "get_creative_assets":
+      return ok(id, await toolGetCreativeAssets(user.id, String(args.coupon_id ?? ""), anonDb, oauthClient))
     case "list_catalog":
       return ok(id, await toolListCatalog(
         user.id,
@@ -763,7 +942,7 @@ export async function POST(req: Request) {
   let result: ReturnType<typeof toolOk | typeof toolError>
   switch (toolName) {
     case "create_coupon":
-      result = await toolCreateCoupon(user.id, plan, args, anonDb, oauthClient)
+      result = await toolCreateCoupon(user.id, plan, args, anonDb, oauthClient, profileBusinessName)
       break
     case "link_jumpseller_product":
       result = await toolLinkJumpsellerProduct(
