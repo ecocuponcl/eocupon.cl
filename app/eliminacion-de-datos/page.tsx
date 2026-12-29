@@ -3,6 +3,7 @@ import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { pageMetadata } from "@/lib/seo"
+import { createAdminClient } from "@/lib/supabase/admin"
 
 export const metadata = pageMetadata({
   title: "Desconexión y eliminación de datos",
@@ -10,12 +11,30 @@ export const metadata = pageMetadata({
   path: "/eliminacion-de-datos",
 })
 
+// Estado real de una solicitud de eliminación registrada en la BD.
+type DeletionStatus = "completed" | "pending" | "unknown"
+
+async function getDeletionStatus(code: string): Promise<DeletionStatus> {
+  if (!/^[a-f0-9]{16}$/.test(code)) return "unknown"
+  const admin = createAdminClient()
+  if (!admin) return "unknown"
+  const { data } = await admin
+    .from("deletion_requests")
+    .select("completed_at")
+    .eq("confirmation_code", code)
+    .maybeSingle()
+  if (!data) return "unknown"
+  return data.completed_at ? "completed" : "pending"
+}
+
 export default async function EliminacionDeDatosPage({
   searchParams,
 }: {
   searchParams: Promise<{ code?: string }>
 }) {
   const { code } = await searchParams
+  const status: DeletionStatus = code ? await getDeletionStatus(code) : "unknown"
+
   return (
     <EcoPage>
       <EcoHeader />
@@ -25,14 +44,39 @@ export default async function EliminacionDeDatosPage({
             <h1 className="eco-h2">Desconexión y eliminación de datos</h1>
           </div>
 
-          {/* Estado de solicitud enviada por Meta */}
-          {code && (
-            <div className="mb-6 rounded-xl border border-lime-300 bg-lime-50 px-5 py-4 text-sm text-[#142d24]">
-              <p className="font-semibold">Solicitud de eliminación recibida</p>
+          {/* Estado de solicitud enviada por Meta — solo si el código existe en BD */}
+          {code && status !== "unknown" && (
+            <div className={`mb-6 rounded-xl border px-5 py-4 text-sm text-[#142d24] ${
+              status === "completed"
+                ? "border-lime-300 bg-lime-50"
+                : "border-yellow-300 bg-yellow-50"
+            }`}>
+              <p className="font-semibold">
+                {status === "completed"
+                  ? "Solicitud de eliminación completada"
+                  : "Solicitud de eliminación recibida — en proceso"}
+              </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Código de confirmación: <code className="font-mono">{code}</code>.
-                Meta recibirá este código junto con la URL de esta página al verificar la solicitud.
-                Si tu solicitud incluye datos adicionales, contáctanos a{" "}
+                Código de confirmación: <code className="font-mono">{code}</code>.{" "}
+                {status === "completed"
+                  ? "Los datos de integración de Instagram han sido eliminados de EcoCupon.cl."
+                  : "La eliminación de los datos de integración está en curso. Si necesitas confirmación adicional, escríbenos a "}
+                {status === "pending" && (
+                  <a href="mailto:ecocupon.cl@gmail.com" className="underline">ecocupon.cl@gmail.com</a>
+                )}
+                {status === "pending" && "."}
+              </p>
+            </div>
+          )}
+
+          {/* Código presente en URL pero no registrado — podría ser un acceso directo */}
+          {code && status === "unknown" && (
+            <div className="mb-6 rounded-xl border border-gray-200 bg-gray-50 px-5 py-4 text-sm text-[#142d24]">
+              <p className="font-semibold">Código no reconocido</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                El código <code className="font-mono">{code}</code> no corresponde a ninguna solicitud registrada.
+                Si llegaste aquí desde una notificación de Meta, puede que la solicitud aún no se haya procesado.
+                Escríbenos a{" "}
                 <a href="mailto:ecocupon.cl@gmail.com" className="underline">ecocupon.cl@gmail.com</a>.
               </p>
             </div>

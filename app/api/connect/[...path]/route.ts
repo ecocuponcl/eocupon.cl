@@ -125,9 +125,13 @@ async function handle(req: NextRequest, ctx: Context) {
       return await image(action);
     // ── Meta deauthorize callback (POST /api/connect/instagram/deauthorize) ──
     // Meta envía un signed_request cuando el usuario retira el permiso desde su
-    // configuración de Facebook. Verificamos la firma, vaciamos el secret de la
-    // cuenta afectada (revocación local) e idempotentemente ignoramos si ya fue
-    // revocada. No requiere sesión de usuario.
+    // configuración de Facebook. payload.user_id es el Facebook User ID, que es
+    // DISTINTO al IG Professional Account ID guardado en external_id. Para resolver
+    // la identidad correctamente buscamos primero por facebook_user_id (columna
+    // añadida en migración 20261229100000); como fallback para cuentas antiguas sin
+    // esa columna buscamos también por external_id (por si acaso coinciden).
+    // La acción es revocar: eliminamos la fila de connect_accounts, lo que por
+    // cascade elimina posts, eventos y visitas asociadas. Idempotente: 200 siempre.
     // https://developers.facebook.com/docs/facebook-login/guides/deauthorize-callback
     if (!get && name === "instagram" && action === "deauthorize") {
       const appSecret = process.env.META_APP_SECRET || "";
@@ -138,28 +142,49 @@ async function handle(req: NextRequest, ctx: Context) {
       if (!sr) return new Response(null, { status: 400 });
       const payload = decodeSignedRequest(sr, appSecret);
       if (!payload) return new Response(null, { status: 403 });
-      const userId = String(payload.user_id || "");
-      if (userId) {
-        // Vaciar secret de todas las cuentas Instagram cuyo external_id coincide
-        // con el user_id de Meta. El campo no tiene relación directa (external_id
-        // es el IG Professional Account ID), pero la DB tiene unique(provider,external_id).
-        // Meta también puede enviar el IG scoped ID; buscamos por owner para seguridad.
-        await db()
+      const facebookUserId = String(payload.user_id || "");
+      if (facebookUserId) {
+        // Buscar por facebook_user_id (columna de identidad cruzada) —
+        // esto resuelve correctamente la asociación cuando IG Account ID ≠ FB User ID.
+        // También buscar por external_id como fallback para cuentas migradas.
+        const { data: byFbUid } = await db()
           .from("connect_accounts")
-          .update({ secret: "", issue: "Acceso revocado por el usuario en Meta" })
+          .select("id")
           .eq("provider", "instagram")
-          .neq("secret", "")
-          .eq("external_id", userId);
-        // Si no hay fila con ese external_id (IG Professional ID distinto al user_id),
-        // igualmente respondemos 200 — la solicitud es idempotente por diseño.
+          .eq("facebook_user_id", facebookUserId);
+        const { data: byExtId } = await db()
+          .from("connect_accounts")
+          .select("id")
+          .eq("provider", "instagram")
+          .eq("external_id", facebookUserId)
+          .is("facebook_user_id", null);
+        const ids = [
+          ...(byFbUid ?? []).map((r) => r.id),
+          ...(byExtId ?? []).map((r) => r.id),
+        ];
+        if (ids.length) {
+          // DELETE en cascade: elimina connect_posts, connect_events, connect_visits.
+          await db()
+            .from("connect_accounts")
+            .delete()
+            .in("id", ids);
+        }
       }
       return new Response(null, { status: 200 });
     }
     // ── Meta data deletion callback (POST /api/connect/instagram/deletion) ──
-    // Obligatorio para apps con datos de usuarios. Meta requiere responder con un
-    // JSON {"url": "...", "confirmation_code": "..."} donde url es una página que
-    // el usuario puede visitar para verificar el estado de la eliminación.
+    // Obligatorio para apps con datos de usuarios. Meta requiere responder con
+    // JSON {"url": "...", "confirmation_code": "..."} donde url es una página
+    // pública donde el usuario puede verificar el estado de la eliminación.
     // https://developers.facebook.com/docs/development/create-an-app/app-dashboard/data-deletion-callback
+    //
+    // Implementación correcta:
+    // 1. Registrar la solicitud en deletion_requests (seguimiento persistente,
+    //    permite que /eliminacion-de-datos?code=X muestre un estado real).
+    // 2. Buscar por facebook_user_id (y fallback a external_id para cuentas antiguas).
+    // 3. DELETE real de connect_accounts → cascade elimina posts, eventos y visitas.
+    // 4. Marcar completed_at en la solicitud.
+    // Idempotente: si el mismo user_id llega de nuevo, upsert por confirmation_code.
     if (!get && name === "instagram" && action === "deletion") {
       const appSecret = process.env.META_APP_SECRET || "";
       if (!appSecret) return new Response(null, { status: 403 });
@@ -170,23 +195,42 @@ async function handle(req: NextRequest, ctx: Context) {
       const payload = decodeSignedRequest(sr, appSecret);
       if (!payload) return new Response(null, { status: 403 });
       const metaUserId = String(payload.user_id || "");
-      // Código de confirmación: hash estable del user_id para seguimiento
+      // Código de confirmación derivado establemente para que sea idempotente.
       const confirmationCode = hash("deletion:" + metaUserId).slice(0, 16);
       if (metaUserId) {
-        // Eliminar datos de integración: vaciar secret y registrar issue
-        // La eliminación de datos de canjes/visitas se gestiona por cascade de
-        // connect_accounts → connect_posts/events/visits al borrar la cuenta.
-        const accounts = await db()
+        // Registrar solicitud (upsert para idempotencia).
+        await db()
+          .from("deletion_requests")
+          .upsert(
+            { confirmation_code: confirmationCode, facebook_user_id: metaUserId },
+            { onConflict: "confirmation_code", ignoreDuplicates: false },
+          );
+        // Localizar cuentas: por facebook_user_id primero (identidad cruzada
+        // correcta), luego por external_id como fallback para cuentas antiguas.
+        const { data: byFbUid } = await db()
           .from("connect_accounts")
           .select("id")
           .eq("provider", "instagram")
-          .eq("external_id", metaUserId);
-        for (const a of (accounts.data ?? [])) {
-          await db()
-            .from("connect_accounts")
-            .update({ secret: "", issue: "Datos eliminados a solicitud de Meta" })
-            .eq("id", a.id);
+          .eq("facebook_user_id", metaUserId);
+        const { data: byExtId } = await db()
+          .from("connect_accounts")
+          .select("id")
+          .eq("provider", "instagram")
+          .eq("external_id", metaUserId)
+          .is("facebook_user_id", null);
+        const ids = [
+          ...(byFbUid ?? []).map((r) => r.id),
+          ...(byExtId ?? []).map((r) => r.id),
+        ];
+        if (ids.length) {
+          // DELETE real: cascade borra connect_posts, connect_events, connect_visits.
+          await db().from("connect_accounts").delete().in("id", ids);
         }
+        // Marcar la solicitud como completada.
+        await db()
+          .from("deletion_requests")
+          .update({ completed_at: new Date().toISOString() })
+          .eq("confirmation_code", confirmationCode);
       }
       return NextResponse.json({
         url: base + "/eliminacion-de-datos?code=" + confirmationCode,
@@ -438,12 +482,17 @@ async function handle(req: NextRequest, ctx: Context) {
       if (existing && existing.external_id !== account.external_id) {
         await disconnect(existing);
       }
+      // facebook_user_id se guarda separado de external_id (IG Professional Account ID)
+      // para que /deauthorize y /deletion puedan resolver la identidad correctamente.
+      // c.business es el client_business_id del endpoint /me — equivale al FB user_id
+      // en el contexto de Facebook Login for Business.
+      const facebookUserId = c.business ?? null;
       const a =
         existing && existing.external_id === account.external_id
           ? checked(
               await db()
                 .from("connect_accounts")
-                .update({ label: account.label, secret, issue: null })
+                .update({ label: account.label, secret, issue: null, facebook_user_id: facebookUserId })
                 .eq("id", existing.id)
                 .eq("owner_id", uid)
                 .select()
@@ -452,7 +501,7 @@ async function handle(req: NextRequest, ctx: Context) {
           : checked(
               await db()
                 .from("connect_accounts")
-                .insert({ owner_id: uid, provider: p, ...account, secret })
+                .insert({ owner_id: uid, provider: p, ...account, secret, facebook_user_id: facebookUserId })
                 .select()
                 .single(),
             );

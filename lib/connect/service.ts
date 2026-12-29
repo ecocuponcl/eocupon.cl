@@ -59,13 +59,18 @@ export async function token(a: Account) {
   if (!a.secret)
     throw new Failure("Desconecta y vuelve a autorizar la cuenta.", 401);
   const c = open(a);
+  // Solo renovar si el token tiene fecha de expiración explícita (tokens de usuario).
+  // Los tokens de usuario del sistema (System User Token, sin fecha de expiración)
+  // tienen c.expires === undefined — no deben pasar por fb_exchange_token porque
+  // Meta rechaza ese grant para tokens de sistema.
   if (c.expires && c.expires < Date.now() + 120000) {
     if (a.provider === "jumpseller") {
       if (!c.refresh)
         throw new Failure("Desconecta y vuelve a autorizar la cuenta.", 401);
       Object.assign(c, await exchange(a.provider, c.refresh, true));
     } else if (a.provider === "instagram") {
-      // Meta long-lived tokens renew via fb_exchange_token (no refresh_token needed)
+      // Meta long-lived user tokens renew via fb_exchange_token (no refresh_token needed).
+      // System user tokens (no expiry) no llegan aquí porque c.expires === undefined.
       Object.assign(c, await refreshMetaToken(c.token));
     } else {
       throw new Failure("Desconecta y vuelve a autorizar la cuenta.", 401);
