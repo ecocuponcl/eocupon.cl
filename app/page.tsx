@@ -179,6 +179,7 @@ export default function HomePage() {
       <footer className="footer">
         <div className="wrap">
           <div>EcoCupon.cl · Promociones para tu negocio</div>
+          <p className="hint">Fotografía del mercado: <a href="https://commons.wikimedia.org/wiki/File:Matin_ensoleill%C3%A9_au_march%C3%A9_de_la_Terrasse.jpg">Touam (Hervé Agnoux)</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Wikimedia Commons (encuadre adaptado).</p>
           <div className="links">
             <Link href="/auth/login">Ingresar</Link>
             <Link href="/cuponera">Cuponera</Link>
