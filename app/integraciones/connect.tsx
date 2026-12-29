@@ -264,7 +264,7 @@ export default function Connect({ preferredChannel = null }: { preferredChannel?
               <p className={s.description}>
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
-                  : "Conecta tu cuenta profesional para publicar promociones directamente desde EcoCupon."}
+                  : "Conecta tu cuenta profesional cuando Meta autorice el acceso. También puedes compartir imágenes manualmente."}
               </p>
 
               {/* Tarjeta conectada */}
