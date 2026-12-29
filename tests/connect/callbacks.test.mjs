@@ -34,11 +34,12 @@ function simulateDeauthorizeHandler(sr, appSecret, dbCalls) {
   const payload = decodeSignedRequest(sr, appSecret)
   if (!payload) return 403
   const facebookUserId = String(payload.user_id || "")
-  if (facebookUserId) {
-    const accounts = dbCalls.find(facebookUserId) ?? []
-    if (accounts.length) {
-      dbCalls.delete(accounts.map((a) => a.id))
-    }
+  if (!facebookUserId) return 400
+  const accounts = dbCalls.find(facebookUserId) ?? []
+  if (accounts.error) return 503
+  if (accounts.length) {
+    const result = dbCalls.delete(accounts.map((a) => a.id))
+    if (result?.error) return 503
   }
   return 200
 }
@@ -50,7 +51,7 @@ function simulateDeletionHandler(sr, appSecret, dbCalls) {
   if (!payload) return { status: 403 }
   const metaUserId = String(payload.user_id || "")
   const confirmationCode = hash("deletion:" + metaUserId).slice(0, 16)
-  if (!metaUserId) return { status: 200, body: { confirmation_code: confirmationCode } }
+  if (!metaUserId) return { status: 400 }
 
   // 1. Registrar en deletion_requests
   const upsertErr = dbCalls.upsertDeletion(confirmationCode, metaUserId)
@@ -76,7 +77,8 @@ function simulateDeletionHandler(sr, appSecret, dbCalls) {
   }
 
   // 4. Marcar completed_at solo si deleteOk
-  dbCalls.updateDeletion(confirmationCode, deleteOk, deleteNote ?? registroFallido)
+  const tracking = dbCalls.updateDeletion(confirmationCode, deleteOk, deleteNote)
+  if (registroFallido || tracking?.error || !deleteOk) return { status: 503 }
 
   return { status: 200, body: { confirmation_code: confirmationCode } }
 }
@@ -237,7 +239,7 @@ test("/deletion: completed_at NO se marca si DELETE falla", () => {
   }
 
   const result = simulateDeletionHandler(sr, secret, dbCalls)
-  assert.equal(result.status, 200) // El endpoint responde 200 siempre (Meta lo exige)
+  assert.equal(result.status, 503) // No confirmar la eliminación si falló la base de datos
   assert.equal(deletionRequests[expectedCode].completed_at, null, "completed_at debe ser null tras error de BD")
   assert.match(deletionRequests[expectedCode].note, /BD error al eliminar/, "debe registrar el error en note")
 })
@@ -305,4 +307,18 @@ test("/deletion con firma inválida → status 403", () => {
   const sr = makeSignedRequest({ user_id: "u1" }, "real-secret")
   const result = simulateDeletionHandler(sr, "wrong-secret", {})
   assert.equal(result.status, 403)
+})
+
+ test("deauthorize devuelve 503 si falla la búsqueda", () => {
+ const sr=makeSignedRequest({user_id:"demo-asid"},"secret")
+ assert.equal(simulateDeauthorizeHandler(sr,"secret",{find:()=>({error:"db"}),delete:()=>{throw Error("unexpected")}}),503)
+})
+test("deletion devuelve 503 si no se pudo registrar la solicitud", () => {
+ const sr=makeSignedRequest({user_id:"demo-asid"},"secret")
+ assert.equal(simulateDeletionHandler(sr,"secret",{upsertDeletion:()=>"db",findByFbUid:()=>({data:[],error:null}),updateDeletion:()=>{}}).status,503)
+})
+test("callbacks rechazan payload firmado sin identidad", () => {
+ const sr=makeSignedRequest({},"secret")
+ assert.equal(simulateDeauthorizeHandler(sr,"secret",{}),400)
+ assert.equal(simulateDeletionHandler(sr,"secret",{}).status,400)
 })

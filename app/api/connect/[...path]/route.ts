@@ -149,11 +149,10 @@ async function handle(req: NextRequest, ctx: Context) {
     // Meta envía un signed_request cuando el usuario retira el permiso desde su
     // configuración de Facebook. payload.user_id es el Facebook User ID, que es
     // DISTINTO al IG Professional Account ID guardado en external_id. Para resolver
-    // la identidad correctamente buscamos primero por facebook_user_id (columna
-    // añadida en migración 20261229100000); como fallback para cuentas antiguas sin
-    // esa columna buscamos también por external_id (por si acaso coinciden).
+    // la identidad correctamente buscamos por facebook_user_id (columna
+    // añadida en migración 20261229100000).
     // La acción es revocar: eliminamos la fila de connect_accounts, lo que por
-    // cascade elimina posts, eventos y visitas asociadas. Idempotente: 200 siempre.
+    // cascade elimina posts, eventos y visitas asociadas. Idempotente: 200 únicamente si se completó la operación.
     // https://developers.facebook.com/docs/facebook-login/guides/deauthorize-callback
     if (!get && name === "instagram" && action === "deauthorize") {
       const appSecret = process.env.META_APP_SECRET || "";
@@ -165,7 +164,8 @@ async function handle(req: NextRequest, ctx: Context) {
       const payload = decodeSignedRequest(sr, appSecret);
       if (!payload) return new Response(null, { status: 403 });
       const facebookUserId = String(payload.user_id || "");
-      if (facebookUserId) {
+      if (!facebookUserId) return new Response(null,{status:400});
+      {
         // payload.user_id es el ASID (App-Scoped User ID) — coincide con el campo `id`
         // de GET /me con el token del usuario, guardado en connect_accounts.facebook_user_id
         // al completar el callback OAuth. No hay fallback a external_id porque el IG
@@ -176,12 +176,14 @@ async function handle(req: NextRequest, ctx: Context) {
           .select("id")
           .eq("provider", "instagram")
           .eq("facebook_user_id", facebookUserId);
-        if (!findErr && accounts?.length) {
+        if (findErr) return new Response(null,{status:503});
+        if (accounts?.length) {
           // DELETE en cascade: elimina connect_posts, connect_events, connect_visits.
-          await db()
+          const {error: deleteErr} = await db()
             .from("connect_accounts")
             .delete()
             .in("id", accounts.map((r) => r.id));
+          if (deleteErr) return new Response(null,{status:503});
         }
       }
       return new Response(null, { status: 200 });
@@ -195,7 +197,7 @@ async function handle(req: NextRequest, ctx: Context) {
     // Implementación correcta:
     // 1. Registrar la solicitud en deletion_requests (seguimiento persistente,
     //    permite que /eliminacion-de-datos?code=X muestre un estado real).
-    // 2. Buscar por facebook_user_id (y fallback a external_id para cuentas antiguas).
+    // 2. Buscar por facebook_user_id, sin confundirlo con el ID de Instagram.
     // 3. DELETE real de connect_accounts → cascade elimina posts, eventos y visitas.
     // 4. Marcar completed_at en la solicitud.
     // Idempotente: si el mismo user_id llega de nuevo, upsert por confirmation_code.
@@ -210,6 +212,7 @@ async function handle(req: NextRequest, ctx: Context) {
       if (!payload) return new Response(null, { status: 403 });
       const metaUserId = String(payload.user_id || "");
       // Código de confirmación estable por idempotencia: mismo user_id → mismo código.
+      if (!metaUserId) return new Response(null,{status:400});
       const confirmationCode = hash("deletion:" + metaUserId).slice(0, 16);
       if (metaUserId) {
         // 1. Registrar solicitud. Upsert por confirmation_code para idempotencia:
@@ -221,12 +224,14 @@ async function handle(req: NextRequest, ctx: Context) {
               confirmation_code: confirmationCode,
               facebook_user_id: metaUserId,
               requested_at: new Date().toISOString(),
+              completed_at: null,
+              note: null,
             },
             { onConflict: "confirmation_code", ignoreDuplicates: false },
           );
-        // Un error aquí es grave (no podemos hacer seguimiento), pero no debemos
-        // bloquear la eliminación — continuamos y lo registramos en el note.
-        const registroFallido = upsertErr ? String(upsertErr.message) : null;
+        // No retornar un código que no se pudo registrar. Intentar la eliminación
+        // igualmente y permitir que Meta reintente la solicitud si falla el registro.
+        const registroFallido = Boolean(upsertErr);
 
         // 2. Localizar cuentas exclusivamente por facebook_user_id (ASID).
         //    Sin fallback a external_id: el IG Account ID no es el ASID.
@@ -259,14 +264,15 @@ async function handle(req: NextRequest, ctx: Context) {
 
         // 4. Marcar completed_at solo si la eliminación fue exitosa o no había datos.
         //    Si hubo error de BD, dejar pending para diagnóstico manual.
-        await db()
+        const {error: trackingErr} = await db()
           .from("deletion_requests")
           .update({
-            ...(deleteOk && { completed_at: new Date().toISOString() }),
-            ...(deleteNote && { note: deleteNote }),
-            ...(registroFallido && { note: "Registro: " + registroFallido }),
+            completed_at: deleteOk ? new Date().toISOString() : null,
+            note: deleteNote,
           })
           .eq("confirmation_code", confirmationCode);
+        if (registroFallido || trackingErr || !deleteOk)
+          return new Response(null,{status:503});
       }
       return NextResponse.json({
         url: base + "/eliminacion-de-datos?code=" + confirmationCode,
