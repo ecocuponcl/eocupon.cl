@@ -47,6 +47,7 @@ function StoreDiscount({ coupon, onConfirmed }: {
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
+  const [verification, setVerification] = useState("")
   const state = coupon.store_discount_state ?? "pending_config"
   const label = storeDiscountLabels[state] ?? storeDiscountLabels.pending_config
   return (
@@ -61,6 +62,23 @@ function StoreDiscount({ coupon, onConfirmed }: {
         <li>Define la misma vigencia y los topes que anuncia tu promoción en Ecocupon.</li>
         <li>Guarda la promoción y pulsa el botón de abajo para reflejar el estado real.</li>
       </ol>
+      <Button size="sm" variant="outline" className="mt-2 mr-2" disabled={busy}
+        onClick={async () => {
+          setBusy(true); setError(""); setVerification("")
+          try {
+            const res = await fetch("/api/coupons/store-discount", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ couponId: coupon.id, verify: true }),
+            })
+            const data = await res.json()
+            if (!res.ok) throw Error(data.error || "No se pudo verificar")
+            setVerification(data.matched
+              ? "Código, porcentaje, producto y vigencia comprobados. Revisa las demás condiciones en la tienda y confirma."
+              : (data.reasons ?? []).join(" "))
+          } catch (e) { setError(e instanceof Error ? e.message : "Error de conexión") }
+          finally { setBusy(false) }
+        }}>Consultar promoción en Jumpseller</Button>
+      {verification && <p role="status" className="mt-2 text-xs">{verification}</p>}
       {state === "pending_config" && (
         <Button size="sm" variant="outline" className="mt-2" disabled={busy}
           onClick={async () => {
