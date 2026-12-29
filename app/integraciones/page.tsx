@@ -7,6 +7,7 @@ import { pageMetadata } from "@/lib/seo"
 import { PublicCoupons } from "./public-coupons"
 import { Copy } from "./copy"
 import { createClient } from "@/lib/supabase/server"
+import { effectivePlan, limitsFor } from "@/lib/plans"
 import { DashboardNav } from "@/components/dashboard-nav"
 import s from "./guide.module.css"
 
@@ -23,10 +24,13 @@ const publicPrompt = "Busca promociones públicas de Ecocupon y muestra sus cond
 export default async function Integrations(){
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
+  const { data: profile } = user ? await supabase.from("profiles").select("plan_type, trial_ends_at, plan_ends_at").eq("id",user.id).single() : { data: null }
+  const catalogEnabled = user ? limitsFor(effectivePlan(profile?.plan_type,profile?.trial_ends_at,profile?.plan_ends_at)).catalogAccess : false
   const start = user ? "/dashboard/crear" : "/auth/registro"
   return <EcoPage>
-    {user ? <DashboardNav user={user}/> : <EcoHeader/>}
-    <main className={"eco-container "+s.guide}>
+    <div className={user ? "min-h-screen lg:flex" : undefined}>
+    {user ? <DashboardNav user={user} catalogEnabled={catalogEnabled} sidebar/> : <EcoHeader/>}
+    <main className={"eco-container "+s.guide+(user ? " min-w-0 flex-1" : "")}>
       <div className={s.workspace}>
         <header className={s.hero}>
           <div><h1>Canales y asistentes</h1>
@@ -40,7 +44,6 @@ export default async function Integrations(){
         </header>
         <nav className={s.quickNav} aria-label="Conexiones">
           <a href="#comercios">Mi comercio y redes</a>
-          <a href="#canva">Diseño</a>
           <a href="#asistentes">Asistentes IA</a>
         </nav>
         {!user && <section className={s.panel} aria-labelledby="choose-path">
@@ -48,19 +51,9 @@ export default async function Integrations(){
           <div className={s.tiles}>
             <article className={s.tile}><h3>Emprendedor</h3><p>Vende por redes, ferias o servicios. Crea tu promoción con una foto propia y valida el canje con Ecocupon.</p><Link href={user ? "/integraciones?onboarding=instagram#comercios" : "/auth/registro"}>Empezar con Instagram</Link><p><Link href={start}>Continuar sin redes</Link></p></article>
             <article className={s.tile}><h3>Ecommerce</h3><p>Conecta Jumpseller, selecciona un producto y prepara una campaña. El descuento en tu tienda requiere una regla válida de checkout.</p><Link href={user ? "/integraciones?onboarding=jumpseller#comercios" : "/auth/registro"}>Conectar mi tienda</Link></article>
-            <article className={s.tile}><h3>Otros canales</h3><p>Si vendes en otros marketplaces, usa el catálogo que ya sincronizas con Jumpseller o ingresa los datos reales de tu producto.</p><Link href={start}>Crear con mis datos</Link></article>
           </div>
         </section>}
         <Connect/>
-        <section id="canva" className={s.panel}>
-          <div className={s.panelTitle}><div><h2>Diseña con Canva</h2><p>Emprendedor y Ecommerce · Trabaja con tu propia cuenta.</p></div></div>
-          <div className={s.tile}>
-            <h3>Crea una imagen para tu promoción</h3>
-            <p>Usa Canva desde tu asistente o en su editor. Después, importa el diseño a tu promoción para añadir el QR real de Ecocupon.</p>
-            <div className={s.actions}><a className="eco-btn eco-btn--primary" href="https://www.canva.com/es_es/help/connect-chatgpt-to-canva/" target="_blank" rel="noopener noreferrer">Cómo conectar Canva en ChatGPT ↗</a><a href="https://www.canva.com/" target="_blank" rel="noopener noreferrer">Abrir Canva ↗</a><a href="https://www.canva.com/es_419/help/mcp-agent-setup/" target="_blank" rel="noopener noreferrer">Canva con otros asistentes ↗</a><Link href={user ? "/dashboard/mis-cupones" : "/auth/login"}>Importar diseño</Link></div>
-            <small>1. Inicia sesión en Canva. 2. Autoriza Canva desde tu asistente. 3. Descarga tu diseño e impórtalo en Ecocupon. No necesitas conectar una cuenta de Canva directamente a Ecocupon.</small>
-          </div>
-        </section>
         <section id="asistentes" className={s.panel}>
           <h2>Trabaja con tu asistente favorito</h2>
           <p>Usa la misma cuenta de Ecocupon para consultar tus promociones y preparar nuevas ofertas.</p>
@@ -79,10 +72,10 @@ export default async function Integrations(){
             <h3>Kiro y otros clientes</h3><p>Utiliza Streamable HTTP y un cliente compatible con OAuth.</p>
           </details>
         </section>
-        <details id="agencia" className={s.advanced}><summary>Gestionar varios comercios</summary><p>La gestión multicomercio está en preparación.</p><Link href="/precios#agencia">Consultar Agencia →</Link></details>
         <details id="probar" className={s.advanced}><summary>Cuponera y acceso público para asistentes</summary><Link href="/cuponera">Ver ofertas públicas →</Link><PublicCoupons/><Copy value={publicUrl}/><Copy value={publicPrompt}/><small>Solo lectura de promociones públicas.</small></details>
       </div>
     </main>
+    </div>
     {!user && <EcoFooter/>}
   </EcoPage>
 }

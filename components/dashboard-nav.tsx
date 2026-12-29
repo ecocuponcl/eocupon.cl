@@ -24,7 +24,7 @@ import {
   Home,
   Ticket,
   ShoppingBag,
-  QrCode,
+  ChartNoAxesColumn,
   Plug,
   User,
   LogOut,
@@ -38,25 +38,27 @@ interface DashboardNavProps {
   user: SupabaseUser
   /** Si la cuenta tiene acceso al catálogo (plan business+) */
   catalogEnabled?: boolean
+  sidebar?: boolean
 }
 
 /** Ítem de navegación. catalogOnly=true lo oculta si no hay catálogo habilitado. */
 const NAV_ITEMS = [
   { href: "/dashboard",           label: "Inicio",    icon: Home,        exact: true  },
   { href: "/dashboard/mis-cupones", label: "Cupones", icon: Ticket,      exact: false },
+  { href: "/dashboard#resultados", label: "Resultados", icon: ChartNoAxesColumn, exact: false },
   { href: "/integraciones",       label: "Canales",   icon: Plug,        exact: false },
   { href: "/dashboard/cuenta",    label: "Mi cuenta", icon: User,        exact: false },
 ] as const
 
 /** Catálogo solo se muestra cuando el plan lo permite */
 const CATALOG_ITEM = {
-  href: "/integraciones",
+  href: "/integraciones?onboarding=jumpseller#comercios",
   label: "Catálogo",
   icon: ShoppingBag,
   exact: false,
 } as const
 
-export function DashboardNav({ user, catalogEnabled = false }: DashboardNavProps) {
+export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: DashboardNavProps) {
   const router = useRouter()
   const pathname = usePathname()
 
@@ -72,15 +74,15 @@ export function DashboardNav({ user, catalogEnabled = false }: DashboardNavProps
 
   // Construir lista de ítems según permisos
   const items = catalogEnabled
-    ? [NAV_ITEMS[0], NAV_ITEMS[1], CATALOG_ITEM, NAV_ITEMS[2], NAV_ITEMS[3]]
+    ? [NAV_ITEMS[0], NAV_ITEMS[1], CATALOG_ITEM, ...NAV_ITEMS.slice(2)]
     : [...NAV_ITEMS]
 
   const isActive = (href: string, exact: boolean) =>
     exact ? pathname === href : pathname.startsWith(href)
 
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4">
+    <header className={cn("sticky top-0 z-50 border-b border-border bg-background", sidebar && "lg:h-screen lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r")}>
+      <div className={cn("container mx-auto flex h-16 items-center justify-between px-4", sidebar && "lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-8 lg:py-6")}>
         {/* Logo */}
         <Link
           href="/dashboard"
@@ -92,23 +94,23 @@ export function DashboardNav({ user, catalogEnabled = false }: DashboardNavProps
         </Link>
 
         {/* Nav escritorio (md+) */}
-        <nav className="hidden items-center gap-0.5 md:flex" aria-label="Navegación principal">
+        <nav className={cn("hidden items-center gap-0.5 md:flex", sidebar && "lg:flex-1 lg:flex-col lg:items-stretch lg:gap-1")} aria-label="Navegación principal">
           {items.map(({ href, label, icon: Icon, exact }) => (
-            <Link key={href + label} href={href}>
-              <Button
+            <Button key={href + label} asChild
                 variant={isActive(href, exact) ? "secondary" : "ghost"}
                 size="sm"
-                className="gap-1.5"
+                className={cn("gap-1.5", sidebar && "lg:w-full lg:justify-start lg:gap-3 lg:px-3")}
                 aria-current={isActive(href, exact) ? "page" : undefined}
               >
-                <Icon className="h-4 w-4" />
-                <span className="hidden lg:inline">{label}</span>
+                <Link href={href} aria-label={label}>
+                  <Icon className="h-4 w-4" />
+                  <span className="hidden lg:inline">{label}</span>
+                </Link>
               </Button>
-            </Link>
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className={cn("flex items-center gap-2", sidebar && "lg:mt-auto lg:border-t lg:pt-4")}>
           {/* Menú de usuario (escritorio) */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
