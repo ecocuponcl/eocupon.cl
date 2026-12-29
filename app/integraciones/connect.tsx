@@ -187,12 +187,13 @@ export default function Connect({ preferredChannel = null, mode = "channels" }: 
 
   const isLoading = data === undefined;
   const isLoggedOut = data === null;
-  const preferredProvider = onboardingProvider ?? (preferredChannel === "ecommerce" ? "jumpseller" : preferredChannel ? "instagram" : null);
+  const ecommerceFlow = planAllows(userPlan, "business") || onboardingProvider === "jumpseller" || preferredChannel === "ecommerce" || Boolean(data?.accounts.some(a => a.provider === "jumpseller" && a.label));
+  const preferredProvider = ecommerceFlow ? "jumpseller" : onboardingProvider ?? (preferredChannel ? "instagram" : null);
   const availableAccounts = isLoading ? [] : isLoggedOut ? anonymous : data.accounts.filter(a =>
     VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])
     && (a.provider !== "jumpseller" || preferredProvider === "jumpseller" || planAllows(userPlan, "pro") || Boolean(a.label)));
   const visibleAccounts = availableAccounts.filter(a =>
-    showAllChannels || !preferredProvider || a.provider === preferredProvider || Boolean(a.label)).sort((a,b) => Number(b.provider === preferredProvider) - Number(a.provider === preferredProvider));
+    ecommerceFlow || showAllChannels || !preferredProvider || a.provider === preferredProvider || Boolean(a.label)).sort((a,b) => Number(b.provider === preferredProvider) - Number(a.provider === preferredProvider));
   const hasOtherChannels = availableAccounts.length > visibleAccounts.length;
 
   if (mode === "results") return (
@@ -352,14 +353,14 @@ export default function Connect({ preferredChannel = null, mode = "channels" }: 
                       ? `Incluido en tu plan ${PLAN_DISPLAY[userPlan]}`
                       : `Incluido en el plan ${PLAN_DISPLAY[required]}`}
                   >
-                    {trialEligible ? "Conexión habilitada" : PLAN_DISPLAY[required]}
+                    {trialEligible ? "Conexión habilitada" : !shop && planAllows(userPlan, "business") ? "Incluido en Ecommerce" : PLAN_DISPLAY[required]}
                   </span>
                 )}
               </div>
 
               <p className={s.description}>
                 {shop
-                  ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
+                  ? "Importa productos, precios y variantes. Vincula el cupón a una promoción de tu tienda."
                   : "Conecta tu cuenta profesional cuando Meta autorice el acceso. También puedes compartir imágenes manualmente."}
               </p>
 
@@ -435,6 +436,8 @@ export default function Connect({ preferredChannel = null, mode = "channels" }: 
               )}
 
               {a.provider === "instagram" && !a.label && <p className={s.hint}>Si Meta impide la conexión, puedes <Link href="/dashboard/mis-cupones">descargar tu publicidad y compartirla manualmente</Link>.</p>}
+              {!shop && ecommerceFlow && <p className={s.hint}>Puedes usar el mismo perfil profesional que conectaste en Jumpseller. La autorización de EcoCupon es independiente de la sincronización del catálogo de tu tienda.</p>}
+              {shop && !a.label && !isLoggedOut && !planGated && <p className={s.hint}>Si el acceso rápido de Google falla, utiliza el inicio de sesión habitual de Jumpseller para completar la conexión.</p>}
 
               {/* Enlace para crear tienda en Jumpseller si no tiene */}
               {shop && !a.label && (
@@ -456,7 +459,7 @@ export default function Connect({ preferredChannel = null, mode = "channels" }: 
         })}
       </div>
 
-      {(hasOtherChannels || (showAllChannels && preferredProvider && availableAccounts.some(a => a.provider !== preferredProvider && !a.label))) && <button type="button" className={s.secondaryAction} aria-expanded={showAllChannels} onClick={() => setShowAllChannels(v => !v)}>{showAllChannels ? "Mostrar mis canales preferidos" : "Ver otros canales"}</button>}
+      {!ecommerceFlow && (hasOtherChannels || (showAllChannels && preferredProvider && availableAccounts.some(a => a.provider !== preferredProvider && !a.label))) && <button type="button" className={s.secondaryAction} aria-expanded={showAllChannels} onClick={() => setShowAllChannels(v => !v)}>{showAllChannels ? "Mostrar mis canales preferidos" : "Ver otros canales"}</button>}
       {(busy || notice) && <div className={s.notice} role="status">{busy ? "Procesando…" : notice}</div>}
 
       {data && (
