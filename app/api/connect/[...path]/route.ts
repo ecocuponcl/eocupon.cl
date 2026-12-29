@@ -144,30 +144,22 @@ async function handle(req: NextRequest, ctx: Context) {
       if (!payload) return new Response(null, { status: 403 });
       const facebookUserId = String(payload.user_id || "");
       if (facebookUserId) {
-        // Buscar por facebook_user_id (columna de identidad cruzada) —
-        // esto resuelve correctamente la asociación cuando IG Account ID ≠ FB User ID.
-        // También buscar por external_id como fallback para cuentas migradas.
-        const { data: byFbUid } = await db()
+        // payload.user_id es el ASID (App-Scoped User ID) — coincide con el campo `id`
+        // de GET /me con el token del usuario, guardado en connect_accounts.facebook_user_id
+        // al completar el callback OAuth. No hay fallback a external_id porque el IG
+        // Professional Account ID es siempre distinto del ASID: usar ese fallback
+        // causaría eliminaciones incorrectas de otras cuentas.
+        const { data: accounts, error: findErr } = await db()
           .from("connect_accounts")
           .select("id")
           .eq("provider", "instagram")
           .eq("facebook_user_id", facebookUserId);
-        const { data: byExtId } = await db()
-          .from("connect_accounts")
-          .select("id")
-          .eq("provider", "instagram")
-          .eq("external_id", facebookUserId)
-          .is("facebook_user_id", null);
-        const ids = [
-          ...(byFbUid ?? []).map((r) => r.id),
-          ...(byExtId ?? []).map((r) => r.id),
-        ];
-        if (ids.length) {
+        if (!findErr && accounts?.length) {
           // DELETE en cascade: elimina connect_posts, connect_events, connect_visits.
           await db()
             .from("connect_accounts")
             .delete()
-            .in("id", ids);
+            .in("id", accounts.map((r) => r.id));
         }
       }
       return new Response(null, { status: 200 });
@@ -195,41 +187,63 @@ async function handle(req: NextRequest, ctx: Context) {
       const payload = decodeSignedRequest(sr, appSecret);
       if (!payload) return new Response(null, { status: 403 });
       const metaUserId = String(payload.user_id || "");
-      // Código de confirmación derivado establemente para que sea idempotente.
+      // Código de confirmación estable por idempotencia: mismo user_id → mismo código.
       const confirmationCode = hash("deletion:" + metaUserId).slice(0, 16);
       if (metaUserId) {
-        // Registrar solicitud (upsert para idempotencia).
-        await db()
+        // 1. Registrar solicitud. Upsert por confirmation_code para idempotencia:
+        //    si llega dos veces, actualiza requested_at pero no duplica la fila.
+        const { error: upsertErr } = await db()
           .from("deletion_requests")
           .upsert(
-            { confirmation_code: confirmationCode, facebook_user_id: metaUserId },
+            {
+              confirmation_code: confirmationCode,
+              facebook_user_id: metaUserId,
+              requested_at: new Date().toISOString(),
+            },
             { onConflict: "confirmation_code", ignoreDuplicates: false },
           );
-        // Localizar cuentas: por facebook_user_id primero (identidad cruzada
-        // correcta), luego por external_id como fallback para cuentas antiguas.
-        const { data: byFbUid } = await db()
+        // Un error aquí es grave (no podemos hacer seguimiento), pero no debemos
+        // bloquear la eliminación — continuamos y lo registramos en el note.
+        const registroFallido = upsertErr ? String(upsertErr.message) : null;
+
+        // 2. Localizar cuentas exclusivamente por facebook_user_id (ASID).
+        //    Sin fallback a external_id: el IG Account ID no es el ASID.
+        const { data: targets, error: findErr } = await db()
           .from("connect_accounts")
           .select("id")
           .eq("provider", "instagram")
           .eq("facebook_user_id", metaUserId);
-        const { data: byExtId } = await db()
-          .from("connect_accounts")
-          .select("id")
-          .eq("provider", "instagram")
-          .eq("external_id", metaUserId)
-          .is("facebook_user_id", null);
-        const ids = [
-          ...(byFbUid ?? []).map((r) => r.id),
-          ...(byExtId ?? []).map((r) => r.id),
-        ];
-        if (ids.length) {
-          // DELETE real: cascade borra connect_posts, connect_events, connect_visits.
-          await db().from("connect_accounts").delete().in("id", ids);
+
+        // 3. DELETE real solo si la búsqueda tuvo éxito.
+        let deleteOk = false;
+        let deleteNote: string | null = null;
+        if (findErr) {
+          deleteNote = "BD error al buscar: " + findErr.message;
+        } else if (targets?.length) {
+          const { error: delErr } = await db()
+            .from("connect_accounts")
+            .delete()
+            .in("id", targets.map((r) => r.id));
+          if (delErr) {
+            deleteNote = "BD error al eliminar: " + delErr.message;
+          } else {
+            deleteOk = true;
+          }
+        } else {
+          // Sin cuentas para ese ASID — puede ser idempotente (ya fueron eliminadas)
+          // o que el usuario nunca conectó Instagram. No es un error.
+          deleteOk = true;
         }
-        // Marcar la solicitud como completada.
+
+        // 4. Marcar completed_at solo si la eliminación fue exitosa o no había datos.
+        //    Si hubo error de BD, dejar pending para diagnóstico manual.
         await db()
           .from("deletion_requests")
-          .update({ completed_at: new Date().toISOString() })
+          .update({
+            ...(deleteOk && { completed_at: new Date().toISOString() }),
+            ...(deleteNote && { note: deleteNote }),
+            ...(registroFallido && { note: "Registro: " + registroFallido }),
+          })
           .eq("confirmation_code", confirmationCode);
       }
       return NextResponse.json({
@@ -482,11 +496,14 @@ async function handle(req: NextRequest, ctx: Context) {
       if (existing && existing.external_id !== account.external_id) {
         await disconnect(existing);
       }
-      // facebook_user_id se guarda separado de external_id (IG Professional Account ID)
-      // para que /deauthorize y /deletion puedan resolver la identidad correctamente.
-      // c.business es el client_business_id del endpoint /me — equivale al FB user_id
-      // en el contexto de Facebook Login for Business.
-      const facebookUserId = c.business ?? null;
+      // facebook_user_id = App-Scoped User ID (ASID) del usuario que autorizó la app.
+      // Es el mismo identificador que Meta envía en payload.user_id del signed_request
+      // de los callbacks /deauthorize y /deletion.
+      // c.facebookUserId lo obtiene identity() desde me.id (campo `id` del endpoint /me).
+      // c.business (client_business_id) es el Business ID — distinto, no sirve aquí.
+      // Si identity() no pudo obtener me.id (edge case), no guardamos el campo
+      // en lugar de guardar un valor incorrecto.
+      const facebookUserId = c.facebookUserId ?? null;
       const a =
         existing && existing.external_id === account.external_id
           ? checked(

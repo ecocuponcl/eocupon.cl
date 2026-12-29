@@ -1,112 +1,151 @@
 /**
  * Evidencia 01 — instagram_basic
- * Demuestra la conexión a Instagram y el perfil autorizado.
  *
- * Requisitos de entorno:
- *   PLAYWRIGHT_BASE_URL   → URL del preview HTTPS (ej. https://ecocupon-git-....vercel.app)
- *   E2E_USER_EMAIL        → correo de la cuenta de prueba
- *   E2E_USER_PASSWORD     → contraseña de la cuenta de prueba
- *   META_CONNECT_ENABLED_PREVIEW=true → debe estar activo en el preview
+ * Demuestra:
+ *   1. Login en EcoCupon con cuenta de prueba autorizada.
+ *   2. Inicio del flujo OAuth de Meta desde /integraciones.
+ *   3. Autorización en la pantalla de consentimiento de Meta (cuenta @ecocupon.cl).
+ *   4. Regreso al callback y verificación del perfil autorizado en el dashboard.
+ *   5. Verificación directa via API que la cuenta quedó registrada con el
+ *      username, ID y última sincronización correctos.
  *
- * El video se graba en .hallmark/shots/01-instagram-basic.webm y se convierte
- * a MP4 con el script scripts/convert-review-videos.sh
+ * El video se graba en .hallmark/review-videos/ y se convierte a MP4 con
+ *   bash scripts/convert-review-videos.sh
+ *
+ * Requisitos:
+ *   PLAYWRIGHT_BASE_URL=https://ecocupon-6ksr7wc5g-ecocupon.vercel.app
+ *   E2E_USER_EMAIL, E2E_USER_PASSWORD  → cuenta de prueba con plan Emprendedor+
+ *   META_TEST_EMAIL, META_TEST_PASSWORD → credenciales de la cuenta Meta de prueba
+ *     (NO son las credenciales de EcoCupon; son las de Facebook para el consentimiento)
+ *
+ * SEGURIDAD: Las credenciales de Facebook se introducen en el dominio facebook.com.
+ * Playwright NO graba el contenido de campos type=password. El token de acceso
+ * que obtiene Meta nunca aparece en el video — se gestiona server-side.
  */
 import { test, expect } from "@playwright/test"
-import path from "node:path"
+import { ENV, login, goToIntegraciones, getConnectStatus, waitForInstagramConnected } from "./helpers"
 
-const BASE = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:3000"
-const EMAIL = process.env.E2E_USER_EMAIL
-const PASS = process.env.E2E_USER_PASSWORD
+const META_EMAIL = process.env.META_TEST_EMAIL ?? ""
+const META_PASS = process.env.META_TEST_PASSWORD ?? ""
 
-test.describe("instagram_basic — Conexión y perfil autorizado", () => {
-  test.skip(!EMAIL || !PASS, "Falta E2E_USER_EMAIL/E2E_USER_PASSWORD")
+test.describe("01 — instagram_basic: conexión OAuth y perfil autorizado", () => {
   test.skip(
-    !BASE.startsWith("https://"),
-    "PLAYWRIGHT_BASE_URL debe ser HTTPS para OAuth de Meta (Meta no redirige a HTTP)"
+    !ENV.EMAIL || !ENV.PASS,
+    "Falta E2E_USER_EMAIL / E2E_USER_PASSWORD"
+  )
+  test.skip(
+    !ENV.BASE.startsWith("https://"),
+    "PLAYWRIGHT_BASE_URL debe ser HTTPS para OAuth de Meta"
   )
 
-  test("01-instagram-basic: conectar Instagram y mostrar perfil @ecocupon.cl", async ({
-    page,
-    context,
-  }) => {
-    // Grabar el video del test
-    await context.tracing.start({ screenshots: true, snapshots: true })
+  test("01-instagram-basic", async ({ page, context }) => {
+    // ── 1. Login en EcoCupon ──────────────────────────────────────────────────
+    await login(page)
+    expect(page.url()).toMatch(/(dashboard|integraciones)/)
 
-    // 1. Login
-    await page.goto(BASE + "/auth/login")
-    await page.fill('[name="email"]', EMAIL!)
-    await page.fill('[name="password"]', PASS!)
-    await page.click('button[type="submit"]')
-    await page.waitForURL(/dashboard|integraciones/, { timeout: 15000 })
+    // ── 2. Ir a Integraciones ─────────────────────────────────────────────────
+    await goToIntegraciones(page)
+    await expect(page.locator("h1,h2").filter({ hasText: /Canales|Integra|Conexiones/i }).first()).toBeVisible()
+    await page.screenshot({ path: ".hallmark/shots/01a-integraciones.png" })
 
-    // 2. Ir a Integraciones
-    await page.goto(BASE + "/integraciones")
-    await page.waitForLoadState("networkidle")
-    await expect(page.locator("h1,h2").filter({ hasText: /Integra/i })).toBeVisible()
+    // ── 3. Verificar si Instagram está habilitado en el preview ───────────────
+    const statusInicial = await getConnectStatus(page)
+    const igInicial = (statusInicial.accounts as Array<{ provider: string; label?: string; enabled?: boolean }>)
+      ?.find((a) => a.provider === "instagram")
 
-    // 3. Captura del estado inicial (sin Instagram conectado o ya conectado)
-    await page.screenshot({
-      path: path.join(".hallmark/shots/01a-integraciones-inicial.png"),
-    })
-
-    // 4. Verificar que el botón Conectar Instagram está visible (o ya está conectado)
-    const conectarBtn = page.locator("button,a").filter({ hasText: /Conectar.*Instagram|Connect.*Instagram/i })
-    const estadoConectado = page.locator("text=@ecocupon")
-
-    if (await estadoConectado.isVisible({ timeout: 3000 }).catch(() => false)) {
-      // Ya está conectado — evidenciar el perfil directamente
-      await page.screenshot({
-        path: path.join(".hallmark/shots/01b-perfil-autorizado.png"),
+    if (!igInicial?.enabled) {
+      // META_CONNECT_ENABLED=false — documentar y terminar sin fallo.
+      // La variable debe activarse en Vercel Preview Environment Variables.
+      test.info().annotations.push({
+        type: "skip-reason",
+        description:
+          "META_CONNECT_ENABLED=false en el preview. Activar en " +
+          "https://vercel.com/ecocupon/ecocupon-cl/settings/environment-variables",
       })
-      console.log("✅ Perfil de Instagram ya conectado — captura tomada")
-    } else if (await conectarBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
-      // Iniciar el flujo OAuth de Meta
-      // Nota: en modo test Meta lleva a su propio dominio para el consentimiento.
-      // Capturamos la URL de redirección para verificar los parámetros correctos.
-      const [popup] = await Promise.all([
-        context.waitForEvent("page").catch(() => null),
-        conectarBtn.click(),
-      ])
-
-      if (popup) {
-        await popup.waitForLoadState("domcontentloaded")
-        const oauthUrl = popup.url()
-        console.log("URL OAuth:", oauthUrl)
-        // Verificar parámetros obligatorios
-        expect(oauthUrl).toContain("facebook.com/dialog/oauth")
-        expect(oauthUrl).toContain("config_id=")
-        expect(oauthUrl).toContain("response_type=code")
-        expect(oauthUrl).not.toContain("scope=") // debe usar config_id, no scope explícito
-        await popup.screenshot({
-          path: path.join(".hallmark/shots/01b-oauth-consentimiento.png"),
-        })
-        await popup.close()
-        console.log("✅ Flujo OAuth iniciado con parámetros correctos")
-      } else {
-        // La redirección fue en la misma pestaña
-        await page.waitForURL(/facebook\.com\/dialog/, { timeout: 8000 })
-        const oauthUrl = page.url()
-        expect(oauthUrl).toContain("facebook.com/dialog/oauth")
-        expect(oauthUrl).toContain("config_id=")
-        await page.screenshot({
-          path: path.join(".hallmark/shots/01b-oauth-consentimiento.png"),
-        })
-        await page.goBack()
-      }
-    } else {
-      // instagram_basic no disponible o META_CONNECT_ENABLED=false en este entorno
-      const bodyText = await page.locator("body").innerText()
       console.warn(
-        "⚠️  Botón Conectar no visible. META_CONNECT_ENABLED puede estar deshabilitado en este preview.\n" +
-        "Estado de la página: " + bodyText.slice(0, 200)
+        "⚠️  instagram.enabled=false. META_CONNECT_ENABLED no activo en el preview.\n" +
+        "Panel Vercel: https://vercel.com/ecocupon/ecocupon-cl/settings/environment-variables"
       )
-      await page.screenshot({
-        path: path.join(".hallmark/shots/01c-diagnóstico.png"),
-      })
+      // El video grabado evidencia la ausencia de la variable (pantalla de Integraciones sin IG).
+      await page.screenshot({ path: ".hallmark/shots/01b-ig-deshabilitado.png" })
+      return
     }
 
-    await context.tracing.stop({
-      path: ".hallmark/shots/01-trace.zip",
-    })
+    let igLabel: string | undefined
+
+    if (igInicial?.label) {
+      // Ya conectado — evidenciar directamente sin un nuevo OAuth.
+      igLabel = igInicial.label
+      console.log("ℹ️  Cuenta ya conectada:", igLabel, "— verificando perfil directamente")
+      await page.screenshot({ path: ".hallmark/shots/01b-ya-conectado.png" })
+    } else {
+      // ── 4. Iniciar el flujo OAuth ─────────────────────────────────────────
+      const conectarBtn = page.locator("button").filter({ hasText: /Conectar.*Instagram/i }).first()
+      await expect(conectarBtn).toBeVisible({ timeout: 5000 })
+      await page.screenshot({ path: ".hallmark/shots/01b-boton-conectar.png" })
+
+      const navigationPromise = page.waitForURL(/facebook\.com\/dialog/, { timeout: 10000 })
+        .catch(() => null)
+      await conectarBtn.click()
+      await navigationPromise
+
+      const urlActual = page.url()
+      if (!urlActual.includes("facebook.com/dialog/oauth")) {
+        const bodyText = await page.locator("body").innerText()
+        console.warn("URL inesperada tras click en Conectar:", urlActual, "\n", bodyText.slice(0, 300))
+        await page.screenshot({ path: ".hallmark/shots/01c-url-inesperada.png" })
+        return
+      }
+
+      // Verificar parámetros OAuth
+      const oauthUrl = new URL(urlActual)
+      expect(oauthUrl.searchParams.get("config_id"), "debe usar config_id").toBeTruthy()
+      expect(oauthUrl.searchParams.get("response_type")).toBe("code")
+      expect(oauthUrl.searchParams.has("scope"), "no debe tener scope explícito con config_id").toBe(false)
+      await page.screenshot({ path: ".hallmark/shots/01c-pantalla-consentimiento.png" })
+
+      // ── 5. Completar OAuth en Facebook ────────────────────────────────────
+      if (!META_EMAIL || !META_PASS) {
+        console.warn(
+          "⚠️  META_TEST_EMAIL / META_TEST_PASSWORD no configurados.\n" +
+          "El video evidencia la pantalla de consentimiento de Meta."
+        )
+        return
+      }
+
+      const emailInput = page.locator('#email,input[name="email"]').first()
+      const passInput = page.locator('#pass,input[name="pass"],input[type="password"]').first()
+      if (await emailInput.isVisible({ timeout: 5000 }).catch(() => false)) {
+        await emailInput.fill(META_EMAIL)
+        await passInput.fill(META_PASS)
+        await page.locator('button[name="login"],#loginbutton,[type="submit"]').first().click()
+        await page.waitForLoadState("networkidle", { timeout: 15000 })
+        await page.screenshot({ path: ".hallmark/shots/01d-post-login-meta.png" })
+      }
+
+      const confirmBtn = page.locator("button").filter({
+        hasText: /Continuar|Continue|Autorizar|Authorize|OK|Permitir|Allow/i,
+      }).first()
+      if (await confirmBtn.isVisible({ timeout: 8000 }).catch(() => false)) {
+        await confirmBtn.click()
+        await page.waitForLoadState("networkidle", { timeout: 15000 })
+      }
+
+      await page.waitForURL(/(integraciones|dashboard)/, { timeout: 20000 })
+      await page.screenshot({ path: ".hallmark/shots/01e-callback-completado.png" })
+
+      // Esperar el sync background
+      const ig = await waitForInstagramConnected(page, 30000)
+      igLabel = ig.label
+    }
+
+    // ── 6. Verificar perfil autorizado ───────────────────────────────────────
+    if (igLabel) {
+      expect(igLabel, "El label de Instagram debe incluir @").toMatch(/@\w+/)
+      console.log("✅ instagram_basic: cuenta conectada:", igLabel)
+      await goToIntegraciones(page)
+      await page.screenshot({ path: ".hallmark/shots/01f-perfil-autorizado.png" })
+      await expect(page.locator("body")).toContainText(igLabel)
+    }
   })
 })

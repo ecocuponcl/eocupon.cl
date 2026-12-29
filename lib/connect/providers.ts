@@ -15,6 +15,7 @@ export type Credentials = {
   refresh?: string;
   expires?: number;
   business?: string;
+  facebookUserId?: string;   // App-Scoped User ID (ASID) — coincide con user_id en signed_request
   hooks?: Hook[];
   storeId?: string;
 };
@@ -254,8 +255,15 @@ export async function identity(p: Provider, c: Credentials) {
     ].map((event) => ({ event, key: randomBytes(16).toString("hex") }));
     return { external_id: String(store.code), label: store.name || store.code };
   }
-  const me = await api(p, c.token, "me?fields=client_business_id");
+  // me.id es el App-Scoped User ID (ASID) — el mismo identificador que Meta envía
+  // en payload.user_id del signed_request de deauthorize/deletion callbacks.
+  // client_business_id es el Business ID del Business Manager, un identificador
+  // distinto que no se puede usar para resolver la identidad en los callbacks.
+  const me = await api(p, c.token, "me?fields=id,client_business_id");
   c.business = me.client_business_id;
+  // Guardar el ASID en las credenciales para que el callback OAuth pueda
+  // persistirlo en connect_accounts.facebook_user_id.
+  c.facebookUserId = me.id ? String(me.id) : undefined;
   const { data, paging } = await api(
     p,
     c.token,
