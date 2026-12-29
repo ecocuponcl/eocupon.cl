@@ -1,7 +1,7 @@
 /**
  * Auditoría funcional de link_jumpseller_product — evidencia para OpenAI.
  *
- * Verifica sin despliegue, sin conexión real de Jumpseller y sin usar 4Time:
+ * Verifica sin despliegue, sin conexión real de Jumpseller y sin usar una cuenta real:
  *   1. La anotación destructiveHint es false en el catálogo remoto.
  *   2. product_id.description ya no menciona "connect_products".
  *   3. El gate de plan rechaza cuentas Emprendedor (plan < business) con

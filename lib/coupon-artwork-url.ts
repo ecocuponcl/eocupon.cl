@@ -13,13 +13,11 @@ type ArtworkCoupon = {
 }
 
 /**
- * Artwork aprobado para una campaña piloto de 4Time Repuestos.
+ * Campañas con artwork aprobado servido desde el repo.
  *
- * Esta función existe como medida provisional para el piloto RC1 mientras se
- * implementa el mecanismo general. El camino correcto es que el asistente o el
- * dashboard guarden la imagen final en `generated_image_url`, con lo que esta
- * función queda obsoleta automáticamente para cualquier cupón que ya tenga
- * artwork propio almacenado.
+ * Mecanismo provisional: el camino correcto es que el asistente o el dashboard
+ * guarden la imagen final en `generated_image_url`, con lo que este registro
+ * queda obsoleto automáticamente para cualquier cupón con artwork propio.
  *
  * TODO (post-RC1): reemplazar por lectura de un campo `approved_artwork_url`
  * en la tabla `coupons`, o por un registro en una tabla `approved_campaigns`,
@@ -28,9 +26,9 @@ type ArtworkCoupon = {
  * Condiciones de activación (todas deben cumplirse):
  *   - Cupón público y vigente
  *   - No tiene `generated_image_url` propio (si lo tiene, `customArtwork` lo usa primero)
- *   - Código, negocio, descuento y título coinciden exactamente con la campaña aprobada
+ *   - Código, negocio, descuento y título coinciden exactamente con la campaña registrada
  */
-const PILOT_CAMPAIGNS: Array<{
+const APPROVED_CAMPAIGNS: Array<{
   coupon_id: string
   coupon_code: string
   discount_percentage: number
@@ -38,23 +36,13 @@ const PILOT_CAMPAIGNS: Array<{
   title: string
   artwork: string
   checkout: string
-}> = [
-  {
-    coupon_id: "58f8ebfc-9078-4fb1-886d-9923ef85f70b",
-    coupon_code: "HOLA4TIME",
-    discount_percentage: 10,
-    business_name: "4Timerepuestos.cl",
-    title: "Descuento de la primera compra",
-    artwork: "/campaigns/4time-hola4time.webp",
-    checkout: "https://4timerepuestos.cl/",
-  },
-]
+}> = []
 
 export function approvedCampaign(coupon: ArtworkCoupon) {
   if (!coupon.is_public) return null
   if (coupon.expires_campaign_at && Date.parse(coupon.expires_campaign_at) <= Date.now()) return null
 
-  const match = PILOT_CAMPAIGNS.find(
+  const match = APPROVED_CAMPAIGNS.find(
     (c) =>
       c.coupon_id === coupon.id &&
       c.coupon_code === coupon.coupon_code &&

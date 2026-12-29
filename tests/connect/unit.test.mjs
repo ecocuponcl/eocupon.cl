@@ -18,10 +18,10 @@ test("products maps Jumpseller catalog fields and strips HTML safely", () => {
           id: 42,
           name: "Pastillas de freno",
           description: "<p>Juego delantero<br/>cerámico &amp; silencioso</p>",
-          permalink: "https://4timerepuestos.cl/pastillas",
+          permalink: "https://tiendademo.cl/pastillas",
           images: [
-            { url: "https://cdnx.jumpseller.com/4time/2.jpg", position: 2 },
-            { url: "https://cdnx.jumpseller.com/4time/1.jpg", position: 1 },
+            { url: "https://cdnx.jumpseller.com/demo/2.jpg", position: 2 },
+            { url: "https://cdnx.jumpseller.com/demo/1.jpg", position: 1 },
           ],
           variants: [
             {
@@ -51,9 +51,9 @@ test("products maps Jumpseller catalog fields and strips HTML safely", () => {
   assert.equal(rows.length, 2);
   assert.equal(rows[0].title, "Pastillas de freno");
   assert.equal(rows[0].description, "Juego delantero cerámico & silencioso");
-  assert.equal(rows[0].image_url, "https://cdnx.jumpseller.com/4time/1.jpg");
+  assert.equal(rows[0].image_url, "https://cdnx.jumpseller.com/demo/1.jpg");
   assert.equal(rows[0].discount_price, 21990);
-  assert.equal(rows[0].permalink, "https://4timerepuestos.cl/pastillas");
+  assert.equal(rows[0].permalink, "https://tiendademo.cl/pastillas");
   assert.equal(rows[1].image_url, null); // http inseguro → null
   assert.equal(rows[1].stock, null);     // stock_unlimited → null
 });
@@ -68,10 +68,10 @@ test("products usa imagen del producto cuando la variante no tiene imagen propia
           id: 7100,
           name: "Motul 7100 4T 10W-40",
           description: "<p>Aceite sintético para moto 4 tiempos</p>",
-          permalink: "https://4timerepuestos.cl/motul-7100",
+          permalink: "https://tiendademo.cl/motul-7100",
           // La imagen está en el producto, NO en las variantes
           images: [
-            { url: "https://cdnx.jumpseller.com/4time/motul.jpg", position: 1 },
+            { url: "https://cdnx.jumpseller.com/demo/motul.jpg", position: 1 },
           ],
           variants: [
             {
@@ -101,20 +101,20 @@ test("products usa imagen del producto cuando la variante no tiene imagen propia
   // La imagen del producto debe propagarse a ambas variantes
   assert.equal(
     rows[0].image_url,
-    "https://cdnx.jumpseller.com/4time/motul.jpg",
+    "https://cdnx.jumpseller.com/demo/motul.jpg",
     "Variante 1L debe heredar imagen del producto",
   );
   assert.equal(
     rows[1].image_url,
-    "https://cdnx.jumpseller.com/4time/motul.jpg",
+    "https://cdnx.jumpseller.com/demo/motul.jpg",
     "Variante 4L debe heredar imagen del producto",
   );
 
   // Descripción y URL se propagan correctamente
   assert.equal(rows[0].description, "Aceite sintético para moto 4 tiempos");
-  assert.equal(rows[0].permalink, "https://4timerepuestos.cl/motul-7100");
+  assert.equal(rows[0].permalink, "https://tiendademo.cl/motul-7100");
   assert.equal(rows[1].description, "Aceite sintético para moto 4 tiempos");
-  assert.equal(rows[1].permalink, "https://4timerepuestos.cl/motul-7100");
+  assert.equal(rows[1].permalink, "https://tiendademo.cl/motul-7100");
 
   // SKU correcto por variante
   assert.equal(rows[0].sku, "MOT-7100-1L");
@@ -160,7 +160,7 @@ test("Omnisend verify, activated and redeemed send expected API calls and tags",
     const coupon = {
       id: "cup-1",
       title: "15% en Frenos",
-      business_name: "4Time Repuestos",
+      business_name: "Tienda Demo",
       coupon_code: "FRENO15",
     };
 

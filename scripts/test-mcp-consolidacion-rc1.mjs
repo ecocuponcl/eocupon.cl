@@ -9,7 +9,7 @@
  *   4. get_creative_assets (imagen, QR, texto comercial, missing)
  *   5. business_name default desde perfil en create_coupon
  *   6. Gates de plan — nuevas herramientas get_coupon / get_creative_assets
- *   7. Certificación demo Emprendedor (4Time simulado)
+ *   7. Certificación demo Emprendedor (Tienda piloto simulado)
  *   8. Certificación demo Ecommerce (simulado)
  *   9. Aislamiento: herramientas Ecommerce rechazadas en plan Emprendedor
  *  10. Coherencia de la nueva RPC mcp_oauth_read_v2 (estructura esperada)
@@ -107,7 +107,7 @@ section("get_coupon — campos completos")
 const demoCoupon = {
   id: "11111111-1111-1111-1111-111111111111",
   title: "Descuento Aceite Motor",
-  business_name: "4Time Repuestos",
+  business_name: "Tienda Demo",
   discount_percentage: 20,
   coupon_code: "ACEITE20",
   description: "20% de descuento en aceites de motor seleccionados",
@@ -156,7 +156,7 @@ assert("public_url presente para cupón público vigente",
 assert("share_text contiene código",
   assets.share_text?.includes("ACEITE20"))
 assert("share_text contiene nombre comercial",
-  assets.share_text?.includes("4Time Repuestos"))
+  assets.share_text?.includes("Tienda Demo"))
 assert("share_text contiene descuento",
   assets.share_text?.includes("20%"))
 assert("ready_to_share = true (imagen + público + vigente)",
@@ -186,9 +186,9 @@ function resolveCreateBusinessName(argsBusinessName, profileBusinessName) {
 }
 
 assert("args.business_name presente → se usa",
-  resolveCreateBusinessName("Mi Tienda", "4Time Repuestos") === "Mi Tienda")
+  resolveCreateBusinessName("Mi Tienda", "Tienda Demo") === "Mi Tienda")
 assert("args.business_name ausente → usa perfil",
-  resolveCreateBusinessName(undefined, "4Time Repuestos") === "4Time Repuestos")
+  resolveCreateBusinessName(undefined, "Tienda Demo") === "Tienda Demo")
 assert("ambos ausentes → null (error de validación esperado)",
   resolveCreateBusinessName(undefined, null) === null)
 
@@ -208,8 +208,8 @@ assert("list_catalog con plan pro → gate activo con mensaje EcoCupon",
 assert("link_jumpseller_product con plan pro → gate activo con mensaje EcoCupon",
   buildGateMessage("link_jumpseller_product", "pro")?.includes("EcoCupon"))
 
-// ── 6. Certificación demo Emprendedor (4Time simulado) ───────────────────────
-section("Certificación demo Emprendedor — 4Time")
+// ── 6. Certificación demo Emprendedor (Tienda piloto simulado) ───────────────────────
+section("Certificación demo Emprendedor — cuenta simulada")
 
 const empPlan = effectivePlan("pro", null, "2027-01-26T00:00:00.000Z")
 assert("plan efectivo = pro (Emprendedor)", empPlan === "pro")
@@ -263,7 +263,7 @@ section("list_coupons — estructura completa")
 const mockListRow = {
   id: "22222222-2222-2222-2222-222222222222",
   title: "Promo Verano",
-  business_name: "4Time Repuestos",
+  business_name: "Tienda Demo",
   discount_percentage: 15,
   coupon_code: "VERANO15",
   description: "15% en accesorios de verano",

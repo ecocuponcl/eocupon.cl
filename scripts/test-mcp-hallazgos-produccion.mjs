@@ -11,7 +11,7 @@
  *   7. Gate de plan usa labels correctos (Emprendedor, Ecommerce)
  *   8. UX: catálogo sin conexión devuelve connected:false con mensaje
  *   9. Coherencia: plan Emprendedor ≠ acceso list_catalog
- *  10. 4Time: plan pro vigente, 4 de 50 cupones usados (simulado)
+ *  10. Tienda piloto: plan pro vigente, 4 de 50 cupones usados (simulado)
  *
  * node scripts/test-mcp-hallazgos-produccion.mjs
  */
@@ -41,17 +41,17 @@ function businessNameSource(businessName, jumpsellerLabel) {
 }
 
 assert("business_name relleno → se usa tal cual",
-  resolveBusinessName("Mi Tienda", "4Time Repuestos") === "Mi Tienda")
+  resolveBusinessName("Mi Tienda", "Tienda Demo") === "Mi Tienda")
 assert("business_name vacío → usa jumpsellerLabel",
-  resolveBusinessName("", "4Time Repuestos") === "4Time Repuestos")
+  resolveBusinessName("", "Tienda Demo") === "Tienda Demo")
 assert("business_name null → usa jumpsellerLabel",
-  resolveBusinessName(null, "4Time Repuestos") === "4Time Repuestos")
+  resolveBusinessName(null, "Tienda Demo") === "Tienda Demo")
 assert("ambos vacíos → null",
   resolveBusinessName(null, null) === null)
 assert("source=profile cuando business_name presente",
-  businessNameSource("Mi Tienda", "4Time Repuestos") === "profile")
+  businessNameSource("Mi Tienda", "Tienda Demo") === "profile")
 assert("source=jumpseller_integration cuando business_name vacío",
-  businessNameSource(null, "4Time Repuestos") === "jumpseller_integration")
+  businessNameSource(null, "Tienda Demo") === "jumpseller_integration")
 assert("source=none cuando ambos vacíos",
   businessNameSource(null, null) === "none")
 
@@ -234,39 +234,39 @@ assert("business label = Ecommerce",
 assert("agencia label = Agencia",
   PLAN_LIMITS.agencia.label === "Agencia")
 
-// ── 8. 4Time: simulación de cuenta real (hallazgo 1) ─────────────────
-section("Simulación cuenta 4Time — hallazgos de producción")
+// ── 8. Tienda piloto: simulación de cuenta real (hallazgo 1) ─────────────────
+section("Simulación de cuenta piloto — hallazgos de producción")
 
 const fourTimePlan = effectivePlan("pro", null, "2027-01-26T00:00:00.000Z")
-assert("4Time plan efectivo = pro (Emprendedor)",
+assert("Cuenta piloto plan efectivo = pro (Emprendedor)",
   fourTimePlan === "pro")
-assert("4Time plan label = Emprendedor",
+assert("Tienda piloto plan label = Emprendedor",
   PLAN_LIMITS[fourTimePlan].label === "Emprendedor")
-assert("4Time couponsPerMonth = 50",
+assert("Tienda piloto couponsPerMonth = 50",
   PLAN_LIMITS[fourTimePlan].couponsPerMonth === 50)
 
 // 4 usados de 50 → 46 restantes
 const used = 4
 const limit = PLAN_LIMITS[fourTimePlan].couponsPerMonth
 const remaining = Math.max(0, limit - used)
-assert("4Time: 4 usados, 46 restantes",
+assert("Cuenta piloto: 4 usados, 46 restantes",
   remaining === 46)
 
 // jumpseller NO disponible en plan pro
-assert("4Time: jumpseller no disponible en plan Emprendedor",
+assert("Cuenta piloto: jumpseller no disponible en plan Emprendedor",
   PLAN_LIMITS[fourTimePlan].jumpseller === false)
 
 // business_name vacío → fallback a Jumpseller label
-assert("4Time: identidad resuelta desde integración Jumpseller",
-  resolveBusinessName("", "4Time Repuestos") === "4Time Repuestos")
-assert("4Time: source = jumpseller_integration",
-  businessNameSource("", "4Time Repuestos") === "jumpseller_integration")
+assert("Cuenta piloto: identidad resuelta desde integración Jumpseller",
+  resolveBusinessName("", "Tienda Demo") === "Tienda Demo")
+assert("Cuenta piloto: source = jumpseller_integration",
+  businessNameSource("", "Tienda Demo") === "jumpseller_integration")
 
 // mismatch esperado (tienda conectada pero plan insuficiente)
 const fourTimeMismatch = computeMismatch("pro", true, false)
-assert("4Time: mismatch detectado (Jumpseller conectado + plan Emprendedor)",
+assert("Cuenta piloto: mismatch detectado (Jumpseller conectado + plan Emprendedor)",
   fourTimeMismatch.length === 1)
-assert("4Time: mensaje de mismatch menciona Emprendedor",
+assert("Cuenta piloto: mensaje de mismatch menciona Emprendedor",
   fourTimeMismatch[0]?.reason.includes("Emprendedor"))
 
 // ══════════════════════════════════════════════════

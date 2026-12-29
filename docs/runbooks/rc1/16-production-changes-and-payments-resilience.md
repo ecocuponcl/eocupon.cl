@@ -15,7 +15,7 @@ proyecto `vwjdfyljacoxwabtfoco`:
 | connect_* | **0 escrituras** | no se conectó ni desconectó ninguna tienda |
 | oauth_clients / consents | **0 escrituras** | DCR no ejecutado con cliente real |
 | Flow producción | **0 escrituras** | solo lecturas (`plans/get`); `plans/create` se ejecutó únicamente contra sandbox |
-| Cupones/tienda de 4Time Repuestos | **0 escrituras** | únicamente lecturas HTTP/JSON-RPC públicas |
+| Cupones/tienda de Tienda Demo | **0 escrituras** | únicamente lecturas HTTP/JSON-RPC públicas |
 
 Limpieza pendiente opcional (autorización del titular): conservar las 4 cuentas
 para las demos (`14`) o eliminarlas con `auth.admin.deleteUser(uid)`.

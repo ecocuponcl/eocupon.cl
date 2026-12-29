@@ -27,13 +27,13 @@ function products(rows, account_id, batch) {
 }
 // Caso Motul
 const r = products([{product:{id:7100,name:'Motul 7100 4T 10W-40',
-  description:'<p>Aceite sintético</p>',permalink:'https://4timerepuestos.cl/motul-7100',
-  images:[{url:'https://cdnx.jumpseller.com/4time/motul.jpg',position:1}],
+  description:'<p>Aceite sintético</p>',permalink:'https://tiendademo.cl/motul-7100',
+  images:[{url:'https://cdnx.jumpseller.com/demo/motul.jpg',position:1}],
   variants:[{id:7101,sku:'MOT-1L',price:29990},{id:7102,sku:'MOT-4L',price:89990}]
 }}],'acc','b');
 assert.equal(r.length,2);
-assert.equal(r[0].image_url,'https://cdnx.jumpseller.com/4time/motul.jpg');
-assert.equal(r[1].image_url,'https://cdnx.jumpseller.com/4time/motul.jpg');
+assert.equal(r[0].image_url,'https://cdnx.jumpseller.com/demo/motul.jpg');
+assert.equal(r[1].image_url,'https://cdnx.jumpseller.com/demo/motul.jpg');
 assert.equal(r[0].description,'Aceite sintético');
-assert.equal(r[0].permalink,'https://4timerepuestos.cl/motul-7100');
+assert.equal(r[0].permalink,'https://tiendademo.cl/motul-7100');
 console.log('OK Motul: imagen, descripción y URL se propagan a 2 variantes');

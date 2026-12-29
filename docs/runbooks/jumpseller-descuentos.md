@@ -10,7 +10,7 @@ Promociones del panel (`jumpseller.co/support/promotions/`):
 - Tipos: subtotal, envío, **productos seleccionados**, compra X obtén Y, método de pago.
 - Condición **cupones/códigos de descuento**: la promoción se activa al ingresar un código en el pago; una promoción puede tener varios cupones y el panel muestra cuántas veces se usó cada uno.
 - Condiciones: requisitos mínimos/máximos (cantidad, subtotal, tope de descuento), límite de unidades con descuento por pedido, restricciones por tipo de cliente, acumulativas vs no acumulativas y orden de aplicación (productos → subtotal → envío).
-- Disponibilidad: subtotal en todos los planes; el resto requiere plan Jumpseller Pro o superior. Confirmar el plan vigente de 4Time antes de crear la promoción.
+- Disponibilidad: subtotal en todos los planes; el resto requiere plan Jumpseller Pro o superior. Confirmar el plan vigente de Tienda piloto antes de crear la promoción.
 - `Comparar Precio`: alternativa de merca­do (precio tachado) sin cupón; actualizable por importación masiva. No la usamos porque modifica la presentación del precio del catálogo.
 
 Webhooks (`jumpseller.com/support/webhooks/`): eventos Order Pending/Paid/Shipped/Canceled/Updated y Product Created/Updated/Deleted/Stock Update, con POST JSON al destino. Existe verificación de firma (`Jumpseller-Signature`) según integraciones documentadas; validar el formato exacto del payload con un pedido de prueba antes de confiar en él.
@@ -22,14 +22,14 @@ Webhooks (`jumpseller.com/support/webhooks/`): eventos Order Pending/Paid/Shippe
 
 ## Recorrido alternativo explícito (sin automatizar el checkout)
 
-1. El comercio crea en el panel de Jumpseller una promoción «Productos seleccionados» sobre el producto promocionado, con condición de **cupón**, vigencia y topes, usando **el mismo código del cupón Ecocupon** (por ejemplo `QA4T-CAST-2812`).
+1. El comercio crea en el panel de Jumpseller una promoción «Productos seleccionados» sobre el producto promocionado, con condición de **cupón**, vigencia y topes, usando **el mismo código del cupón Ecocupon** (por ejemplo `QA-DEMO-CAST-2812`).
 2. EcoCupon conserva la campaña (cupón, QR, piezas, métricas de visitas/canjes propios) sin tocar precios del catálogo.
 3. Si el comercio quiere conciliar ventas: registrar un webhook Jumpseller → `Order Updated/Paid`, verificar firma, y conciliar por `(order_id, coupon_code)` con idempotencia por `order_id` antes de marcar canjes «confirmados por pedido». Hoy no existe esa tabla ni ese flujo: queda documentado como pendiente, no como funcional.
 4. Métricas: visitas y canjes validados en EcoCupon nunca se presentan como pedidos; la atribución por canal QR/enlace sigue pendiente de instrumentar.
 
 ## Próximos pasos que requieren al titular
 
-- Confirmar plan Jumpseller de 4Time (Pro o superior) para promociones con cupón.
+- Confirmar plan Jumpseller de Tienda piloto (Pro o superior) para promociones con cupón.
 - Crear manualmente la promoción QA con el código del cupón privado cuando se autorice una prueba de checkout; sin esa autorización no se generan pedidos.
 
 

@@ -1,10 +1,7 @@
 import { ImageResponse } from "next/og"
 import QRCode from "qrcode"
-import sharp from "sharp"
-import { join } from "node:path"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { creative } from "@/lib/creative/service"
-import { approvedCampaign } from "@/lib/coupon-artwork-url"
 import { isAllowedSupabaseLogoUrl } from "@/lib/security/url.mjs"
 
 // Genera la imagen del cupón de forma determinista y gratuita (sin IA externa).
@@ -51,12 +48,6 @@ export async function GET(request: Request) {
         const response = await creative(request, [cover[1],cover[2],cover[3]])
         if (response.ok) return response
       } catch { /* fallback when cover is revoked or offer changed */ }
-    }
-    if (data && approvedCampaign(data)) {
-      try {
-        const bytes = await sharp(join(process.cwd(),"public","campaigns","4time-hola4time.webp")).png().toBuffer()
-        return new Response(new Uint8Array(bytes), {headers:{"Content-Type":"image/png","Cache-Control":"private, no-store"}})
-      } catch { /* fallback when image asset is unavailable */ }
     }
   }
   const title = (searchParams.get("title") || "Cupón de descuento").slice(0, 60)

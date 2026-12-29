@@ -1,16 +1,16 @@
 {
   "captured_at": "2026-12-27T20:00:56.052Z",
-  "source": "Storefront MCP 4timerepuestos.cl/api/mcp",
+  "source": "Storefront MCP tiendademo.cl/api/mcp",
   "tool": "get_product",
   "product": {
     "name": "Cilindro Completo Bicimoto Boji JH70 (47MM) BJ",
     "sku": "8503",
     "price": 32000,
     "permalink": "cilindro-completo-bicimoto-boji-jh70-47mm-bj",
-    "url": "https://4timerepuestos.cl/cilindro-completo-bicimoto-boji-jh70-47mm-bj",
+    "url": "https://tiendademo.cl/cilindro-completo-bicimoto-boji-jh70-47mm-bj",
     "description": "Cilindro Completo modelo especificado BJ\nCilindro completo de alta compresión para motocicleta modelo especificado. Forjado en aleación de aluminio aeronáutico con tratamiento superficial premium.\nCompatibilidad:\nModelos: modelo especificado\nMarca: BJ\nCaracterísticas:\nForjado aluminio aeronáutico: M",
     "images": [
-      "https://images.jumpseller.com/store/4timerepuestos/25485238/processed-images/25485238_1.jpg?1791844153"
+      "https://images.jumpseller.com/store/demorepuestos/25485238/processed-images/25485238_1.jpg?1791844153"
     ],
     "stock_available": true
   }

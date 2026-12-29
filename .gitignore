@@ -44,3 +44,6 @@ backups/
 
 # Capturas privadas y pruebas OAuth locales
 docs/reports/openai-review-assets/
+
+# Artefactos empaquetados generados (el plugin se construye desde plugin-package/)
+*.zip

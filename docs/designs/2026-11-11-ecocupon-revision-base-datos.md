@@ -16,7 +16,7 @@ Depende del dispositivo, y hasta hoy las dos rutas enviaban cosas distintas.
 
 Se envía **la imagen adjunta**, más un texto con el código y **el enlace**:
 
-> `10% de descuento en tu primera compra - 10% OFF con el código HOLA4TIME. Ver cupón: https://www.ecocupon.cl/cupon/…`
+> `10% de descuento en tu primera compra - 10% OFF con el código HOLADEMO. Ver cupón: https://www.ecocupon.cl/cupon/…`
 
 El receptor ve el PNG del cupón en el chat y, debajo, un enlace que puede abrir.
 

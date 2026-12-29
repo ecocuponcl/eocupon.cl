@@ -186,8 +186,8 @@ No se hizo commit ni push. No se instalaron dependencias.
 ### 3.1 El cupón de ejemplo es de un comercio real
 
 La portada mostraba un cupón inventado («Panadería Los Aromos», `AROMOS20`). Ahora
-muestra uno real de **4Time Repuestos**: su logo, una foto de producto, **10% de
-descuento en tu primera compra**, código **HOLA4TIME**, bloque QR y las dos
+muestra uno real de **Tienda Demo**: su logo, una foto de producto, **10% de
+descuento en tu primera compra**, código **HOLADEMO**, bloque QR y las dos
 acciones de uso.
 
 Los dos assets se bajaron de la tienda del propio propietario y se optimizaron
@@ -215,8 +215,8 @@ enlace privado verificado en 200 y sin romper la cuponera.
 | Prueba | Resultado |
 |---|---|
 | `pnpm lint` / `pnpm build` | 0 errores / 21 rutas |
-| Portada con la marca real | `HOLA4TIME` y `4Time Repuestos` presentes en producción |
-| Assets servidos | `/marca/4time-logo.png` → HTTP 200 |
+| Portada con la marca real | `HOLADEMO` y `Tienda Demo` presentes en producción |
+| Assets servidos | `/marca/demo-logo.png` → HTTP 200 |
 | Lectura como `anon` | 1 cupón visible, 0 privados |
 | Enlace privado tras la migración | HTTP 200, renderiza, muestra el código |
 | UUID inexistente | HTTP 404 |

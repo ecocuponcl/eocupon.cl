@@ -1,6 +1,6 @@
 # Gate de revisión externa — EcoCupon.cl (28/12/2026)
 
-Este documento es una lista de aceptación, no una certificación. Las pruebas con escritura deben ejecutarse en una cuenta y tienda QA autorizadas, no en 4Time. No activar servicios de pago, no publicar promociones reales y no exponer tokens ni credenciales en capturas.
+Este documento es una lista de aceptación, no una certificación. Las pruebas con escritura deben ejecutarse en una cuenta y tienda QA autorizadas, no en Tienda piloto. No activar servicios de pago, no publicar promociones reales y no exponer tokens ni credenciales en capturas.
 
 | Control | Resultado esperado | Estado inicial |
 | --- | --- | --- |

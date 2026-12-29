@@ -15,7 +15,7 @@
 ## Recorrido de instalación (guion operativo)
 
 1. **Publicar/visibilidad**: en Partners, dejar la app visible solo para el
-   piloto (`4timerepuestos.cl` y la tienda de desarrollo
+   piloto (`tiendademo.cl` y la tienda de desarrollo
    `ecocupon-connect-dev`).
 2. **Instalación desde la tienda piloto**: Apps → EcoCupon → instalar →
    consentimiento de scopes → retorno a `/integraciones`.

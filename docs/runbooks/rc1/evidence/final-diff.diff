@@ -155,7 +155,7 @@ index 0000000..fcf7151
 +# 03 — Cuentas de demostración aisladas
 +
 +Creadas en Supabase de producción con perfiles dedicados; ninguna pertenece a
-+un comercio real ni toca cupones de 4Time Repuestos.
++un comercio real ni toca cupones de Tienda Demo.
 +
 +| Cuenta | Contraseña | plan_type | plan_ends_at | Uso |
 +| --- | --- | --- | --- | --- |
@@ -254,7 +254,7 @@ index 0000000..fe8aaa8
 +`https://jumpseller.com/support/storefront-mcp/` (Streamable HTTP, JSON-RPC 2.0,
 +sin autenticación, solo lectura, límite 50 req/min por IP).
 +
-+## Certificación ejecutada contra `4timerepuestos.cl/api/mcp` (8/8)
++## Certificación ejecutada contra `tiendademo.cl/api/mcp` (8/8)
 +
 +| Caso | Resultado |
 +| --- | --- |
@@ -262,7 +262,7 @@ index 0000000..fe8aaa8
 +| `tools/list` | ✅ `get_store_info, list_products, get_product, search_products, list_categories, get_category` (+ `search_policies`) |
 +| `search_products` "motul" | ✅ resultados reales |
 +| `get_product` Motul (permalink canónico) | ✅ SKU `3374650247304`, precio 21500, `stock_available:true`, `url` + `add_to_cart_url` + `buy_now_url` |
-+| `get_store_info` | ✅ `4Time Repuestos`, moneda CLP |
++| `get_store_info` | ✅ `Tienda Demo`, moneda CLP |
 +
 +Evidencia cruda: `evidence/storefront-mcp-motul.json` y
 +`evidence/storefront-mcp-completo.json`.
@@ -294,11 +294,11 @@ index 0000000..5b9c96a
 +(campos `prep_photo_source`, `prep_photo_available`, `prep_ad_status`,
 +`prep_limitations`). No inventa imágenes, descripciones, códigos ni precios.
 +
-+## Casos certificados con datos reales (4Time Repuestos)
++## Casos certificados con datos reales (Tienda Demo)
 +
 +### Producto incompleto — Motul 7100 (SKU 3374650247304)
 +
-+- URL canónica válida: `https://4timerepuestos.cl/aceite-motor-motul-4t-7100-10w40`
++- URL canónica válida: `https://tiendademo.cl/aceite-motor-motul-4t-7100-10w40`
 +  (HTTP 200; el HTML público muestra solo el logo de portada como imagen).
 +- Storefront MCP: `images: []`, `variants: []`, `description: null`;
 +  SKU/precio (21500)/stock/URL/compra presentes
@@ -326,11 +326,11 @@ index 0000000..5b9c96a
 +- **Agencia:** gestión autorizada multi-comercio (activación manual, sin cobro
 +  automático); mismo canje por comercio gestionado.
 +
-+## Nota sobre la promoción HOLA4TIME
++## Nota sobre la promoción HOLADEMO
 +
-+La tienda anuncia el código HOLA4TIME para primera compra. **No certificado** en
++La tienda anuncia el código HOLADEMO para primera compra. **No certificado** en
 +checkout por EcoCupon: queda fuera del alcance (promoción propia de la tienda,
-+no un cupón EcoCupon). No se modificó el producto ni ningún cupón de 4Time.
++no un cupón EcoCupon). No se modificó el producto ni ningún cupón de Tienda piloto.
 diff --git a/docs/runbooks/rc1/07-advertising-capabilities.md b/docs/runbooks/rc1/07-advertising-capabilities.md
 new file mode 100644
 index 0000000..546756f
@@ -458,7 +458,7 @@ index 0000000..12d1b82
 +## Recorrido de instalación (guion operativo)
 +
 +1. **Publicar/visibilidad**: en Partners, dejar la app visible solo para el
-+   piloto (`4timerepuestos.cl` y la tienda de desarrollo
++   piloto (`tiendademo.cl` y la tienda de desarrollo
 +   `ecocupon-connect-dev`).
 +2. **Instalación desde la tienda piloto**: Apps → EcoCupon → instalar →
 +   consentimiento de scopes → retorno a `/integraciones`.
@@ -580,7 +580,7 @@ index 0000000..6dfc340
 +| 2 | Migraciones: orden, aplicación, reversión | ✅ sin pendientes (local=remoto hasta `20261227200000`) | `02-supabase-migrations.md` |
 +| 3 | Dos cuentas demo aisladas (Emprendedor/Ecommerce) | ✅ creadas con planes vigentes | `03-demo-accounts.md` |
 +| 4 | MCP con tokens OAuth DCR vs JWT sesión | ✅ distinción certificada; DCR punta a punta queda como procedimiento con ChatGPT real | `04-oauth-dcr-certification.md` |
-+| 5 | Storefront MCP de Jumpseller en `/api/mcp` | ✅ 8/8 contra `4timerepuestos.cl/api/mcp`; corrige la conclusión del 404 | `05-jumpseller-storefront-mcp.md` + `evidence/storefront-mcp-*.json` |
++| 5 | Storefront MCP de Jumpseller en `/api/mcp` | ✅ 8/8 contra `tiendademo.cl/api/mcp`; corrige la conclusión del 404 | `05-jumpseller-storefront-mcp.md` + `evidence/storefront-mcp-*.json` |
 +| 6 | Preparación comercial completa/incompleta, foto, URL canónica, canje por plan | ✅ con datos reales (Motul incompleto; Cilindro completo) | `06-product-commercial-readiness.md` |
 +| 7 | Publicidad y limitaciones en web y MCP | ✅ denominación «Crear publicidad»; sin menciones públicas de Creative | `07-advertising-capabilities.md` |
 +| 8 | Privacidad: asistentes externos, consentimiento, revocación | ✅ sección añadida en `/privacidad` | `08-privacy-and-consent.md` |
@@ -759,7 +759,7 @@ index 0000000..352d42f
 +## C) Storefront MCP de Jumpseller (sin OAuth, lectura pública)
 +
 +```bash
-+EP=https://4timerepuestos.cl/api/mcp
++EP=https://tiendademo.cl/api/mcp
 +post(){ curl -s "$EP" -H 'content-type: application/json' -d "$1"; echo; }
 +
 +post '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'

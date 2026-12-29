@@ -19,7 +19,7 @@ posterior, ya en `main` y ya publicado.
 | Sección | Estado |
 |---|---|
 | §5.4 registro sin etiquetas ni legales | **Resuelto**: tenía `id`, `name`, `autocomplete`, etiquetas y enlaces legales en `main`; se le añadieron `<h1>` y consentimiento. Publicado |
-| §5.1, §5.2 hero con maqueta y sello de IA | **Resuelto**: el hero muestra un cupón real de 4Time Repuestos |
+| §5.1, §5.2 hero con maqueta y sello de IA | **Resuelto**: el hero muestra un cupón real de Tienda Demo |
 | §7.3 metadatos idénticos | **Resuelto y desplegado**: cada página tiene los suyos |
 | §8 filas 1, 2, 4 (IA, marca de agua, «cientos») | **Retiradas** del sitio |
 | §7.2 desbordamiento móvil | **Resuelto** en `main` y desplegado; ya no se reproduce |

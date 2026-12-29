@@ -1,7 +1,7 @@
 # 03 — Cuentas de demostración aisladas
 
 Creadas en Supabase de producción con perfiles dedicados; ninguna pertenece a
-un comercio real ni toca cupones de 4Time Repuestos.
+un comercio real ni toca cupones de Tienda Demo.
 
 | Cuenta | Contraseña | plan_type | plan_ends_at | Uso |
 | --- | --- | --- | --- | --- |

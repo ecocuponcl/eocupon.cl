@@ -59,7 +59,7 @@ Negativos: repetir 6–8 de la demo A; además con sesión Emprendedor
 ## C) Storefront MCP de Jumpseller (sin OAuth, lectura pública)
 
 ```bash
-EP=https://4timerepuestos.cl/api/mcp
+EP=https://tiendademo.cl/api/mcp
 post(){ curl -s "$EP" -H 'content-type: application/json' -d "$1"; echo; }
 
 post '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'

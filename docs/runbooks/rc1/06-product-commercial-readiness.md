@@ -5,11 +5,11 @@ Fuente de estados: `lib/product-prep.ts` (`buildProductPrepState`,
 (campos `prep_photo_source`, `prep_photo_available`, `prep_ad_status`,
 `prep_limitations`). No inventa imágenes, descripciones, códigos ni precios.
 
-## Casos certificados con datos reales (4Time Repuestos)
+## Casos certificados con datos reales (Tienda Demo)
 
 ### Producto incompleto — Motul 7100 (SKU 3374650247304)
 
-- URL canónica válida: `https://4timerepuestos.cl/aceite-motor-motul-4t-7100-10w40`
+- URL canónica válida: `https://tiendademo.cl/aceite-motor-motul-4t-7100-10w40`
   (HTTP 200; el HTML público muestra solo el logo de portada como imagen).
 - Storefront MCP: `images: []`, `variants: []`, `description: null`;
   SKU/precio (21500)/stock/URL/compra presentes
@@ -37,8 +37,8 @@ Fuente de estados: `lib/product-prep.ts` (`buildProductPrepState`,
 - **Agencia:** gestión autorizada multi-comercio (activación manual, sin cobro
   automático); mismo canje por comercio gestionado.
 
-## Nota sobre la promoción HOLA4TIME
+## Nota sobre la promoción HOLADEMO
 
-La tienda anuncia el código HOLA4TIME para primera compra. **No certificado** en
+La tienda anuncia el código HOLADEMO para primera compra. **No certificado** en
 checkout por EcoCupon: queda fuera del alcance (promoción propia de la tienda,
-no un cupón EcoCupon). No se modificó el producto ni ningún cupón de 4Time.
+no un cupón EcoCupon). No se modificó el producto ni ningún cupón de Tienda piloto.

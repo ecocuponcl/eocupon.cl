@@ -11,7 +11,7 @@ const COMP_H = 600
 // el cupon vive en el centro, asi que en movil se ve entero.
 const MIN_SCALE = 0.62
 const REEL_END = 15000
-const CODE = "HOLA4TIME"
+const CODE = "HOLAECO"
 const VIEWS = 1284
 const SHARES = 316
 
@@ -559,7 +559,7 @@ export function ReelPlayer() {
               </div>
               <div data-field="2" className={styles.field}>
                 <label className={styles.fieldLabel}>Negocio</label>
-                <div className={styles.input}>4Time Repuestos</div>
+                <div className={styles.input}>EcoCupon</div>
               </div>
               <div data-field="3" className={styles.field}>
                 <label className={styles.fieldLabel}>Código</label>
@@ -572,9 +572,9 @@ export function ReelPlayer() {
 
             <article {...at("card")} className={styles.card}>
               <header {...at("cardH")} className={styles.cardH}>
-                <div className={styles.cardLogo}>4T</div>
+                <div className={styles.cardLogo}>EC</div>
                 <div>
-                  <p className={styles.cardName}>4Time Repuestos</p>
+                  <p className={styles.cardName}>EcoCupon</p>
                   <p className={styles.cardTag}>Repuestos para tu vehículo</p>
                 </div>
               </header>
@@ -613,20 +613,20 @@ export function ReelPlayer() {
             <div {...at("ring")} className={styles.ring} />
 
             <div {...at("sum")} className={styles.sum}>
-              <div className={styles.sumH}>4Time Repuestos</div>
+              <div className={styles.sumH}>EcoCupon</div>
               <div className={styles.sumB}>
                 <p className={styles.sumOff}>-10%</p>
-                <p className={styles.sumCode}>HOLA4TIME</p>
+                <p className={styles.sumCode}>HOLAECO</p>
                 <canvas data-el="qrSum" width={124} height={124} />
               </div>
             </div>
 
             <div className={styles.chat}>
               <div {...at("bub1")} className={styles.bub}>
-                ¡Hola! 10% de descuento en 4Time Repuestos para tu primera compra.
+                ¡Hola! 10% de descuento en tu primera compra.
               </div>
               <div {...at("bubLink")} className={cn(styles.bubLink)}>
-                ecocupon.cl/cupon/4time-10
+                ecocupon.cl/cupon/demo-10
               </div>
               <div {...at("bub2")} className={cn(styles.bub, styles.bubIn)}>
                 ¡Lo usé y me hicieron el descuento, gracias!

@@ -188,7 +188,7 @@ test("Jumpseller catalog sync drops unsafe or private image URLs", () => {
         product: {
           id: 2,
           name: "Bujía",
-          images: [{ url: "https://cdnx.jumpseller.com/4time/bujia.jpg", position: 1 }],
+          images: [{ url: "https://cdnx.jumpseller.com/demo/bujia.jpg", position: 1 }],
           variants: [{ id: 20, price: 4990, stock: 5 }],
         },
       },
@@ -197,7 +197,7 @@ test("Jumpseller catalog sync drops unsafe or private image URLs", () => {
     "batch-1",
   )
   assert.equal(mapped[0].image_url, null)
-  assert.equal(mapped[1].image_url, "https://cdnx.jumpseller.com/4time/bujia.jpg")
+  assert.equal(mapped[1].image_url, "https://cdnx.jumpseller.com/demo/bujia.jpg")
 })
 
 test("ai-background separates internal key from OpenAI key, sanitizes errors and keeps gpt-image-2", async () => {

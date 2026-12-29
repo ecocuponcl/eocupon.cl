@@ -48,7 +48,6 @@ No hay typecheck aparte; el chequeo automático sigue siendo `pnpm lint` y el bu
 - `proxy.ts` — entrada del middleware de sesión (delega en `updateSession`)
 - `supabase/migrations/` — fuente de verdad del esquema. Ojo: el historial está
   desincronizado (ver el aviso de más abajo); no es fiable como registro.
-- `archive/` — SQL histórico y obsoleto; **no ejecutar** (rompe la BD)
 - `.mcp.json` — MCP de Supabase apuntando al project ref `vwjdfyljacoxwabtfoco`
 
 ## Datos

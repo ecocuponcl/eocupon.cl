@@ -113,7 +113,7 @@ export default function HomePage() {
                 </div>
               </article>
               <article className="card imagecard">
-                <Image className="catalogPhoto" src="/marca/4time-producto.jpg" width={800} height={800} sizes="(max-width: 560px) 92vw, 50vw" alt="Producto de ejemplo de un catálogo de ecommerce" />
+                <Image className="catalogPhoto" src="/marketing/ecocupon-poster.jpg" width={800} height={800} sizes="(max-width: 560px) 92vw, 50vw" alt="Producto de ejemplo de un catálogo de ecommerce" />
                 <div className="cardcontent">
                   <h3>Ya tengo una tienda online</h3>
                   <p>Conecta tu tienda Jumpseller, selecciona el producto y prepara la publicidad. Conserva el enlace hacia tu tienda.</p>

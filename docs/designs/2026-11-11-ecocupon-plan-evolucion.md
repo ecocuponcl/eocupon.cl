@@ -80,7 +80,7 @@ Para que el plan no vuelva a ordenar trabajo hecho. `[HV]`
 | Registro con `<h1>`, etiquetas, `autocomplete` y enlaces legales | `5b4e315` |
 | **Error de hidratación #418** corregido | `5b4e315` |
 | **Once promesas falsas** retiradas, incluidos los términos | `5b4e315`, `4fb6e97` |
-| Portada con un **cupón real** de 4Time Repuestos | `1ba5688` |
+| Portada con un **cupón real** de Tienda Demo | `1ba5688` |
 | **Objetivos táctiles** a 44/48 px | `4fb6e97` |
 | `robots.txt` y `sitemap.xml` en producción (daban 404) | `a254a8d` desplegado |
 | **Migración `0010`**: cupones privados legibles por `anon`, de 3 a **0** | aplicada |

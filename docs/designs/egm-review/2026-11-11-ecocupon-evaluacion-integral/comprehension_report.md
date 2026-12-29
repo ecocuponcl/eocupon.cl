@@ -76,7 +76,7 @@ tampoco las afirmaciones agregadas de §7.
 
 **7. Menor — Términos de dominio sin definir.**
 «dunning», «licencia blanca», «cuponera» (usada en todo el documento, nunca
-definida), «Reveniu» (pasarela externa sin enlace) y «4Time Repuestos» (el origen
+definida), «Reveniu» (pasarela externa sin enlace) y «Tienda Demo» (el origen
 del cupón real, sin explicar).
 
 **8. Menor — Nunca se declara la moneda.**

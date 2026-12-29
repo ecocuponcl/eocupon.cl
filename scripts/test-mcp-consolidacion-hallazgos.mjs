@@ -172,7 +172,7 @@ section("Hallazgo 5 — get_coupon por UUID/código, get_creative_assets con OAu
 const couponById = {
   id: "11111111-1111-1111-1111-111111111111",
   title: "Aceite Motor 20% off",
-  business_name: "4Time Repuestos",
+  business_name: "Tienda Demo",
   coupon_code: "ACEITE20",
   discount_percentage: 20,
   description: "Aceites de motor seleccionados",

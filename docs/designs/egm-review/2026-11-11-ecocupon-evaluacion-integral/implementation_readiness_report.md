@@ -77,7 +77,7 @@ Ya no queda ningún `href="#"` en `app/`. El «2024» sobrevivía **solo en `/pr
 ### G4 — §6.1 y §7.1 siguen afirmando que el hero muestra una maqueta y un sello
 falso de IA. `[HV]`
 
-El hero renderiza hoy un cupón real de 4Time Repuestos (`app/page.tsx:87-157`). La
+El hero renderiza hoy un cupón real de Tienda Demo (`app/page.tsx:87-157`). La
 adenda cubrió §5, no estas dos secciones.
 
 ### G5 — La marca de agua no aparece en ninguna parte y la fila 2 de §8 queda sin

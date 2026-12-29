@@ -1,6 +1,6 @@
 # Ecocupon.cl — Diseño y arquitectura
 
-*   **Author:** 4Time Repuestos (`git config user.name` del repositorio)
+*   **Author:** Tienda Demo (`git config user.name` del repositorio)
 *   **Status:** Draft
 *   **Date:** 2026-11-09
 

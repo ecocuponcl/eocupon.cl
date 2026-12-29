@@ -1,6 +1,6 @@
 # Modelo comercial de Ecocupon.cl: suscripciones, pagos y Smarter.RUT
 
-* **Autor:** 4Time Repuestos
+* **Autor:** Tienda Demo
 * **Fecha:** 2026-11-11
 * **Método:** EGM `egm-brainstorm`, modo BRAINSTORM. Siete lentes Goldfish en
   contexto limpio y solo lectura (`egm-design`, `egm-codebase-details`,

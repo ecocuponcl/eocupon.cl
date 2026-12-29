@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 
-  // plan="jumpseller-trial" → otorgar prueba Ecommerce 30 días (retroactivo para 4Time)
+  // plan="jumpseller-trial" → otorgar prueba Ecommerce 30 días (cuentas piloto)
   if (body.plan === "jumpseller-trial") {
     const { data, error } = await admin.rpc("grant_jumpseller_ecommerce_trial", {
       p_user: user.id,

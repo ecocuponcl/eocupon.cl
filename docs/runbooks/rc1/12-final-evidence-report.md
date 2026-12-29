@@ -11,7 +11,7 @@ Diff completo: `evidence/final-diff.diff` (129 líneas).
 | 2 | Migraciones: orden, aplicación, reversión | ✅ sin pendientes (local=remoto hasta `20261227200000`) | `02-supabase-migrations.md` |
 | 3 | Dos cuentas demo aisladas (Emprendedor/Ecommerce) | ✅ creadas con planes vigentes | `03-demo-accounts.md` |
 | 4 | MCP con tokens OAuth DCR vs JWT sesión | ✅ distinción certificada; DCR punta a punta queda como procedimiento con ChatGPT real | `04-oauth-dcr-certification.md` |
-| 5 | Storefront MCP de Jumpseller en `/api/mcp` | ✅ 8/8 contra `4timerepuestos.cl/api/mcp`; corrige la conclusión del 404 | `05-jumpseller-storefront-mcp.md` + `evidence/storefront-mcp-*.json` |
+| 5 | Storefront MCP de Jumpseller en `/api/mcp` | ✅ 8/8 contra `tiendademo.cl/api/mcp`; corrige la conclusión del 404 | `05-jumpseller-storefront-mcp.md` + `evidence/storefront-mcp-*.json` |
 | 6 | Preparación comercial completa/incompleta, foto, URL canónica, canje por plan | ✅ con datos reales (Motul incompleto; Cilindro completo) | `06-product-commercial-readiness.md` |
 | 7 | Publicidad y limitaciones en web y MCP | ✅ denominación «Crear publicidad»; sin menciones públicas de Creative | `07-advertising-capabilities.md` |
 | 8 | Privacidad: asistentes externos, consentimiento, revocación | ✅ sección añadida en `/privacidad` | `08-privacy-and-consent.md` |

@@ -1,4 +1,4 @@
-# Integración oficial Instagram (@4time.motorepuestos) — preparación
+# Integración oficial Instagram (@demo.motorepuestos) — preparación
 
 Regla: no se crean conexiones falsas ni credenciales manuales; la integración
 permanece deshabilitada públicamente hasta funcionar de extremo a extremo.
@@ -9,11 +9,11 @@ permanece deshabilitada públicamente hasta funcionar de extremo a extremo.
 - Authorize contra Meta con `META_APP_ID`/`META_APP_SECRET`/`META_CONFIG_ID`, habilitado solo con `META_CONNECT_ENABLED=true`; lectura de cuentas vía `me/assigned_instagram_accounts?fields=id,username`.
 - Webhook Meta: verificación GET con `META_WEBHOOK_VERIFY_TOKEN` y validación de firma con `META_APP_SECRET`.
 - Publicación: piezas JPEG del cupón + enlace con canal `instagram`; publicación manual soportada hoy; automática exige `ready("instagram")`.
-- Gates de plan correctos: conectar Instagram exige Emprendedor+ (4Time cumple). El bloqueo actual no es de plan: es configuración de la app Meta pendiente.
+- Gates de plan correctos: conectar Instagram exige Emprendedor+ (Tienda piloto cumple). El bloqueo actual no es de plan: es configuración de la app Meta pendiente.
 
 ## Intervención requerida del propietario (checklist)
 
-1. Crear la **app en Meta for Developers** (tipo Business) y asociar la cuenta profesional @4time.motorepuestos a una página/negocio de Meta Business Manager.
+1. Crear la **app en Meta for Developers** (tipo Business) y asociar la cuenta profesional @demo.motorepuestos a una página/negocio de Meta Business Manager.
 2. Configurar **Instagram Login with Facebook Login** (o Login con Instagram según el producto vigente) con callback exacto:
    `https://www.ecocupon.cl/api/connect/instagram/callback`
    y URL de redirección válida del proveedor según `authorize()` en `lib/connect/providers.ts`.
@@ -24,4 +24,4 @@ permanece deshabilitada públicamente hasta funcionar de extremo a extremo.
 
 ## Criterio de cierre
 
-Conectar la cuenta profesional desde `/integraciones` con OAuth real → sincronización que muestre `@4time.motorepuestos` → publicación de una pieza de imagen (y video cuando el canal lo permita) desde el panel → estado `published` con alcance consultable. Mientras tanto, el copy sigue ofreciendo compartir manualmente la pieza, sin prometer publicación automática.
+Conectar la cuenta profesional desde `/integraciones` con OAuth real → sincronización que muestre `@demo.motorepuestos` → publicación de una pieza de imagen (y video cuando el canal lo permita) desde el panel → estado `published` con alcance consultable. Mientras tanto, el copy sigue ofreciendo compartir manualmente la pieza, sin prometer publicación automática.

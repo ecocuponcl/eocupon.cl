@@ -2,7 +2,7 @@ diff --git a/docs/runbooks/rc1/03-demo-accounts.md b/docs/runbooks/rc1/03-demo-a
 index 1019247..fcf7151 100644
 --- a/docs/runbooks/rc1/03-demo-accounts.md
 +++ b/docs/runbooks/rc1/03-demo-accounts.md
-@@ -5,10 +5,14 @@ un comercio real ni toca cupones de 4Time Repuestos.
+@@ -5,10 +5,14 @@ un comercio real ni toca cupones de Tienda Demo.
  
  | Cuenta | Contraseña | plan_type | plan_ends_at | Uso |
  | --- | --- | --- | --- | --- |
@@ -174,7 +174,7 @@ index 0000000..352d42f
 +## C) Storefront MCP de Jumpseller (sin OAuth, lectura pública)
 +
 +```bash
-+EP=https://4timerepuestos.cl/api/mcp
++EP=https://tiendademo.cl/api/mcp
 +post(){ curl -s "$EP" -H 'content-type: application/json' -d "$1"; echo; }
 +
 +post '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
