@@ -114,9 +114,8 @@ export default async function Integrations(){
               <article className={s.tile}><h3>Ecommerce</h3><p>Conecta tu tienda y crea promociones a partir de su catálogo.</p><Link href={start}>Empezar</Link></article>
             </div>
           </section>}
-          {preferred !== "none" && assistantPanel}
           <Connect preferredChannel={prefs?.channel ?? null}/>
-          {preferred === "none" && assistantPanel}
+          {assistantPanel}
           <details id="probar" className={s.panel+" "+s.advanced}><summary>Cuponera y acceso público para asistentes</summary><Link href="/cuponera">Ver ofertas públicas →</Link><PublicCoupons/><Copy value={publicUrl}/><Copy value={publicPrompt}/><small>Solo lectura de promociones públicas.</small></details>
         </div>
       </main>

@@ -31,3 +31,12 @@ Webhooks (`jumpseller.com/support/webhooks/`): eventos Order Pending/Paid/Shippe
 
 - Confirmar plan Jumpseller de 4Time (Pro o superior) para promociones con cupón.
 - Crear manualmente la promoción QA con el código del cupón privado cuando se autorice una prueba de checkout; sin esa autorización no se generan pedidos.
+
+
+## Actualización: evaluación de sincronización de promociones
+
+La documentación oficial OAuth 2 de Jumpseller ahora enumera `read_promotions` y `write_promotions` (https://jumpseller.com/support/oauth-2/). Esto corrige la conclusión anterior sobre permisos: la sincronización de descuentos merece validación técnica. No se ha verificado aún el contrato de las operaciones concretas de su OpenAPI (https://api.jumpseller.com/swagger.json), ni la disponibilidad para nuestra app, su autorización o el plan de una tienda demo. No ampliar scopes ni actualizar la ficha de revisión automáticamente.
+
+Primera fase: verificar en solo lectura el contrato OpenAPI y permisos en demo; importar promociones existentes, incluyendo código, condiciones, vigencia, producto y límites. Segunda fase (autorizada por separado): creación explícitamente confirmada, idempotente y reconciliada de una promoción de descuento en Jumpseller, sin tocar el precio del producto ni duplicar descuentos. Jumpseller conserva la autoridad sobre su checkout.
+
+Antes de usar pedidos en producción para canjes o puntos, auditar el webhook: el ejemplo oficial https://jumpseller.com/support/webhooks/ muestra `order.id` numérico y `order.coupons`/`order.promotions`, mientras el receptor existente presupone ID string y campos singulares. Verificar evento pagado, atribución tienda/owner, firma específica, moneda, devoluciones y unicidad por tienda + pedido. Nunca acreditar dos sellos por reentregas ni considerar un pedido pendiente como canje. No usar el código del cupón como única evidencia de pertenencia a una tienda.

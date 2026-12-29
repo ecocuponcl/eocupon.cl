@@ -48,7 +48,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
   const [catalogPage, setCatalogPage] = useState(0)
   const [catalogCount, setCatalogCount] = useState(0)
   const [linkedMissingPhoto, setLinkedMissingPhoto] = useState(false)
-  const [accent, setAccent] = useState("#18283c")
+  const [accent, setAccent] = useState("#105a44")
   const [coverNotice, setCoverNotice] = useState("")
   const [mode, setMode] = useState<"compose" | "ai">("compose")
   const job = useRef({ key: "", photo: "", id: "" })
@@ -78,7 +78,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
     })).photoId
   }
 
-  async function loadCatalog(page = 0, search = "", initial = false) {
+  async function loadCatalog(page = 0, search = "", initial = false, autoSelectLinked = false) {
     // El endpoint ya filtra por plan, propietario y cuenta Jumpseller.
     const selected = initial ? "" : productId
     const res = await fetch("/api/connect/status?" + catalogQuery(page, search, selected), { cache: "no-store" })
@@ -93,6 +93,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
         if (!byId.ok) throw Error("No se pudo consultar el producto vinculado")
         selectedProduct = (await byId.json()).selectedProduct ?? null
       }
+      if (autoSelectLinked) setSource("catalog")
       setLinkedId(linked)
       setLinkedMissingPhoto(!selectedProduct?.image_url)
       setProductId(selectedProduct?.image_url ? linked : "")
@@ -140,9 +141,11 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
     if (open) {
       reset()
       setSource("upload")
+      setLinkedId(""); setLinkedMissingPhoto(false); setMode("compose")
       void run(async () => {
         setBalance(await call("balance"))
         setHistory((await call("history/" + couponId)).generations ?? [])
+        if (catalogAllowed) await loadCatalog(0, "", true, true)
       })
     }
   }}>
@@ -163,7 +166,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
         <TabsContent value="images" className="flex flex-col gap-3 mt-3">
           {balance && (
             <p>
-              Plan {balance.plan ?? "sin suscripción"} · {balance.remaining} composiciones disponibles este mes ·{" "}
+              Plan {balance.plan ?? "sin suscripción"} · {balance.remaining} composiciones disponibles este mes (3 formatos por composición) ·{" "}
               {mode === "ai" ? "fondo con IA" : "composición automática sin IA"}
             </p>
           )}
@@ -214,7 +217,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
           <fieldset className="flex flex-col gap-2" disabled={busy}>
             <legend className="text-sm font-medium">Modalidad</legend>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Modalidad de creación">
-              <Button size="sm" variant={mode === "compose" ? "default" : "outline"} onClick={() => {setMode("compose"); job.current = { key: "", photo: "", id: "" }; setView(undefined)}}>Composición automática</Button>
+              <Button size="sm" variant={mode === "compose" ? "default" : "outline"} onClick={() => {setMode("compose"); job.current = { key: "", photo: "", id: "" }; setView(undefined)}}>Sin IA · 1 unidad</Button>
               <Button size="sm" variant={mode === "ai" ? "default" : "outline"} disabled={!balance?.ai_available}
                 onClick={() => {setMode("ai"); job.current = { key: "", photo: "", id: "" }; setView(undefined)}}>
                 Fondo con IA{balance?.ai_available ? " · 1 unidad" : " · no disponible"}

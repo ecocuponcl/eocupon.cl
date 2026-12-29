@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { SITE_URL } from "@/lib/site-url"
+import { Creative } from "@/components/creative"
 import { usePlan } from "@/hooks/use-plan"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -54,7 +55,7 @@ function buildImageUrl(
 
 export default function CreateCouponPage() {
   const router = useRouter()
-  const { limits } = usePlan()
+  const { limits, effective, loading: planLoading } = usePlan()
 
   const query = useSearchParams()
   const initialProductId = query.get("producto") || ""
@@ -96,14 +97,24 @@ export default function CreateCouponPage() {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [savedCouponId, setSavedCouponId] = useState<string | null>(null)
+  const [savedPublic, setSavedPublic] = useState(false)
+  const [creativeBalance, setCreativeBalance] = useState<{remaining:number; ai_available:boolean} | null>(null)
+  const [ignoreInitialProduct, setIgnoreInitialProduct] = useState(false)
   const [finalImageUrl, setFinalImageUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_CREATIVE_ENABLED !== "true") return
+    let active = true
+    void fetch("/api/creative/balance", {cache:"no-store"}).then(r => r.ok ? r.json() : null).then(b => {
+      if (active && b && b.plan !== "free" && b.plan && Number.isFinite(b.remaining)) setCreativeBalance({remaining:b.remaining, ai_available:!!b.ai_available})
+    }).catch(() => {})
+    return () => {active = false}
+  }, [])
 
   const applyProduct = (product: StoreProduct) => {
     setSelectedProduct(product)
-    setTitle((current) => (!current || current === selectedProductTitle ? product.title.slice(0, 60) : current))
-    if (product.description) {
-      setDescription((current) => current || product.description!.slice(0, 500))
-    }
+    setTitle((current) => (!current || current === selectedProductTitle || current === selectedProduct?.title.slice(0, 60) ? product.title.slice(0, 60) : current))
+    setDescription(current => !current || current === selectedProduct?.description?.slice(0, 500) ? (product.description ?? "").slice(0, 500) : current)
   }
 
   useEffect(() => {
@@ -120,7 +131,7 @@ export default function CreateCouponPage() {
     let active = true
     const params = new URLSearchParams({ page: "0" })
     if (storeSearch.trim()) params.set("q", storeSearch.trim())
-    if (initialProductId) params.set("product", initialProductId)
+    if (initialProductId && !ignoreInitialProduct) params.set("product", initialProductId)
     const timer = setTimeout(() => {
       void fetch("/api/connect/status?" + params.toString(), { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
@@ -132,7 +143,7 @@ export default function CreateCouponPage() {
             setBusinessName((current) => current || shop.label)
           }
           if (Array.isArray(data.products)) setStoreProducts(data.products)
-          if (data.selectedProduct) {
+          if (!ignoreInitialProduct && data.selectedProduct) {
             setSelectedProduct((current) => {
               if (current) return current
               const p = data.selectedProduct as StoreProduct
@@ -148,7 +159,7 @@ export default function CreateCouponPage() {
       active = false
       clearTimeout(timer)
     }
-  }, [initialProductId, selectedProductTitle, storeSearch])
+  }, [initialProductId, selectedProductTitle, storeSearch, ignoreInitialProduct])
 
   // Preview sin QR hasta que existe el id del cupón; tras guardar usamos la
   // imagen final (con QR) para que lo que se vea sea exactamente lo que se comparte.
@@ -184,6 +195,10 @@ export default function CreateCouponPage() {
   }
 
   const handleSave = async (isPublic = false) => {
+    if (initialProductId && !ignoreInitialProduct && !selectedProduct) {
+      setError("Espera a que cargue el producto de tu tienda antes de guardar, o selecciona otro producto.")
+      return
+    }
     if (!title || !couponCode || !businessName) {
       setError("Por favor completa todos los campos requeridos")
       return
@@ -253,9 +268,8 @@ export default function CreateCouponPage() {
         console.error("No se pudo persistir la imagen del cupón:", imageError.message)
       }
 
-      setSavedCouponId(data.id)
       setFinalImageUrl(finalUrl)
-      const product = selectedProduct?.id || initialProductId
+      const product = selectedProduct?.id
       if (product) {
         const linked = await fetch("/api/connect/jumpseller/link", {
           method: "POST", headers: { "Content-Type": "application/json" },
@@ -263,6 +277,8 @@ export default function CreateCouponPage() {
         }).catch(() => null)
         if (!linked?.ok) setError("Cupón guardado. Vuelve a asociar el producto en Integraciones.")
       }
+      setSavedPublic(Boolean(data.is_public))
+      setSavedCouponId(data.id)
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar")
     } finally {
@@ -303,11 +319,12 @@ export default function CreateCouponPage() {
   return (
     <div className="mx-auto min-w-0 max-w-6xl space-y-6 sm:space-y-8">
       <div>
-        <h1 className="text-2xl font-bold text-foreground">Crear Cupón</h1>
-        <p className="text-muted-foreground">Define tu oferta. Al guardar, obtendrás un QR y podrás preparar una imagen publicitaria para compartir.</p>
+        <h1 className="text-2xl font-bold text-foreground">{savedCouponId ? "Cupón guardado" : "Crear cupón"}</h1>
+        <p className="text-muted-foreground">Primero guarda la oferta y su QR. Después prepara la publicidad con foto propia o del catálogo, con o sin IA.</p>
+        {!savedCouponId && creativeBalance && <p className="mt-2 text-sm font-medium text-primary">{creativeBalance.remaining} composiciones disponibles este mes · {creativeBalance.ai_available ? "IA disponible" : "composición sin IA"}</p>}
       </div>
 
-      {(selectedProduct || selectedProductTitle || storeLabel) && (
+      {(selectedProduct || (!ignoreInitialProduct && selectedProductTitle) || storeLabel) && (
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="space-y-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -328,7 +345,7 @@ export default function CreateCouponPage() {
                   <p className="text-sm font-semibold">
                     {selectedProduct
                       ? "Producto de Jumpseller vinculado"
-                      : selectedProductTitle
+                      : (!ignoreInitialProduct && selectedProductTitle)
                         ? "Promoción desde Jumpseller"
                         : `Catálogo conectado · ${storeLabel}`}
                   </p>
@@ -342,7 +359,7 @@ export default function CreateCouponPage() {
                           : ""}
                         {selectedProduct.stock !== null ? ` · Stock ${selectedProduct.stock}` : ""}
                       </>
-                    ) : selectedProductTitle ? (
+                    ) : (!ignoreInitialProduct && selectedProductTitle) ? (
                       <>
                         {selectedProductTitle}
                         {selectedProductSku ? ` · SKU ${selectedProductSku}` : ""}
@@ -354,12 +371,12 @@ export default function CreateCouponPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {selectedProduct && (
+                {(selectedProduct || (initialProductId && !ignoreInitialProduct)) && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setSelectedProduct(null)}
+                    onClick={() => { setIgnoreInitialProduct(true); setSelectedProduct(null) }}
                   >
                     <X className="mr-1 h-4 w-4" />
                     Quitar
@@ -417,6 +434,15 @@ export default function CreateCouponPage() {
         </Card>
       )}
 
+      {savedCouponId && !planLoading && effective !== "free" && process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && (
+        <Card className="border-primary/30">
+          <CardHeader><CardTitle>Preparar publicidad</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">El cupón ya está guardado. Elige la foto del producto, el fondo automático o con IA. Revisa el resultado antes de compartir.</p>
+            <Creative couponId={savedCouponId} catalogAllowed={limits.catalogAccess} isPublic={savedPublic} />
+          </CardContent>
+        </Card>
+      )}
       <div className="grid gap-8 lg:grid-cols-2">
         {/* Preview Section */}
         <div className="space-y-6">
@@ -488,7 +514,7 @@ export default function CreateCouponPage() {
                     onClick={() => handleSave(false)}
                     disabled={isSaving || !title || !couponCode || !businessName}
                   >
-                    {isSaving ? "Guardando..." : "Guardar"}
+                    {isSaving ? "Guardando..." : "Guardar borrador"}
                   </Button>
                   <Button
                     variant="secondary"
@@ -695,7 +721,7 @@ export default function CreateCouponPage() {
                 </div>
 
                 {/* Tarjeta de premios (fidelizar) */}
-                <div className="rounded-xl border border-border p-4">
+                <div id="tarjeta-premios" className="scroll-mt-24 rounded-xl border border-border p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <Gift className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -713,7 +739,7 @@ export default function CreateCouponPage() {
                   </p>
                   {!limits.loyalty && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      La tarjeta de premios es parte del plan Pro.{" "}
+                      La tarjeta de premios está incluida desde Emprendedor.{" "}
                       <Link href="/precios" className="font-medium text-primary hover:underline">
                         Ver planes
                       </Link>
@@ -792,7 +818,7 @@ export default function CreateCouponPage() {
                   onClick={() => handleSave(false)}
                   disabled={isSaving || !title || !couponCode || !businessName}
                 >
-                  {isSaving ? "Guardando…" : "Guardar"}
+                  {isSaving ? "Guardando…" : "Guardar borrador"}
                 </Button>
                 <Button
                   variant="secondary"

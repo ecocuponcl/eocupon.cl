@@ -91,7 +91,7 @@ const anonymous: Account[] = [
   { provider: "jumpseller", enabled: false },
 ];
 
-export default function Connect({ preferredChannel = null }: { preferredChannel?: SalesChannel | null }) {
+export default function Connect({ preferredChannel = null, mode = "channels" }: { preferredChannel?: SalesChannel | null; mode?: "channels" | "results" }) {
   const [data, setData] = useState<Data | null>();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -107,7 +107,7 @@ export default function Connect({ preferredChannel = null }: { preferredChannel?
     const u = new URL(location.href);
     const requested = u.searchParams.get("onboarding");
     if (requested === "instagram" || requested === "jumpseller") queueMicrotask(() => setOnboardingProvider(requested));
-    if (u.searchParams.has("error")) {
+    if (mode === "channels" && u.searchParams.has("error")) {
       const error = u.searchParams.get("error");
       queueMicrotask(() =>
         setNotice(
@@ -141,7 +141,7 @@ export default function Connect({ preferredChannel = null }: { preferredChannel?
     }
     const debounce = setTimeout(load, productSearch.trim() ? 250 : 0);
     return () => { active = false; clearTimeout(debounce); clearTimeout(timer); };
-  }, [page, productSearch, revision]);
+  }, [page, productSearch, revision, mode]);
 
   async function run(path: string, product?: string, apiKey?: string) {
     if (busy) return;
@@ -192,8 +192,104 @@ export default function Connect({ preferredChannel = null }: { preferredChannel?
     VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])
     && (a.provider !== "jumpseller" || preferredProvider === "jumpseller" || planAllows(userPlan, "pro") || Boolean(a.label)));
   const visibleAccounts = availableAccounts.filter(a =>
-    showAllChannels || !preferredProvider || a.provider === preferredProvider || Boolean(a.label));
+    showAllChannels || !preferredProvider || a.provider === preferredProvider || Boolean(a.label)).sort((a,b) => Number(b.provider === preferredProvider) - Number(a.provider === preferredProvider));
   const hasOtherChannels = availableAccounts.length > visibleAccounts.length;
+
+  if (mode === "results") return (
+    <section className={s.panel} id="resultados-detalle" aria-labelledby="resultados-detalle-title">
+      <div className={s.sectionHeader}><div><h2 id="resultados-detalle-title">Resultados por promoción</h2><p>Consulta visitas, canjes y difusión por canal.</p></div></div>
+      {isLoading && !notice && <p role="status">Consultando resultados…</p>}
+      {isLoggedOut && <Link href="/auth/login">Iniciar sesión</Link>}
+      {notice && <p className={s.notice} role="status">{notice}</p>}
+      {data && (<div className={s.resultContent}>
+          <p>Selecciona un cupón para ver su difusión y canjes.</p>
+          <div className={s.row}>
+            <select
+              aria-label="Cupón"
+              value={coupon}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="">Selecciona un cupón</option>
+              {data.coupons.map((c) => (
+                <option value={c.id} key={c.id}>
+                  {c.title} · {c.coupon_code}
+                </option>
+              ))}
+            </select>
+            <Link href="/dashboard/crear">Crear cupón</Link>
+          </div>
+          {coupon && (
+            <>
+              {offer && <p>Producto asociado · {offer.connect_products.title}</p>}
+              <Link href={`/dashboard/${coupon}/canjes`}>Ver canjes y premios de esta promoción →</Link>
+              <div className={s.row}>
+                {publicCoupon ? <Link href={"/cupon/" + coupon}>Ver promoción</Link> : <span>Promoción privada o vencida · no publicar</span>}
+                {post ? (
+                  <span>
+                    {post.status === "published"
+                      ? "Publicado el " +
+                        new Date(post.created_at).toLocaleDateString("es-CL") +
+                        " · Alcance " +
+                        (post.reach ?? "pendiente")
+                      : post.status === "review"
+                        ? "Confirma el resultado en Instagram"
+                        : "Preparando imagen"}
+                  </span>
+                ) : publicCoupon ? <Link href="/dashboard/mis-cupones">Preparar publicidad y compartir manualmente</Link> : null}
+              </div>
+              {publicCoupon && <div className={s.row}>
+                <select
+                  aria-label="Canal de difusión"
+                  value={channel}
+                  onChange={(e) => setChannel(e.target.value as Channel)}
+                >
+                  {Object.entries(channels).map(([k, v]) => (
+                    <option key={k} value={k}>{v}</option>
+                  ))}
+                </select>
+                <button
+                  onClick={() =>
+                    navigator.clipboard.writeText(url).then(
+                      () => setNotice("Enlace copiado."),
+                      () => setNotice(url),
+                    )
+                  }
+                >
+                  Copiar enlace
+                </button>
+                <a download="ecocupon.png" href={"/api/qr?data=" + encodeURIComponent(url)}>
+                  Descargar QR
+                </a>
+              </div>}
+              <h3>Resultados por enlace</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Origen</th>
+                    <th>Visitas</th>
+                    <th>Obtenidos</th>
+                    <th>Canjes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.metrics.filter((m) => m.coupon_id === coupon).map((m) => (
+                    <tr key={m.channel}>
+                      <td>{channels[m.channel]}</td>
+                      <td>{m.visits}</td>
+                      <td>{m.claims}</td>
+                      <td>{m.redeemed}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!data.metrics.some((m) => m.coupon_id === coupon) && (
+                <p>Aún no hay visitas registradas para esta promoción.</p>
+              )}
+            </>
+          )}
+          </div>)}
+    </section>
+  );
 
   return (
     <section className={s.panel} id="comercios">
@@ -365,96 +461,17 @@ export default function Connect({ preferredChannel = null }: { preferredChannel?
 
       {data && (
         <>
-          <div className={s.subsection}><h2>Promociones y resultados</h2>
-          <p>Selecciona un cupón para ver su difusión y canjes.</p>
-          <div className={s.row}>
-            <select
-              aria-label="Cupón"
-              value={coupon}
-              onChange={(e) => choose(e.target.value)}
-            >
-              <option value="">Selecciona un cupón</option>
-              {data.coupons.map((c) => (
-                <option value={c.id} key={c.id}>
-                  {c.title} · {c.coupon_code}
-                </option>
-              ))}
-            </select>
-            <Link href="/dashboard/crear">Crear cupón</Link>
-          </div>
-          {coupon && (
-            <>
-              {offer && <p>Producto asociado · {offer.connect_products.title}</p>}
-              <div className={s.row}>
-                {publicCoupon ? <Link href={"/cupon/" + coupon}>Ver promoción</Link> : <span>Promoción privada o vencida · no publicar</span>}
-                {post ? (
-                  <span>
-                    {post.status === "published"
-                      ? "Publicado el " +
-                        new Date(post.created_at).toLocaleDateString("es-CL") +
-                        " · Alcance " +
-                        (post.reach ?? "pendiente")
-                      : post.status === "review"
-                        ? "Confirma el resultado en Instagram"
-                        : "Preparando imagen"}
-                  </span>
-                ) : publicCoupon ? <Link href="/dashboard/mis-cupones">Preparar publicidad y compartir manualmente</Link> : null}
-              </div>
-              {publicCoupon && <div className={s.row}>
-                <select
-                  aria-label="Canal de difusión"
-                  value={channel}
-                  onChange={(e) => setChannel(e.target.value as Channel)}
-                >
-                  {Object.entries(channels).map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
-                  ))}
-                </select>
-                <button
-                  onClick={() =>
-                    navigator.clipboard.writeText(url).then(
-                      () => setNotice("Enlace copiado."),
-                      () => setNotice(url),
-                    )
-                  }
-                >
-                  Copiar enlace
-                </button>
-                <a download="ecocupon.png" href={"/api/qr?data=" + encodeURIComponent(url)}>
-                  Descargar QR
-                </a>
-              </div>}
-              <h3>Resultados por enlace</h3>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Origen</th>
-                    <th>Visitas</th>
-                    <th>Obtenidos</th>
-                    <th>Canjes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.metrics.filter((m) => m.coupon_id === coupon).map((m) => (
-                    <tr key={m.channel}>
-                      <td>{channels[m.channel]}</td>
-                      <td>{m.visits}</td>
-                      <td>{m.claims}</td>
-                      <td>{m.redeemed}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!data.metrics.some((m) => m.coupon_id === coupon) && (
-                <p>Aún no hay visitas registradas desde Integraciones.</p>
-              )}
-            </>
-          )}
-          </div>
           {planAllows(userPlan, "business") && (data.count > 0 || productSearch.trim().length > 0) && (
             <>
-              <div id="catalogo" className={s.subsection}><h2>Catálogo de la tienda</h2>
+              <details id="catalogo" className={s.subsection}><summary className={s.catalogTitle}>Catálogo de la tienda · {data.count} productos y variantes</summary>
               <p>Elige un producto para crear un cupón o asociarlo a uno existente.</p>
+              {data.coupons.length > 0 && <details className={s.catalogAssociation}>
+                <summary>Asociar a una promoción existente (opcional)</summary>
+                <select aria-label="Promoción para asociar producto" value={coupon} onChange={e => choose(e.target.value)}>
+                  <option value="">Selecciona una promoción</option>
+                  {data.coupons.map(c => <option key={c.id} value={c.id}>{c.title} · {c.coupon_code}</option>)}
+                </select>
+              </details>}
               <label className={s.search}>
                 <span>Buscar producto o SKU</span>
                 <input
@@ -498,7 +515,7 @@ export default function Connect({ preferredChannel = null }: { preferredChannel?
               ))}
               {page > 0 && <button onClick={() => setPage(page - 1)}>Anterior</button>}{" "}
               {(page + 1) * 50 < data.count && <button onClick={() => setPage(page + 1)}>Siguiente</button>}
-              </div>
+              </details>
             </>
           )}
         </>

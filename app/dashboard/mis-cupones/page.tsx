@@ -54,8 +54,7 @@ function StoreDiscount({ coupon, onConfirmed }: {
       <summary className="cursor-pointer font-medium" aria-label={label}>{label}</summary>
       <p className="mt-2 text-xs text-muted-foreground">
         Cupón creado en Ecocupon con el código <strong>{coupon.coupon_code}</strong>. El descuento en tu
-        tienda se configura manualmente una sola vez con ese mismo código; luego los pedidos que lo usen
-        quedan asociados aquí mediante webhook firmado. Un pedido no cuenta como canje validado.
+        tienda se configura manualmente con ese mismo código. La asociación automática de pedidos requiere validar la conexión de pedidos y su firma; un pedido no cuenta como canje validado.
       </p>
       <ol className="mt-2 list-decimal pl-5 text-xs text-muted-foreground">
         <li>En el panel de Jumpseller crea una promoción «Productos seleccionados» con condición de cupón usando el código {coupon.coupon_code} (requiere plan Jumpseller Pro o superior).</li>
@@ -91,6 +90,8 @@ export default function MisCuponesPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [catalogAllowed, setCatalogAllowed] = useState(false)
+  const [linkedCoupons, setLinkedCoupons] = useState<Set<string>>(new Set())
+  const [creativeAllowed, setCreativeAllowed] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -122,7 +123,18 @@ export default function MisCuponesPage() {
       }
       const profile = profileResult.data
       const plan = effectivePlan(profile?.plan_type, profile?.trial_ends_at, profile?.plan_ends_at)
-      setCatalogAllowed(limitsFor(plan).catalogAccess)
+      const catalog = limitsFor(plan).catalogAccess
+      setCatalogAllowed(catalog)
+      setCreativeAllowed(plan !== "free")
+      if (catalog) {
+        try {
+          const status = await fetch("/api/connect/status?page=0", {cache:"no-store"})
+          if (status.ok) {
+            const data = await status.json()
+            setLinkedCoupons(new Set<string>((data.offers ?? []).map((o: {coupon_id:string}) => o.coupon_id)))
+          }
+        } catch { /* las promociones locales siguen disponibles */ }
+      }
       setLoading(false)
     }
 
@@ -236,8 +248,8 @@ export default function MisCuponesPage() {
                   showActions
                 />
                 {share && <DashboardCouponShare data={share} />}
-                {process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} isPublic={coupon.is_public} />}
-                {catalogAllowed && <StoreDiscount coupon={coupon} onConfirmed={state => setCoupons(coupons.map(c => c.id === coupon.id ? { ...c, store_discount_state: state } : c))} />}
+                {creativeAllowed && process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} isPublic={coupon.is_public} />}
+                {catalogAllowed && (linkedCoupons.has(coupon.id) || ["confirmed_in_store","order_associated"].includes(coupon.store_discount_state ?? "")) && <StoreDiscount coupon={coupon} onConfirmed={state => setCoupons(coupons.map(c => c.id === coupon.id ? { ...c, store_discount_state: state } : c))} />}
               </div>
             )
           })}

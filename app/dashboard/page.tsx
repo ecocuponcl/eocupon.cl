@@ -14,6 +14,7 @@ import {
   Store, Share2,
 } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
+import Connect from "@/app/integraciones/connect"
 import { MerchantOnboarding } from "@/components/merchant-onboarding"
 import { ONBOARDING_KEY, readPreferences, defaultPreferences, primaryRoute, type Preferences } from "@/lib/merchant-onboarding"
 
@@ -177,6 +178,8 @@ export default async function DashboardPage() {
         })}
       </div>
 
+      {stats.total > 0 && <Connect mode="results" />}
+
       {/* ── Acciones rápidas ──────────────────────────────────────────── */}
       <section aria-labelledby="quick-actions-title">
         <h2 id="quick-actions-title" className="mb-4 text-lg font-semibold">
@@ -201,12 +204,15 @@ export default async function DashboardPage() {
             description="Sube foto y describe tu producto o servicio"
           />
           {/* Mis cupones / difusión */}
-          <QuickAction
-            href="/dashboard/mis-cupones"
-            icon={<Share2 className="h-5 w-5" />}
-            title="Mis promociones"
-            description="Prepara publicidad, comparte y revisa resultados"
-          />
+          <div className="space-y-2">
+            <QuickAction
+              href="/dashboard/mis-cupones"
+              icon={<Share2 className="h-5 w-5" />}
+              title="Mis promociones"
+              description="Prepara publicidad, comparte y gestiona canjes y premios"
+            />
+            {limits.loyalty && <Link className="block px-1 text-sm font-medium text-primary underline" href="/dashboard/crear#tarjeta-premios">Configurar tarjeta de premios</Link>}
+          </div>
         </div>
       </section>
 
@@ -338,8 +344,6 @@ function QuickAction({
 
 function MerchantStart({ plan, trialLeft, firstPromotion, preferences }: { plan: PlanType; trialLeft: number; firstPromotion: boolean; preferences: Preferences }) {
   const shop = preferences.channel === "ecommerce"
-  const assistant = preferences.assistant
-  const assistantLabel = assistant === "chatgpt" ? "ChatGPT" : assistant === "claude" ? "Claude" : "Gemini"
   return (
     <section aria-labelledby="merchant-start-title" className="rounded-2xl border border-border bg-secondary/40 p-5 sm:p-6">
       <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Tu primera promoción" : "Siguiente campaña"}</h2>
@@ -354,17 +358,13 @@ function MerchantStart({ plan, trialLeft, firstPromotion, preferences }: { plan:
         <div className="rounded-xl border bg-background p-4">
           <p className="font-semibold">2. Crea tu publicidad</p>
           <p className="mt-1 text-sm text-muted-foreground">Usa una foto propia o del catálogo y prepara una imagen o video.</p>
-          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard/mis-cupones">Mis promociones</Link></Button>
+          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard/crear">Crear y preparar publicidad</Link></Button>
         </div>
         <div className="rounded-xl border bg-background p-4">
-          <p className="font-semibold">3. Comparte y mide</p><p className="mt-1 text-sm text-muted-foreground">Descarga imagen, enlace y QR. Revisa visitas y canjes.</p>
-          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard/mis-cupones">Ver resultados</Link></Button>
+          <p className="font-semibold">3. Comparte y mide</p><p className="mt-1 text-sm text-muted-foreground">Comparte el QR, registra canjes y premia a tus clientes.</p>
+          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard#resultados">Ver resultados</Link></Button>
+          {limitsFor(plan).loyalty && <Link href="/dashboard/crear#tarjeta-premios" className="mt-2 block text-sm font-medium text-primary underline">Configurar tarjeta de premios</Link>}
         </div>
-      </div>
-      <div className="mt-4 flex flex-wrap gap-4 text-sm">
-        <Link href="/integraciones#comercios" className="font-medium text-primary underline">Gestionar conexiones</Link>
-        {assistant!=="none" && <Link href={`/integraciones#${assistant}`} className="font-medium text-primary underline">Configurar {assistantLabel}</Link>}
-        <Link href="/dashboard/cuenta" className="font-medium text-primary underline">Mi plan</Link>
       </div>
     </section>
   )

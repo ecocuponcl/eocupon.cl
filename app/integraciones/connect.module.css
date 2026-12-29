@@ -61,3 +61,15 @@
 @media(max-width:1023px){.panel,.subsection{scroll-margin-top:5rem;}}
 
 .instagramLogo {background:var(--eco-brand-soft);}
+
+.resultContent {display:grid;gap:.75rem;margin-top:1rem;min-width:0;}
+.resultContent h3 {font-size:1rem;font-weight:650;}
+.resultContent a,.catalogAssociation summary {color:var(--eco-brand-green);font-weight:600;text-decoration:underline;text-underline-offset:3px;}
+.catalogAssociation {border:1px solid var(--eco-brand-line);border-radius:10px;padding:.75rem;}
+.catalogAssociation summary {cursor:pointer;}
+.catalogAssociation select {margin-top:.75rem;width:100%;}
+.panel[id="resultados-detalle"] h2 {font-size:1.25rem;font-weight:700;}
+.panel[id="resultados-detalle"] p {color:var(--eco-brand-muted);}
+
+.catalogTitle {font-size:1.1rem;font-weight:700;color:var(--eco-brand-green);cursor:pointer;min-height:44px;}
+details.subsection > :not(summary) {margin-top:.65rem;}
