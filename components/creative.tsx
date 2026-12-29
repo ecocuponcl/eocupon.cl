@@ -146,12 +146,12 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
       })
     }
   }}>
-    <DialogTrigger asChild><Button className="w-full" variant="outline">Crear pieza gráfica</Button></DialogTrigger>
+    <DialogTrigger asChild><Button className="w-full" variant="outline">{videoEnabled ? "Preparar imagen o video" : "Preparar imagen"}</Button></DialogTrigger>
     <DialogContent className="max-h-[92vh] overflow-y-auto">
       <DialogHeader>
-        <DialogTitle>Pieza gráfica para tu promoción</DialogTitle>
+        <DialogTitle>Publicidad de tu promoción</DialogTitle>
         <DialogDescription>
-          Elige la fotografía, compón la pieza y descárgala para compartirla por tus canales.
+          Elige una foto o producto, prepara tu imagen o video y revisa el resultado antes de compartir.
         </DialogDescription>
       </DialogHeader>
       <Tabs defaultValue="images">
@@ -181,15 +181,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
                   job.current = { key: "", photo: "", id: "" }
                 }} />
             )}
-            {source === "import" && <p className="text-xs text-muted-foreground">Trae la imagen que preparaste en Canva o con tu asistente. Se valida, se asocia a esta promoción y se compone con su QR real.</p>}
-            <div className="rounded-md border p-3 text-sm">
-              <p className="font-medium">¿Diseñas en Canva?</p>
-              <p className="text-xs text-muted-foreground">Abre tu cuenta de Canva, exporta PNG o JPG y vuelve a importar la imagen. No se envían datos automáticamente ni se incluye Canva Pro.</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <a href="https://www.canva.com/" target="_blank" rel="noopener noreferrer" className="underline">Abrir Canva ↗</a>
-                {source !== "import" && <Button size="sm" variant="outline" onClick={() => chooseSource("import")}>Importar diseño de Canva</Button>}
-              </div>
-            </div>
+            {source === "import" && <p className="text-xs text-muted-foreground">Importa un PNG, JPG o WebP preparado fuera de EcoCupon. Añadiremos el QR de esta promoción.</p>}
             {source === "catalog" && (
               <div className="flex flex-col gap-2 text-sm">
                 {!linkedId && <>

@@ -62,24 +62,23 @@ type Data = {
   }[];
 };
 
-/** Tarjetas visibles: Publora, Instagram, Jumpseller. Omnisend oculto en UI. */
-const VISIBLE_PROVIDERS: Array<"jumpseller" | "instagram" | "publora"> = [
+/** Tarjetas visibles: Instagram y Jumpseller. Omnisend y Publora ocultos en UI. */
+const VISIBLE_PROVIDERS: Array<"jumpseller" | "instagram"> = [
   "instagram",
   "jumpseller",
-  "publora",
 ];
 const PROVIDER_PLAN_REQUIRED: Record<string, PlanType | null> = {
   instagram: "pro",
   jumpseller: "business",
-  publora: "pro",
   omnisend: null,
+  publora: null,
 };
 const PLAN_RANK: Record<PlanType, number> = { free: 0, pro: 1, business: 2, agencia: 3 };
 const PLAN_DISPLAY: Record<PlanType, string> = {
   free: "Sin plan activo",
   pro: "Emprendedor",
   business: "Ecommerce",
-  agencia: "Agencia",
+  agencia: "Agencia",   // oculto en UI pública pero conserva cuentas existentes
 };
 function planAllows(userPlan: PlanType, required: PlanType | null) {
   if (!required) return true;
@@ -89,7 +88,6 @@ function planAllows(userPlan: PlanType, required: PlanType | null) {
 const anonymous: Account[] = [
   { provider: "instagram", enabled: false },
   { provider: "jumpseller", enabled: false },
-  { provider: "publora", enabled: false },
 ];
 
 export default function Connect() {
@@ -99,8 +97,6 @@ export default function Connect() {
   const [coupon, choose] = useState("");
   const [channel, setChannel] = useState<Channel>("direct");
   const [productSearch, setProductSearch] = useState("");
-  const [omnisendKey, setOmnisendKey] = useState("");
-  const [publoraKey, setPubloraKey] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
   const [onboardingProvider, setOnboardingProvider] = useState<"instagram" | "jumpseller" | null>(null);
@@ -171,8 +167,6 @@ export default function Connect() {
           ? "Conexión eliminada en Ecocupon. Puedes retirar el permiso en el proveedor."
           : "Cambios guardados.",
       );
-      if (path === "omnisend/connect") setOmnisendKey("");
-      if (path === "publora/connect") setPubloraKey("");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Intenta nuevamente");
     } finally {
@@ -189,18 +183,14 @@ export default function Connect() {
   const offer = data?.offers.find((x) => x.coupon_id === coupon);
   const products = data?.products ?? [];
 
-  // data === undefined: cargando — no mostrar tarjetas aún para no engañar
-  // data === null:      sin sesión — mostrar tarjetas en modo anónimo
-  // data !== null/undefined: sesión activa con estado real
   const isLoading = data === undefined;
   const isLoggedOut = data === null;
   const visibleAccounts =
     isLoading ? [] :
-    isLoggedOut ? anonymous.filter(a => a.provider !== "publora") :
+    isLoggedOut ? anonymous :
     data.accounts.filter(a => {
       if (!VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])) return false;
       if (onboardingProvider) return a.provider === onboardingProvider;
-      if (a.provider === "publora") return Boolean(a.label);
       if (a.provider === "jumpseller") return planAllows(userPlan, "pro") || Boolean(a.label);
       return true;
     });
@@ -238,7 +228,7 @@ export default function Connect() {
           )}
           {(userPlan === "pro" || userPlan === "free") && (
             <Link href="/dashboard/cuenta" className={s.planUpgradeLink}>
-              {userPlan === "free" ? "Conocer Emprendedor" : "Conocer Ecommerce o Agencia"}
+              {userPlan === "free" ? "Conocer Emprendedor" : "Conocer Ecommerce"}
             </Link>
           )}
         </div>
@@ -251,12 +241,9 @@ export default function Connect() {
       <div className={s.grid}>
         {visibleAccounts.map((a) => {
           const shop = a.provider === "jumpseller";
-          const pub = a.provider === "publora";
-          const omn = a.provider === "omnisend";
           const required = PROVIDER_PLAN_REQUIRED[a.provider];
           const trialEligible = shop && userPlan === "pro";
           const allowed = trialEligible || planAllows(userPlan, required);
-          // Bloquear por plan solo cuando hay sesión real (not null/undefined)
           const planGated = !isLoggedOut && !isLoading && !allowed;
 
           return (
@@ -264,17 +251,13 @@ export default function Connect() {
               <div className={s.providerHead}>
                 {shop ? (
                   <Image src="/integrations/jumpseller.svg" alt="Jumpseller" width={142} height={34} className={s.wordmark} />
-                ) : pub ? (
-                  <span className={s.publoraWordmark}>Publora</span>
-                ) : omn ? (
-                  <Image src="/integrations/omnisend.svg" alt="Omnisend" width={124} height={34} className={s.wordmark} />
                 ) : (
                   <div className={`${s.providerLogo} ${s.instagramLogo}`} aria-hidden="true">
                     <Image src="/integrations/instagram.svg" alt="" width={21} height={21} />
                   </div>
                 )}
-                <h2 className={(shop || pub || omn) ? s.srOnly : undefined}>
-                  {shop ? "Jumpseller" : pub ? "Publora" : omn ? "Omnisend" : "Instagram"}
+                <h2 className={shop ? s.srOnly : undefined}>
+                  {shop ? "Jumpseller" : "Instagram"}
                 </h2>
                 {required && (
                   <span
@@ -291,11 +274,7 @@ export default function Connect() {
               <p className={s.description}>
                 {shop
                   ? "Importa productos, precios y variantes. Los descuentos se gestionan en Ecocupon."
-                  : pub
-                    ? "Conexión avanzada para publicación automatizada; pendiente de certificación comercial."
-                    : omn
-                      ? "Envía eventos de activación y canje a tu cuenta Omnisend respetando el consentimiento."
-                      : "Consulta la conexión de tu cuenta profesional. Para preparar publicidad, descarga y comparte la pieza de forma manual desde el panel."}
+                  : "Conecta tu cuenta profesional para publicar promociones directamente desde EcoCupon."}
               </p>
 
               {/* Tarjeta conectada */}
@@ -307,28 +286,22 @@ export default function Connect() {
                       ? "Sincronizando"
                       : a.issue
                         ? "Requiere atención"
-                        : omn && !a.synced
-                          ? "API key guardada · verificación pendiente"
-                          : "Conectada"}
+                        : "Conectada"}
                   </strong>
                   <p className={s.syncInfo}>
                     {shop
-                      ? data?.count + " productos y variantes"
-                      : pub || omn
-                        ? "Publicaciones y eventos de contenido"
-                        : data?.posts.filter((p) => p.status === "published").length + " publicaciones"}{" "}
+                      ? (data?.count ?? 0) + " productos y variantes"
+                      : (data?.posts.filter((p) => p.status === "published").length ?? 0) + " publicaciones"}{" "}
                     ·{" "}
                     {a.synced
-                      ? (pub || omn ? "Verificada " : "Última sincronización ") +
+                      ? (shop ? "Última sincronización " : "Última sincronización ") +
                         new Date(a.synced).toLocaleString("es-CL")
-                      : pub || omn
-                        ? "Las credenciales se usan solo desde el servidor"
-                        : "Primera sincronización pendiente"}
+                      : "Primera sincronización pendiente"}
                   </p>
                   {a.issue && <p role="alert">{a.issue}</p>}
                   <div className={`${s.row} ${s.cardActions}`}>
                     <button disabled={busy || a.busy} onClick={() => run(a.provider + "/sync")}>
-                      {pub || omn ? "Verificar" : "Sincronizar"}
+                      Sincronizar
                     </button>
                     <button disabled={busy || a.busy} onClick={() => run(a.provider + "/disconnect")}>
                       Desconectar
@@ -347,17 +320,15 @@ export default function Connect() {
                 <div className={s.planGate}>
                   <p className={s.planGateMsg}>
                     {shop
-                      ? "Conectar Jumpseller requiere Emprendedor o superior. El catálogo completo requiere Ecommerce o Agencia."
-                      : pub
-                        ? "Publora está pendiente de certificación."
-                        : "Conectar Instagram requiere Emprendedor o superior."}
+                      ? "Conectar Jumpseller requiere Emprendedor o superior. El catálogo completo requiere Ecommerce."
+                      : "Conectar Instagram requiere Emprendedor o superior."}
                   </p>
                   <Link href="/precios" className={s.planGateLink}>
                     Ver planes y precios →
                   </Link>
                 </div>
 
-              ) : a.enabled && !omn && !pub ? (
+              ) : a.enabled ? (
                 <button
                   disabled={busy}
                   className={s.primaryAction}
@@ -366,60 +337,15 @@ export default function Connect() {
                   {shop ? "Conectar tienda" : "Conectar Instagram"}
                 </button>
 
-              ) : pub && a.enabled ? (
-                /* Publora: verificación de conexión; publicación P1 */
-                <div className={s.search}>
-                  <label htmlFor="publora-key">API key de Publora</label>
-                  <input
-                    id="publora-key"
-                    type="password"
-                    autoComplete="new-password"
-                    value={publoraKey}
-                    onChange={(event) => setPubloraKey(event.target.value)}
-                    placeholder="Pega la API key desde publora.com → API"
-                  />
-                  <small>Se cifra en el servidor. Conecta los canales y genera tu clave en Publora. La publicación desde Ecocupon aún no está habilitada.</small>
-                  <button
-                    disabled={busy || publoraKey.trim().length < 16}
-                    onClick={() => run("publora/connect", undefined, publoraKey.trim())}
-                  >
-                    Guardar conexión
-                  </button>
-                </div>
-
-              ) : a.enabled && omn ? null
-
-              : (
+              ) : (
                 <>
                   <strong className={s.pending}>Pendiente de configuración</strong>
-                  {!omn && !shop && !pub && (
+                  {!shop && (
                     <p>
                       El inicio de sesión oficial de Meta se habilitará cuando termine la configuración de la aplicación Ecocupon.
                     </p>
                   )}
                 </>
-              )}
-
-              {/* Formulario Omnisend */}
-              {omn && data && !a.label && a.enabled && (
-                <div className={s.search}>
-                  <label htmlFor="omnisend-key">API key de Omnisend</label>
-                  <input
-                    id="omnisend-key"
-                    type="password"
-                    autoComplete="new-password"
-                    value={omnisendKey}
-                    onChange={(event) => setOmnisendKey(event.target.value)}
-                    placeholder="Pega la API key generada para Ecocupon"
-                  />
-                  <small>Se cifra y almacena en el servidor. Usa permisos de lectura y escritura para contactos y eventos.</small>
-                  <button
-                    disabled={busy || omnisendKey.trim().length < 16}
-                    onClick={() => run("omnisend/connect", undefined, omnisendKey.trim())}
-                  >
-                    Guardar conexión
-                  </button>
-                </div>
               )}
 
               {a.provider === "instagram" && !a.label && <p>¿No tienes Instagram? <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Crea tu cuenta ↗</a><br /><small>También puedes <Link href="/dashboard/crear">crear tu promoción sin Instagram</Link>.</small></p>}

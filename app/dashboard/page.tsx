@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/empty"
 import {
   AlertCircle, Plus, Ticket, Eye, QrCode, Lock,
-  Store, Image as ImageIcon, Share2,
+  Store, Share2,
 } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
 import { MerchantOnboarding } from "@/components/merchant-onboarding"
@@ -127,10 +127,10 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <MerchantStart plan={plan} trialLeft={trialLeft} firstPromotion={stats.total === 0} preferences={preferences} />
+      {stats.total === 0 && <MerchantStart plan={plan} trialLeft={trialLeft} firstPromotion preferences={preferences} />}
 
       {/* ── Métricas reales ────────────────────────────────────────────── */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div id="resultados" className="grid scroll-mt-20 gap-4 sm:grid-cols-3">
         {[
           {
             icon: <Ticket className="h-5 w-5" style={{ color: "#142d24" }} />,
@@ -184,9 +184,9 @@ export default async function DashboardPage() {
         <h2 id="quick-actions-title" className="mb-4 text-lg font-semibold">
           Acciones
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {/* Crear desde catálogo */}
-          {(preferences.channel === "ecommerce" || limits.jumpseller) && <QuickAction
+          {limits.catalogAccess && <QuickAction
             href={plan !== "free" ? "/integraciones?onboarding=jumpseller#comercios" : "/dashboard/cuenta"}
             icon={<Store className="h-5 w-5" />}
             title="Desde catálogo"
@@ -202,19 +202,12 @@ export default async function DashboardPage() {
             title="Oferta manual"
             description="Sube foto y describe tu producto o servicio"
           />
-          {/* Pieza gráfica: composición automática con la foto del comercio */}
-          <QuickAction
-            href="/dashboard/mis-cupones"
-            icon={<ImageIcon className="h-5 w-5" />}
-            title="Crear pieza gráfica"
-            description="Compón tu publicidad con tu foto, el catálogo o una imagen externa"
-          />
           {/* Mis cupones / difusión */}
           <QuickAction
             href="/dashboard/mis-cupones"
             icon={<Share2 className="h-5 w-5" />}
             title="Mis promociones"
-            description="Ver, editar y compartir tus cupones activos"
+            description="Prepara publicidad, comparte y revisa resultados"
           />
         </div>
       </section>
@@ -362,9 +355,8 @@ function MerchantStart({ plan, trialLeft, firstPromotion, preferences }: { plan:
         </div>
         <div className="rounded-xl border bg-background p-4">
           <p className="font-semibold">2. Crea tu publicidad</p>
-          <p className="mt-1 text-sm text-muted-foreground">{preferences.design==="canva" ? "Exporta tu diseño de Canva e impórtalo en el cupón." : "Usa tu foto, catálogo o una imagen externa."}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Usa una foto propia o del catálogo y prepara una imagen o video.</p>
           <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard/mis-cupones">Mis promociones</Link></Button>
-          {preferences.design==="canva"&&<Link className="mt-2 block text-sm underline" href="/integraciones#canva">Guía de Canva</Link>}
         </div>
         <div className="rounded-xl border bg-background p-4">
           <p className="font-semibold">3. Comparte y mide</p><p className="mt-1 text-sm text-muted-foreground">Descarga imagen, enlace y QR. Revisa visitas y canjes.</p>

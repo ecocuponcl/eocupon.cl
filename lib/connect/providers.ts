@@ -15,6 +15,7 @@ export type Credentials = {
   refresh?: string;
   expires?: number;
   business?: string;
+  facebookUserId?: string;   // App-Scoped User ID (ASID) — coincide con user_id en signed_request
   hooks?: Hook[];
   storeId?: string;
 };
@@ -188,6 +189,58 @@ export async function exchange(
       : undefined,
   };
 }
+
+/**
+ * Renueva un token de larga duración de Meta (válido ~60 días).
+ * Llama a GET /oauth/access_token?grant_type=fb_exchange_token con el token
+ * existente. No requiere client_id/secret en el query cuando se usa el token
+ * del usuario; Meta devuelve un token nuevo con otra ventana de 60 días.
+ * https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived
+ */
+export async function refreshMetaToken(token: string): Promise<Credentials> {
+  const q = new URLSearchParams({
+    grant_type: "fb_exchange_token",
+    client_id: env.META_APP_ID!,
+    client_secret: env.META_APP_SECRET!,
+    fb_exchange_token: token,
+  });
+  const data = await request(graph + "oauth/access_token?" + q, {});
+  if (!data.access_token) throw new Failure("No se pudo renovar el token de Meta");
+  return {
+    token: data.access_token,
+    expires: data.expires_in
+      ? Date.now() + 1000 * Number(data.expires_in)
+      : Date.now() + 60 * 24 * 3600 * 1000, // fallback: 60 días
+  };
+}
+
+/**
+ * Verifica y decodifica un signed_request de Meta.
+ * Formato: base64url(HMAC-SHA256) + "." + base64url(JSON payload)
+ * https://developers.facebook.com/docs/reference/login/signed-request/
+ */
+export function decodeSignedRequest(signedRequest: string, secret: string): Record<string, unknown> | null {
+  const parts = signedRequest.split(".");
+  if (parts.length !== 2) return null;
+  const [encodedSig, encodedPayload] = parts;
+  // Recalcular firma
+  const expectedSig = createHmac("sha256", secret)
+    .update(encodedPayload)
+    .digest("base64url");
+  // Comparación en tiempo constante
+  try {
+    const sigBuf = Buffer.from(encodedSig, "base64url");
+    const expBuf = Buffer.from(expectedSig, "base64url");
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return null;
+  } catch {
+    return null;
+  }
+  try {
+    return JSON.parse(Buffer.from(encodedPayload, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
 export async function identity(p: Provider, c: Credentials) {
   if (p === "omnisend" || p === "publora") throw new Failure("Este proveedor usa conexión por API key");
   if (p === "jumpseller") {
@@ -202,8 +255,15 @@ export async function identity(p: Provider, c: Credentials) {
     ].map((event) => ({ event, key: randomBytes(16).toString("hex") }));
     return { external_id: String(store.code), label: store.name || store.code };
   }
-  const me = await api(p, c.token, "me?fields=client_business_id");
+  // me.id es el App-Scoped User ID (ASID) — el mismo identificador que Meta envía
+  // en payload.user_id del signed_request de deauthorize/deletion callbacks.
+  // client_business_id es el Business ID del Business Manager, un identificador
+  // distinto que no se puede usar para resolver la identidad en los callbacks.
+  const me = await api(p, c.token, "me?fields=id,client_business_id");
   c.business = me.client_business_id;
+  // Guardar el ASID en las credenciales para que el callback OAuth pueda
+  // persistirlo en connect_accounts.facebook_user_id.
+  c.facebookUserId = me.id ? String(me.id) : undefined;
   const { data, paging } = await api(
     p,
     c.token,
