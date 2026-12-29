@@ -1,302 +1,203 @@
 import Link from "next/link"
 import Image from "next/image"
-import QRCode from "qrcode"
-import { EcoPage } from "@/components/eco-page"
-import { EcoHeader } from "@/components/eco-header"
-import { EcoFooter } from "@/components/eco-footer"
-import { pageMetadata } from "@/lib/seo"
-import { SITE_URL } from "@/lib/site-url"
-import styles from "./commerce.module.css"
+import { PromotionGallery } from "@/components/promotion-gallery"
+import { JsonLd } from "@/components/json-ld"
+import { pageMetadata, faqJsonLd } from "@/lib/seo"
+import { FLOW_PLANS } from "@/lib/flow"
+import { trialCampaignLimit, trialPilotRestricted } from "@/lib/trial/config"
+import { trialPath } from "@/lib/trial/navigation"
+import "./conversion-landing.css"
 
 export const metadata = pageMetadata({
-  title: "EcoCupon.cl · Vende hoy. Haz que te vuelvan a comprar.",
-  absoluteTitle: true, path: "/",
-  description:
-    "Para ferias, emprendimientos y tiendas de Chile: crea promociones con IA, comparte en Instagram y WhatsApp y haz que tus clientes vuelvan con un QR.",
-  image: {
-    url: SITE_URL + "/fotos/mercado-stand-in.jpg",
-    alt: "Comerciante presenta sus productos en un mercado",
-  },
+  title: "EcoCupon.cl · Tu próxima promoción, lista para compartir",
+  absoluteTitle: true,
+  path: "/",
+  description: "Crea promociones para tu negocio con una foto, un beneficio, un QR y un enlace. Comparte por tus canales y consulta los canjes registrados, con o sin tienda online.",
 })
 
-// ── Recorridos comerciales ────────────────────────────────────────────────────
-const withEcommerce = [
-  "Conecta tu tienda Jumpseller",
-  "Selecciona el producto que quieres promocionar",
-  "Define el descuento, la vigencia y las condiciones",
-  "Prepara una imagen en Canva o sube la tuya y compártela",
-  "El cliente abre la promoción en EcoCupon y puede continuar a tu tienda",
+const steps = [
+  { title: "Elige lo que quieres promocionar", description: "Sube una foto o selecciona un producto de tu catálogo conectado." },
+  { title: "Define una oferta", description: "Agrega beneficio, vigencia y condiciones. Obtén un cupón con QR y enlace." },
+  { title: "Comparte y mide", description: "Descarga la imagen, comparte el enlace y registra los canjes desde tu cuenta." },
 ]
 
-const withoutEcommerce = [
-  "Sube la fotografía de tu producto o servicio",
-  "Escribe el nombre, la descripción y el beneficio",
-  "EcoCupon genera un cupón con código QR",
-  "Comparte en Instagram, WhatsApp o imprime el sticker",
-  "El cliente abre el cupón y tu comercio valida el canje",
-]
-
-// ── Casos de uso ─────────────────────────────────────────────────────────────
-const uses = [
-  ["Ferias libres", "Entrega un QR para que tus clientes vuelvan en la próxima feria.", "/stickers"],
-  ["Vitrinas", "Ofrece un descuento de bienvenida a quien pasa frente a tu tienda.", "/stickers"],
-  ["Despachos", "Incluye un incentivo para la próxima compra en cada pedido.", "/stickers"],
-  ["Productos", "Promociona tus artículos y facilita la próxima compra.", "/cuponera"],
-  ["Servicios", "Entrega un beneficio a los asistentes para su próxima reserva.", "/stickers"],
-  ["Fidelización", "Premia las visitas frecuentes con una tarjeta digital de sellos.", "/planes"],
-  ["Reciclaje", "Recompensa la entrega de materiales en los puntos de tu programa.", "/reciclaje"],
-] as const
-
-// ── QR del sticker ────────────────────────────────────────────────────────────
-function Sticker() {
-  const grid = QRCode.create(SITE_URL + "/cuponera", { errorCorrectionLevel: "M" }).modules
-  const cells = Array.from(grid.data, (bit, i) =>
-    bit ? `M${i % grid.size} ${Math.floor(i / grid.size)}h1v1h-1z` : ""
-  ).join("")
-  return (
-    <Link href="/cuponera" className={styles.sticker} aria-label="Abrir la cuponera de EcoCupon">
-      <strong>EcoCupon</strong>
-      <svg aria-hidden="true" viewBox={`-4 -4 ${grid.size + 8} ${grid.size + 8}`} shapeRendering="crispEdges">
-        <path d={cells} fill="#092f28" />
-      </svg>
-      <span>Ver descuentos ↗</span>
-    </Link>
-  )
-}
-
-// ── Paso numerado ─────────────────────────────────────────────────────────────
-function Step({ n, text }: { n: number; text: string }) {
-  return (
-    <li className={styles.journeyStep}>
-      <span className={styles.stepNum}>{n}</span>
-      <span>{text}</span>
-    </li>
-  )
-}
+const formatClp = (amount: number) => "$" + amount.toLocaleString("es-CL")
 
 export default function HomePage() {
+  const publicTrial = Boolean(trialCampaignLimit()) && !trialPilotRestricted()
+  const trialHref = publicTrial ? trialPath(null, "pro") : "/auth/registro"
+  const trialCopy = publicTrial
+    ? "Valida tu correo para activar tu prueba · Sin tarjeta ni renovación automática"
+    : "7 días de prueba de Emprendedor · Sin tarjeta ni renovación automática"
+  const trialNote = publicTrial
+    ? "Valida tu correo y recibe un cupón para activar la prueba. No hay cobro ni renovación automática."
+    : "La prueba inicial de Emprendedor dura 7 días, sin tarjeta ni renovación automática."
+  const faq = [
+    { q: "¿Necesito una tienda online?", a: "No. Puedes usar tus fotos y datos de productos o servicios y compartir las promociones en tus canales." },
+    { q: "¿Tengo que pagar para probar?", a: trialNote + " Revisa las condiciones vigentes en la página de precios." },
+    { q: "¿EcoCupon publica automáticamente en mis redes?", a: "La difusión disponible es manual mediante imagen y enlace. La publicación automática requiere certificación adicional." },
+    { q: "¿Cómo sabe mi comercio que un cupón fue usado?", a: "El cliente abre el cupón o muestra su QR. El comercio registra la validación y puede consultar los canjes registrados." },
+    { q: "¿También puedo usar IA para preparar la promoción?", a: "Sí. Puedes usar tus propias herramientas para preparar textos e imágenes y llevarlos a EcoCupon. La generación de imágenes integrada depende de disponibilidad, plan y saldo." },
+  ]
   return (
-    <EcoPage>
-      <EcoHeader />
-      <main className={"eco-container " + styles.main}>
-
-        {/* ── Hero ─────────────────────────────────────────────────────── */}
-        <section className={styles.hero}>
-          <div>
-            <p className={styles.kicker}>Ferias, emprendimientos y tiendas de Chile</p>
-            <h1>Vende hoy.<br /><span className={styles.heroAccent}>Haz que te vuelvan a comprar.</span></h1>
-            <p className={styles.lead}>Una foto de lo que vendes, una oferta y un QR para que tus clientes vuelvan. Desde tu celular, sin tener que crear una tienda online.</p>
-            <div className={styles.assistantStrip} aria-label="Asistentes para preparar tu promoción"><span>Trabaja con tu IA favorita</span><Link href="/integraciones#chatgpt">ChatGPT</Link><Link href="/integraciones#claude">Claude</Link><Link href="/integraciones#gemini">Gemini</Link></div>
-            <p className={styles.note}>Prueba inicial de 7 días de Emprendedor, sin tarjeta ni renovación automática.</p>
-            <div className={styles.actions}>
-              <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                Crear mi primera promoción
-              </Link>
-              <Link className="eco-btn eco-btn--quiet" href="/integraciones#asistentes">
-                Cómo usar mi IA →
-              </Link>
+    <div className="ec-conversion">
+      <JsonLd data={faqJsonLd(faq)} />
+      <a className="skip" href="#contenido">Saltar al contenido</a>
+      <div className="notice">{trialCopy}</div>
+      <nav className="nav" aria-label="Principal">
+        <div className="wrap">
+          <Link className="brand" href="/">
+            <Image src="/icon.svg?v=brand2" width={30} height={30} alt="" unoptimized />
+            EcoCupon.cl
+          </Link>
+          <div className="navlinks">
+            <a href="#como-funciona">Cómo funciona</a>
+            <a href="#planes">Planes</a>
+            <Link href="/integraciones">Integraciones</Link>
+            <Link href="/auth/login">Ingresar</Link>
+            <Link className="btn dark smallbtn" href={trialHref}>Empezar <span aria-hidden="true">↗</span></Link>
+          </div>
+        </div>
+      </nav>
+      <main id="contenido">
+        <section className="hero">
+          <div className="wrap">
+            <div>
+              <p className="eyebrow">Promociones digitales para tu negocio</p>
+              <h1>Tu próxima promoción, <span>lista para compartir.</span></h1>
+              <p className="lead">Convierte una foto de tu producto o servicio en una oferta con QR y enlace. Compártela, registra los canjes y descubre qué promociones funcionan.</p>
+              <div className="actions">
+                <Link className="btn primary" href={trialHref}>Crear mi primera promoción <span aria-hidden="true">↗</span></Link>
+                <a className="btn outline" href="#como-funciona">Ver cómo funciona</a>
+              </div>
+              <p className="trust"><span>✓ Con o sin tienda online</span><span>✓ Desde tu celular</span></p>
+            </div>
+            <PromotionGallery />
+          </div>
+        </section>
+        <section className="quick" aria-label="Beneficios">
+          <div className="wrap"><span>Imagen para redes</span><span>QR y enlace</span><span>Canjes medibles</span></div>
+        </section>
+        <section className="section" id="como-funciona">
+          <div className="wrap video-layout">
+            <div className="reel">
+              <video controls playsInline preload="metadata" poster="/marketing/ecocupon-poster.jpg" aria-label="Video publicitario de EcoCupon.cl, textos integrados" src="/marketing/ecocupon-vertical.mp4">
+                Tu navegador no admite video. <a href="/marketing/ecocupon-vertical.mp4">Ver video</a>.
+              </video>
+            </div>
+            <div>
+              <p className="eyebrow darktext">Así de simple</p>
+              <h2>Una foto. Una oferta. Una promoción.</h2>
+              <p className="description">No necesitas dominar diseño ni crear una tienda nueva para empezar.</p>
+              <div className="steps">
+                {steps.map((step, index) => (
+                  <div key={step.title} className="step">
+                    <span className="step-num" aria-hidden="true">{index + 1}</span>
+                    <div><strong>{step.title}</strong><p>{step.description}</p></div>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-          <div className={styles.photo}>
-            <Image
-              src="/fotos/mercado-stand-in.jpg"
-              fill
-              sizes="(max-width: 850px) 92vw, 46vw"
-              alt="Comerciante presenta sus productos en un mercado"
-              priority
-            />
-            <div className={styles.photoLabel}>De tu puesto al celular de tu cliente</div>
-            <Sticker />
-          </div>
         </section>
-
-        {/* ── Del producto a la promoción ───────────────────────────────── */}
-        <section className={styles.steps} aria-label="Cómo funciona">
-          <div>
-            <strong>1. Toma una foto</strong>
-            De lo que vendes. Pide a tu IA ideas para la promoción o escribe tu oferta.
-          </div>
-          <div>
-            <strong>2. Crea y comparte</strong>
-            EcoCupon crea el cupón. Prepara la imagen y compártela por Instagram o WhatsApp.
-          </div>
-          <div>
-            <strong>3. Haz que vuelvan</strong>
-            El cliente abre el enlace o escanea el QR. Valida el canje y consulta los resultados.
-          </div>
-        </section>
-
-        {/* ── Dos recorridos comerciales ────────────────────────────────── */}
-        <section className={styles.journeys} aria-label="Dos formas de empezar">
-          <div className={styles.journeyHead}>
-            <h2>¿Cómo vendes hoy?</h2>
-            <p className={styles.lead}>
-              Con tienda online o sin ella, EcoCupon convierte tu oferta en una
-              promoción lista para compartir. Si vendes por otros canales, puedes usar tu catálogo sincronizado en Jumpseller o cargar tus propios datos y fotos.
-            </p>
-          </div>
-
-          <div className={styles.journeyGrid}>
-            {/* Sin ecommerce */}
-            <article className={styles.journeyCard + " " + styles.journeyCardAlt}>
-              <header className={styles.journeyCardHead}>
-                <span className={styles.journeyTag + " " + styles.journeyTagQr}>
-                  Sin tienda online
-                </span>
-                <h3>Vendo en una feria o por redes</h3>
-                <p>
-                  Tienes un puesto, un emprendimiento o vendes por Instagram. Sube una foto, crea tu oferta y comparte el cupón. Puedes preparar tu imagen en Canva con tu propia cuenta.
-                </p>
-              </header>
-              <ol className={styles.journeyList}>
-                {withoutEcommerce.map((step, i) => (
-                  <Step key={i} n={i + 1} text={step} />
-                ))}
-              </ol>
-              <footer className={styles.journeyCardFoot}>
-                <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                  Crear mi promoción
-                </Link>
-                <Link className="eco-btn eco-btn--quiet" href="/cuponera">
-                  Ver ejemplos →
-                </Link>
-              </footer>
-            </article>
-
-            {/* Con ecommerce */}
-            <article className={styles.journeyCard}>
-              <header className={styles.journeyCardHead}>
-                <span className={styles.journeyTag + " " + styles.journeyTagEco}>
-                  Con tienda online
-                </span>
-                <h3>Importa tu catálogo y promociona</h3>
-                <p>
-                  Conecta Jumpseller y selecciona el producto que quieres
-                  promocionar. EcoCupon autocompleta los datos del catálogo y conserva la referencia a su foto. Puedes crear tu publicidad en Canva o subir una imagen propia.
-                </p>
-              </header>
-              <ol className={styles.journeyList}>
-                {withEcommerce.map((step, i) => (
-                  <Step key={i} n={i + 1} text={step} />
-                ))}
-              </ol>
-              <footer className={styles.journeyCardFoot}>
-                <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                  Conectar mi tienda
-                </Link>
-                <Link className="eco-btn eco-btn--quiet" href="/integraciones">
-                  Ver integraciones →
-                </Link>
-              </footer>
-            </article>
-
-          </div>
-        </section>
-
-        <section className={styles.iaExample} aria-labelledby="ia-example-title">
-          <div>
-            <h2 id="ia-example-title">Háblale a tu IA como hablas con un cliente</h2>
-            <p>Usa ChatGPT, Claude o Gemini para preparar ideas, fotos y textos. Si tu asistente admite la conexión a EcoCupon, sigue su guía; si no, copia el resultado a la web.</p>
-            <div className={styles.actions}><Link className="eco-btn eco-btn--primary" href="/integraciones#asistentes">Ver cómo conectar mi IA</Link><Link href="/integraciones#canva">Diseñar en Canva →</Link></div>
-          </div>
-          <div className={styles.promptCard}>
-            <span>Ejemplo de petición</span>
-            <p>«Vendo mermeladas artesanales en una feria. Ayúdame a preparar una oferta para que mis clientes vuelvan la próxima semana. Necesito una imagen y un texto para WhatsApp e Instagram».</p>
-            <Link href="/auth/registro">Crear el cupón de mi promoción →</Link>
-          </div>
-        </section>
-
-        {/* ── Canales y difusión ───────────────────────────────────────── */}
-        <section className={styles.channels} aria-label="Canales de difusión">
-          <div className={styles.channelsText}>
-            <h2>Que no se pierda tu próxima venta</h2>
-            <p>
-              Comparte tu publicidad en Instagram, WhatsApp o imprime
-              un sticker QR para tu local. Consulta las visualizaciones y los canjes
-              registrados por cada cupón.
-            </p>
-            <p>Video publicitario: beta interna. Lo anunciaremos si supera las pruebas.</p>
-            <div className={styles.actions}>
-              <Link className="eco-btn eco-btn--primary" href="/auth/registro">
-                Empezar ahora
-              </Link>
-              <Link className="eco-btn eco-btn--quiet" href="/planes">
-                Ver planes →
-              </Link>
-            </div>
-          </div>
-          <ul className={styles.channelList}>
-            {[
-              { label: "Instagram", detail: "Imagen publicitaria lista para compartir", icon: "📸" },
-              { label: "WhatsApp", detail: "Enlace al cupón para compartir", icon: "💬" },
-              { label: "Sticker QR", detail: "Imprimible para vitrinas y embalajes", icon: "🏷️" },
-              { label: "Enlace", detail: "Abre la promoción desde cualquier canal", icon: "🔗" },
-            ].map(({ label, detail, icon }) => (
-              <li key={label} className={styles.channelItem}>
-                <span className={styles.channelIcon}>{icon}</span>
-                <div>
-                  <strong>{label}</strong>
-                  <span>{detail}</span>
+        <section className="section darksection" id="negocios">
+          <div className="wrap">
+            <div className="section-head"><h2>Elige cómo vendes hoy.</h2><p>Usa la misma plataforma, vendas en persona, por redes o en una tienda online.</p></div>
+            <div className="cards">
+              <article className="card imagecard">
+                <Image src="/fotos/mercado-stand-in.jpg" width={1920} height={1442} sizes="(max-width: 560px) 92vw, 50vw" alt="Comerciantes atendiendo clientes en un mercado" />
+                <div className="cardcontent">
+                  <h3>Vendo por redes o en mi local</h3>
+                  <p>Sube tus propias fotos y crea promociones de productos o servicios. Comparte el enlace en tus canales o imprime el QR.</p>
+                  <Link className="btn dark" href={trialHref}>Empezar sin tienda ↗</Link>
                 </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className={styles.channels} aria-label="EcoCupon Agencia">
-          <div className={styles.channelsText}>
-            <h2>Para quienes hacen marketing de varios negocios</h2>
-            <p>
-              EcoCupon Agencia es nuestra próxima etapa: coordinar campañas de clientes
-              con asistentes IA, desde la investigación hasta las promociones y sus resultados.
-            </p>
-            <p className={styles.note}>En preparación. Gestión multicomercio y conectores de análisis sujetos a certificación.</p>
-            <div className={styles.actions}>
-              <Link className="eco-btn eco-btn--primary" href="/precios#agencia">Conocer Plan Agencia</Link>
-              <Link className="eco-btn eco-btn--quiet" href="/integraciones#agencia">Ver cómo funcionará →</Link>
+              </article>
+              <article className="card imagecard">
+                <Image className="catalogPhoto" src="/marca/4time-producto.jpg" width={800} height={800} sizes="(max-width: 560px) 92vw, 50vw" alt="Producto de ejemplo de un catálogo de ecommerce" />
+                <div className="cardcontent">
+                  <h3>Ya tengo una tienda online</h3>
+                  <p>Conecta tu tienda Jumpseller, selecciona el producto y prepara la publicidad. Conserva el enlace hacia tu tienda.</p>
+                  <Link className="btn outline" href="/integraciones">Ver conexión de tienda ↗</Link>
+                </div>
+              </article>
             </div>
           </div>
-          <ul className={styles.channelList}>
-            {[
-              { label: "Investiga", detail: "Detecta oportunidades comerciales y visibilidad", icon: "🔎" },
-              { label: "Crea y comparte", detail: "Promociones, publicidad con QR y enlaces", icon: "🎯" },
-              { label: "Mide y mejora", detail: "Visitas, canjes y análisis de tráfico autorizado", icon: "📈" },
-            ].map(({ label, detail, icon }) => (
-              <li key={label} className={styles.channelItem}>
-                <span className={styles.channelIcon} aria-hidden="true">{icon}</span>
-                <div><strong>{label}</strong><span>{detail}</span></div>
-              </li>
-            ))}
-          </ul>
         </section>
-
-        {/* ── Casos de uso ──────────────────────────────────────────────── */}
-        <section className={styles.uses}>
-          <h2>Promociones para cada tipo de negocio</h2>
-          <div className={styles.grid}>
-            {uses.map(([title, body, href]) => (
-              <Link key={title} href={href}>
-                <strong>{title} ↗</strong>
-                {body}
-              </Link>
-            ))}
+        <section className="section">
+          <div className="wrap sample">
+            <div className="sample-img"><Image src="/producto/cupon-verano20.png" width={800} height={600} alt="Ejemplo de cupón con QR y código VERANO20" unoptimized /></div>
+            <div>
+              <h2>No termines en la publicación.</h2>
+              <p className="description">Cada promoción tiene su propio enlace y código. Consulta las visualizaciones y canjes registrados para decidir qué oferta repetir o mejorar.</p>
+              <div className="metrics">
+                <div className="metric"><b>240</b><span>Vistas</span></div>
+                <div className="metric"><b>68</b><span>Activaciones</span></div>
+                <div className="metric"><b>23</b><span>Canjes</span></div>
+              </div>
+              <p className="hint">Cifras ilustrativas para explicar las métricas. No son resultados de un cliente ni una garantía de ventas.</p>
+            </div>
           </div>
         </section>
-
-        {/* ── CTA final ────────────────────────────────────────────────── */}
-        <section className={styles.bottom}>
-          <h2>Tu próximo cliente puede ser el que ya te compró.</h2>
-          <p>
-            Entrega tu QR en el puesto, incluye un enlace en tu publicación o manda la oferta por WhatsApp. Crea tu próxima promoción y mide los canjes.
-          </p>
-          <div className={styles.actions}>
-            <Link href="/auth/registro">Crear mi cuenta →</Link>
-            <Link href="/integraciones">Ver integraciones →</Link>
-            <Link href="/cuponera">Explorar cupones →</Link>
+        <section className="section darksection" id="planes">
+          <div className="wrap">
+            <div className="section-head"><h2>Empieza con el plan que necesitas.</h2><p>Consulta el precio y las condiciones vigentes antes de contratar.</p></div>
+            <div className="plans">
+              <article className="plan feature">
+                <h3>Emprendedor</h3>
+                <div className="price">{formatClp(FLOW_PLANS.pro.mensual!.amount)} <small>CLP/mes</small></div>
+                <p className="hint">IVA incluido · {publicTrial ? "Activa tu prueba sin tarjeta" : "7 días de prueba sin tarjeta"}</p>
+                <ul><li>50 promociones al mes</li><li>QR y enlace para compartir</li><li>Piezas gráficas descargables</li><li>Visualizaciones y canjes registrados</li></ul>
+                <Link className="btn dark" href={trialHref}>Probar Emprendedor ↗</Link>
+              </article>
+              <article className="plan">
+                <h3>Ecommerce</h3>
+                <div className="price">{formatClp(FLOW_PLANS.business.mensual!.amount)} <small>CLP/mes</small></div>
+                <p className="hint">IVA incluido · Consulta condiciones vigentes</p>
+                <ul><li>Todo lo de Emprendedor</li><li>Conexión directa de catálogo Jumpseller</li><li>Promociones asociadas a productos</li><li>Difusión manual con imagen y enlace</li></ul>
+                <Link className="btn outline" href={publicTrial ? trialPath(null, "business") : "/precios"}>{publicTrial ? "Probar Ecommerce ↗" : "Ver plan Ecommerce ↗"}</Link>
+              </article>
+            </div>
+            <p className="hint"><Link className="bodylink" href="/precios">Ver planes y condiciones actualizados</Link></p>
+          </div>
+        </section>
+        <section className="section">
+          <div className="wrap">
+            <div className="section-head"><h2>Antes de empezar.</h2></div>
+            <div className="faq">
+              {faq.map(({ q, a }) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+            </div>
+          </div>
+        </section>
+        <section className="finalcta">
+          <div className="wrap">
+            <h2>Haz que tu próxima promoción cuente.</h2>
+            <p>Empieza con una oferta que puedas compartir y medir.</p>
+            <Link className="btn primary" href={trialHref}>Crear mi primera promoción ↗</Link>
           </div>
         </section>
       </main>
-      <EcoFooter />
-    </EcoPage>
+      <footer className="footer">
+        <div className="wrap">
+          <div>EcoCupon.cl · Promociones para tu negocio</div>
+          <p className="hint">Fotografía del mercado: <a href="https://commons.wikimedia.org/wiki/File:Matin_ensoleill%C3%A9_au_march%C3%A9_de_la_Terrasse.jpg">Touam (Hervé Agnoux)</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · Wikimedia Commons (encuadre adaptado).</p>
+          <div className="links">
+            <Link href="/auth/login">Ingresar</Link>
+            <Link href="/cuponera">Cuponera</Link>
+            <Link href="/stickers">Stickers QR</Link>
+            <Link href="/reciclaje">Reciclaje</Link>
+            <Link href="/precios">Precios</Link>
+            <Link href="/integraciones">Integraciones</Link>
+            <Link href="/privacidad">Privacidad</Link>
+            <Link href="/condiciones">Condiciones</Link>
+            <Link href="/eliminacion-de-datos">Eliminar datos</Link>
+            <Link href="/contacto">Contacto</Link>
+          </div>
+        </div>
+      </footer>
+      <div className="sticky">
+        <div><strong>{publicTrial ? "Prueba inicial" : "7 días de prueba"}</strong>Sin tarjeta</div>
+        <Link className="btn dark" href={trialHref}>Crear promoción ↗</Link>
+      </div>
+    </div>
   )
 }

@@ -31,8 +31,12 @@ export const metadata: Metadata = {
     images: [DEFAULT_OG_IMAGE.url],
   },
   icons: {
-    icon: [{ url: '/icon.svg', type: 'image/svg+xml' }],
-    apple: '/apple-icon.png',
+    icon: [
+      { url: '/favicon.ico?v=brand2', sizes: 'any' },
+      { url: '/icon.svg?v=brand2', type: 'image/svg+xml' },
+      { url: '/icon-light-32x32.png?v=brand2', type: 'image/png', sizes: '32x32' },
+    ],
+    apple: '/apple-icon.png?v=brand2',
   },
 }
 
@@ -52,3 +56,4 @@ export default function RootLayout({
     </html>
   )
 }
+
