@@ -237,6 +237,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
               setCoverNotice("Imagen guardada de forma privada. Puedes componer la pieza sin publicar el cupón.")
             }
           })}>{isPublic ? "Usar mi diseño original como portada · sin créditos" : "Guardar imagen privada · sin créditos"}</Button>}
+          {!isPublic && <p className="text-sm text-muted-foreground">El borrador no incluye QR público y la generación consume una unidad. Si vas a difundir la oferta, confirma primero el descuento de tienda (si corresponde) y publica el cupón antes de generar la pieza final.</p>}
           <Button disabled={busy || !balance || !balance.remaining || (source === "catalog" ? !productId : !file)}
             onClick={() => run(generate)}>{busy ? "Procesando…" : view ? "Regenerar · 1 unidad" : "Crear pieza · 1 unidad"}</Button>
           {view && current && <>
@@ -250,7 +251,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
                 {view.saved ? "Guardado" : "Guardar los tres"}</Button>
               {view.live ? <a className="underline self-center" href={api + piece + "/download"} download>Descargar promoción</a> : <p>Borrador privado o vencido</p>}
               {view.live && view.saved && <>
-                <Button variant="outline" disabled={busy} onClick={() => run(async () => {await call("cover-piece/" + current.id,{method:"POST"});setCoverNotice("Portada publicada en la promoción.")})}>Usar como portada</Button>
+                <Button variant="outline" disabled={busy} onClick={() => run(async () => {await call("cover-piece/" + current.id,{method:"POST"});setCoverNotice("Portada publicada en la promoción.")})}>Usar como portada y pieza de Instagram</Button>
                 <Button variant="outline" disabled={busy} onClick={() => run(async () => {
                   const link = (await call(piece + "/links", { method: "POST" })).url
                   setUrl(link)

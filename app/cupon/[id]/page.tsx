@@ -110,7 +110,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
 
   const { data: coupon, error } = await (reader ?? supabase)
     .from("coupons")
-    .select("id, user_id, title, description, business_name, discount_percentage, coupon_code, generated_image_url, logo_url, is_public, conditions, expires_campaign_at, redemption_period, loyalty_goal, loyalty_prize")
+    .select("id, user_id, title, description, business_name, discount_percentage, coupon_code, generated_image_url, logo_url, is_public, conditions, expires_campaign_at, redemption_period, loyalty_goal, loyalty_prize, store_discount_state")
     .eq("id", id)
     .maybeSingle()
 
@@ -221,6 +221,18 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   verticalParams.set("layout", "vertical")
 
   const approved = approvedCampaign(coupon)
+  let productUrl: string | null = null
+  if (linkedProduct?.permalink) {
+    try {
+      const candidate = new URL(linkedProduct.permalink)
+      if (candidate.protocol === "https:" && !candidate.username && !candidate.password) productUrl = candidate.href
+    } catch { /* enlace inválido: no habilitar compra */ }
+  }
+  const storeConfirmed = ["confirmed_in_store", "order_associated"].includes(coupon.store_discount_state ?? "")
+  const checkout = !isExpired && coupon.is_public
+    ? approved?.checkout ?? (storeConfirmed ? productUrl : null)
+    : null
+  const storePending = !!linkedProduct && !checkout
   const custom = customArtwork(coupon)
   const productPhoto = linkedProduct?.image_url && /^https:\/\/[^/]+\.jumpseller\.com\//i.test(linkedProduct.image_url) ? linkedProduct.image_url : null
   const images = {
@@ -289,7 +301,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
 
           <article className="eco-coupon">
             <CouponFormatProvider defaultLayout="vertical">
-              <div className="eco-coupon__intro"><p>{coupon.business_name}</p><h1 className="eco-coupon__title">{coupon.title}</h1><p className="eco-coupon__offer">{coupon.discount_percentage}% de descuento</p>{!isExpired && (approved ? <a href={approved.checkout} className="eco-btn eco-btn--primary" target="_blank" rel="noopener noreferrer">Ir a la tienda</a> : <Link href={`/cupon/${coupon.id}/activar?visit=${visit}`} className="eco-btn eco-btn--primary">Activar mi cupón</Link>)}</div>
+              <div className="eco-coupon__intro"><p>{coupon.business_name}</p><h1 className="eco-coupon__title">{coupon.title}</h1><p className="eco-coupon__offer">{coupon.discount_percentage}% de descuento</p>{!isExpired && (checkout ? <a href={checkout} className="eco-btn eco-btn--primary" target="_blank" rel="noopener noreferrer">Comprar en la tienda</a> : !storePending ? <Link href={`/cupon/${coupon.id}/activar?visit=${visit}`} className="eco-btn eco-btn--primary">Activar mi cupón</Link> : null)}</div>
               {!custom && productPhoto && <div className="eco-coupon__media eco-coupon__media--original">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={productPhoto} alt={linkedProduct?.title ?? coupon.title} /></div>}
               {custom && <CouponArtwork
                 alt={`Cupón de ${coupon.business_name}: ${coupon.title}`}
@@ -321,9 +333,9 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                         {linkedProduct.sku ? ` · SKU ${linkedProduct.sku}` : ""}
                       </p>
                     )}
-                    {linkedProduct.permalink?.startsWith("https://") && (
+                    {productUrl && (
                       <a
-                        href={linkedProduct.permalink}
+                        href={productUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ fontSize: "0.85rem", fontWeight: 600 }}
@@ -361,8 +373,8 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                   {coupon.loyalty_goal ? "Código de la tarjeta" : "Código de descuento"}
                 </p>
                 <p className="eco-coupon__code-value">{coupon.coupon_code}</p>
-                <p className="eco-coupon__code-hint">{approved ? "Copia este código e ingrésalo al finalizar tu compra. La tienda valida el descuento y sus condiciones." : "Presenta este código al momento de tu compra"}</p>
-                {approved && <CopyCodeButton code={coupon.coupon_code} />}
+                <p className="eco-coupon__code-hint">{checkout ? "Copia este código e ingrésalo al finalizar tu compra. La tienda valida el descuento y sus condiciones." : storePending ? "La compra con este descuento todavía no está habilitada." : "Presenta este código al momento de tu compra"}</p>
+                {checkout && <CopyCodeButton code={coupon.coupon_code} />}
               </div>
 
               {coupon.loyalty_goal ? (
@@ -385,8 +397,9 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
                 </div>
               )}
 
-              {!isExpired && approved && <div className="eco-activate"><p className="eco-activate__head">Compra online con tu descuento</p><p>1. Elige tus productos. 2. Ingresa {coupon.coupon_code} al pagar. 3. La tienda comprueba si corresponde el beneficio.</p><a href={approved.checkout} target="_blank" rel="noopener noreferrer" className="eco-btn eco-btn--primary">Comprar en la tienda</a></div>}
-              {!isExpired && !approved && (
+              {!isExpired && checkout && <div className="eco-activate"><p className="eco-activate__head">Compra online con tu descuento</p><p>1. Elige tus productos. 2. Ingresa {coupon.coupon_code} al pagar. 3. La tienda comprueba si corresponde el beneficio.</p><a href={checkout} target="_blank" rel="noopener noreferrer" className="eco-btn eco-btn--primary">Comprar en la tienda</a></div>}
+              {!isExpired && storePending && <div className="eco-note"><span className="eco-note__label">Descuento online pendiente</span><p>El comercio aún debe habilitar la compra con este cupón. Consulta las condiciones de la tienda.</p></div>}
+              {!isExpired && !checkout && !storePending && (
                 <div className="eco-activate">
                   <p className="eco-activate__head">
                     <Ticket size={20} aria-hidden="true" />

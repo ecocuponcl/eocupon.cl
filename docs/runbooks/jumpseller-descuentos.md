@@ -40,3 +40,10 @@ La documentación oficial OAuth 2 de Jumpseller ahora enumera `read_promotions` 
 Primera fase: verificar en solo lectura el contrato OpenAPI y permisos en demo; importar promociones existentes, incluyendo código, condiciones, vigencia, producto y límites. Segunda fase (autorizada por separado): creación explícitamente confirmada, idempotente y reconciliada de una promoción de descuento en Jumpseller, sin tocar el precio del producto ni duplicar descuentos. Jumpseller conserva la autoridad sobre su checkout.
 
 Antes de usar pedidos en producción para canjes o puntos, auditar el webhook: el ejemplo oficial https://jumpseller.com/support/webhooks/ muestra `order.id` numérico y `order.coupons`/`order.promotions`, mientras el receptor existente presupone ID string y campos singulares. Verificar evento pagado, atribución tienda/owner, firma específica, moneda, devoluciones y unicidad por tienda + pedido. Nunca acreditar dos sellos por reentregas ni considerar un pedido pendiente como canje. No usar el código del cupón como única evidencia de pertenencia a una tienda.
+
+## Flujo corregido (29-dic-2026)
+
+- Una reserva Creative usa un único fondo IA para los tres formatos. El precio mostrado es referencia del catálogo y no una promesa de total a pagar.
+- El comprador de una promoción vigente con producto vinculado y descuento confirmado por el comercio copia el código y visita el producto; la validación final es de Jumpseller. Si el descuento está pendiente, no se ofrece canje presencial ni compra con descuento. La confirmación es manual, no prueba de sincronización.
+- Instagram reutiliza la portada Creative guardada, con validación de dueño, cupón, huella y vigencia; preserva la imagen completa al convertirla a JPEG feed. Si hay un descuento de tienda vinculado y pendiente, se rechaza el envío. No se reactivó el botón de publicación mientras la autorización de Meta está bloqueada.
+- Prueba de aceptación pendiente: con cuenta demo, comprobar que la promoción de tienda realmente existe, aplicar código en checkout sin pagar, comprobar precio y vigencia y verificar OAuth Instagram antes de intentar una publicación de prueba autorizada.

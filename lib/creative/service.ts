@@ -93,9 +93,8 @@ export async function creative(req:Request, path:string[]) {
     return data
   }
   // Precio de referencia cuando el cupón está vinculado a un producto del
-  // catálogo conectado del mismo comercio. El precio promocional se calcula
-  // con el descuento exacto del cupón: la pieza nunca anuncia otra condición.
-  async function priceText(couponId: string, ownerId: string, discount: number) {
+  // catálogo conectado del mismo comercio; el checkout determina el importe final.
+  async function priceText(couponId: string, ownerId: string) {
     const { data: offer } = await db!
       .from("connect_offers")
       .select("product_id")
@@ -104,16 +103,17 @@ export async function creative(req:Request, path:string[]) {
     if (!offer?.product_id) return null
     const { data: product } = await db!
       .from("connect_products")
-      .select("price,discount_price")
+      .select("price,discount_price,account_id")
       .eq("id", offer.product_id)
       .maybeSingle()
-    const value = product?.discount_price ?? product?.price ?? null
+    if (!product) return null
+    const { data: account } = await db!.from("connect_accounts").select("id")
+      .eq("id",product.account_id).eq("owner_id",ownerId).eq("provider","jumpseller").maybeSingle()
+    if (!account) return null
+    const value = product.discount_price ?? product.price ?? null
     if (typeof value !== "number" || !Number.isFinite(value)) return null
     const clp = (n: number) => "$" + new Intl.NumberFormat("es-CL", { maximumFractionDigits: 0 }).format(n)
-    const pct = Number.isInteger(discount) && discount > 0 && discount < 100 ? discount : null
-    return pct
-      ? `Antes ${clp(value)} → Ahora ${clp(Math.round(value * (1 - pct / 100)))}`
-      : clp(value)
+    return `Precio referencia ${clp(value)}`
   }
   async function put(key:string,bytes:Buffer) {
     const {error}=await storage.upload(key,bytes,{contentType:"image/png"})
@@ -295,7 +295,7 @@ export async function creative(req:Request, path:string[]) {
     const {data:photo}=await db.from("creative_photos").select("*").eq("id",uuid(photoId,"generation-photo")).eq("owner_id",owner).single()
     if(!photo) fail(404)
     const offer=await coupon(photo.coupon_id,owner!)
-    const offerForRender={...offer,price_text:await priceText(offer.id,owner!,offer.discount_percentage)}
+    const offerForRender={...offer,price_text:await priceText(offer.id,owner!)}
     const {data:job,error}=await db.rpc("reserve_creative",{u:owner,c:offer.id,p:photoId,k,h:fingerprint(offer),cap,m:requestedMode})
     if(error) fail(503,"Servicio no disponible","creative:storage")
     if(job.error) fail(job.error,job.error===429?"Cuota mensual agotada":"Revisa la oferta")
@@ -304,12 +304,10 @@ export async function creative(req:Request, path:string[]) {
       try {
         const product=await readPhotoBuffer(photo.path)
         const pieces=[]
+        // Una generación de IA por reserva: reutilizar el fondo en los tres formatos.
+        const aiBase=requestedMode==="ai" ? await aiBackground(job.id,accent) : null
         for(const [format,height] of Object.entries(formats)) {
-          // Composición automática: fondo local derivado de la propia foto.
-          // Modalidad pagada: fondo generado por el proveedor existente.
-          const base=requestedMode==="ai"
-            ? await aiBackground(job.id,accent)
-            : await localBackground(product,height,accent)
+          const base=aiBase ?? await localBackground(product,height,accent)
           const key=owner+"/"+job.id+"/"+format+".png"
           await put(key,await render(offerForRender,product,base,height,SITE_URL,accent))
           pieces.push({generation_id:job.id,format,path:key})

@@ -289,11 +289,17 @@ export async function publish(
 ) {
   if (a.provider !== "instagram") throw new Failure("Proveedor no admitido", 400);
   const current = checked(await db().from("coupons")
-    .select("id,title,business_name,discount_percentage,expires_campaign_at")
+    .select("id,title,business_name,discount_percentage,expires_campaign_at,store_discount_state,generated_image_url")
     .eq("id", coupon.id).eq("user_id", a.owner_id).eq("is_public", true).maybeSingle());
   if (!current) throw new Failure("La promoción debe ser pública", 409);
   if (current.expires_campaign_at && Date.parse(current.expires_campaign_at) <= Date.now())
     throw new Failure("La promoción venció", 409);
+  const linked = checked(await db().from("connect_offers").select("product_id").eq("coupon_id",coupon.id).maybeSingle());
+  if (linked && !["confirmed_in_store","order_associated"].includes(current.store_discount_state ?? ""))
+    throw new Failure("Configura y confirma el descuento en la tienda antes de publicar.",409);
+  if (current.generated_image_url && !current.generated_image_url.startsWith("/api/coupon-image?") &&
+      !/^\/api\/creative\/cover-piece\/[a-f0-9-]{36}\/[a-f0-9]{64}$/i.test(current.generated_image_url))
+    throw new Failure("Selecciona una pieza Creative guardada como portada para publicar con QR.",409);
   coupon = current;
   const c = await token(a);
   const record = { account_id: a.id, coupon_id: coupon.id };

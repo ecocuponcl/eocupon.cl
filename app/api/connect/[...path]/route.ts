@@ -26,6 +26,7 @@ import { webhook } from "@/lib/connect/hooks";
 import { verifyApiKey } from "@/lib/connect/omnisend";
 import { GET as render } from "@/app/api/coupon-image/route";
 import sharp from "sharp";
+import { creative } from "@/lib/creative/service";
 import { readEffectivePlan } from "@/lib/plan-gate";
 
 // ---------------------------------------------------------------------------
@@ -81,17 +82,21 @@ async function image(id: string) {
   const post = checked(
     await db()
       .from("connect_posts")
-      .select("coupon_id")
+      .select("coupon_id,account_id")
       .eq("id", id)
       .eq("status", "preparing")
       .gt("created_at", new Date(Date.now() - 900000).toISOString())
       .maybeSingle(),
   );
   if (!post) return new Response(null, { status: 404 });
+  const account = checked(await db().from("connect_accounts").select("owner_id")
+    .eq("id",post.account_id).eq("provider","instagram").maybeSingle());
+  if (!account) return new Response(null,{status:404});
   const c = checked(
     await db()
       .from("coupons")
-      .select("id,title,coupon_code,business_name,discount_percentage,expires_campaign_at")
+      .select("id,title,coupon_code,business_name,discount_percentage,expires_campaign_at,generated_image_url")
+      .eq("user_id",account.owner_id)
       .eq("id", post.coupon_id)
       .eq("is_public", true)
       .maybeSingle(),
@@ -105,8 +110,25 @@ async function image(id: string) {
     discount: String(c.discount_percentage),
     url: base + "/cupon/" + c.id + "?canal=instagram",
   });
-  const png = await render(new Request(base + "/api/coupon-image?" + query));
-  const jpeg = await sharp(Buffer.from(await png.arrayBuffer()))
+  const artwork = c.generated_image_url;
+  const match = artwork?.match(/^\/api\/creative\/cover-piece\/([a-f0-9-]{36})\/([a-f0-9]{64})$/i);
+  let png: Response;
+  if (match) {
+    const piece = checked(await db().from("coupon_creatives").select("generation_id").eq("id",match[1]).maybeSingle());
+    if (!piece) return new Response(null,{status:404});
+    const generation = checked(await db().from("creative_generations").select("id").eq("id",piece.generation_id)
+      .eq("owner_id",account.owner_id).eq("coupon_id",c.id).eq("status","saved").maybeSingle());
+    if (!generation) return new Response(null,{status:404});
+    // Reusar la portada aprobada; el lector Creative valida vigencia, huella y visibilidad.
+    try { png = await creative(new Request(base + artwork),["cover-piece",match[1],match[2]]); }
+    catch { return new Response(null,{status:404}); }
+  } else {
+    if (artwork && !artwork.startsWith("/api/coupon-image?")) return new Response(null,{status:409});
+    png = await render(new Request(base + "/api/coupon-image?" + query));
+  }
+  if (!png.ok) return new Response(null,{status:404});
+  const jpeg = await sharp(Buffer.from(await png.arrayBuffer()),{limitInputPixels:24000000})
+    .resize(1080,1350,{fit:"contain",background:"#ffffff"})
     .jpeg({ quality: 94 })
     .toBuffer();
   return new Response(new Uint8Array(jpeg), {

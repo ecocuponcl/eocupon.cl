@@ -33,13 +33,31 @@ export async function POST(req: Request) {
     .maybeSingle()
   if (!coupon) return Response.json({ error: "Cupón no encontrado" }, { status: 404 })
 
-  const { error } = await admin
+  const { data: linked, error: linkError } = await admin.from("connect_offers")
+    .select("product_id").eq("coupon_id",couponId).maybeSingle()
+  if (linkError) return Response.json({ error: "No se pudo revisar el producto" }, { status: 503 })
+  if (!linked) return Response.json({ error: "Vincula un producto de tu tienda antes de confirmar" }, { status: 409 })
+  const { data: product, error: productError } = await admin.from("connect_products")
+    .select("account_id").eq("id",linked.product_id).maybeSingle()
+  if (productError) return Response.json({ error: "No se pudo revisar el producto" }, { status: 503 })
+  if (!product) return Response.json({ error: "Producto no disponible" }, { status: 409 })
+  const { data: account, error: accountError } = await admin.from("connect_accounts")
+    .select("id").eq("id",product.account_id).eq("provider","jumpseller").eq("owner_id",user.id).maybeSingle()
+  if (accountError) return Response.json({ error: "No se pudo revisar la tienda" }, { status: 503 })
+  if (!account) return Response.json({ error: "Conecta tu tienda antes de confirmar" }, { status: 409 })
+  if (coupon.store_discount_state === "order_associated")
+    return Response.json({ ok: true, state: "order_associated", coupon_code: coupon.coupon_code })
+
+  const { data: updated, error } = await admin
     .from("coupons")
     .update({ store_discount_state: "confirmed_in_store" })
     .eq("id", couponId)
     .eq("user_id", user.id)
     .in("store_discount_state", ["pending_config", "confirmed_in_store"])
+    .select("id").maybeSingle()
   if (error) return Response.json({ error: "No se pudo guardar la confirmación" }, { status: 503 })
+
+  if (!updated) return Response.json({ error: "La promoción cambió. Actualiza la página." }, { status: 409 })
 
   return Response.json({ ok: true, state: "confirmed_in_store", coupon_code: coupon.coupon_code })
 }
