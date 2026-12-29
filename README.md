@@ -28,6 +28,10 @@ pnpm lint     # eslint .
 
 Abre [http://localhost:3000](http://localhost:3000) en el navegador.
 
+## Publicación manual
+
+Ejecuta `pnpm verify:release` antes de publicar. Consulta el [procedimiento manual de publicación](docs/runbooks/publicacion-manual.md) para las pruebas aisladas y la revisión del despliegue en Vercel. No se utiliza GitHub Actions en este proceso.
+
 ## Aprende más
 
 - [Documentación de Next.js](https://nextjs.org/docs)

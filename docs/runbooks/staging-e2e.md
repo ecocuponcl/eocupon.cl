@@ -5,7 +5,7 @@
 - Los e2e **no** corren contra producción: `e2e/global-setup.ts` aborta la corrida
   si `.env.local` o `NEXT_PUBLIC_SUPABASE_URL` apuntan al proyecto de producción,
   salvo que se exporte `E2E_ALLOW_PROD=1`.
-- En PR internos y main, CI ejecuta E2E cuando los secretos STAGING_* están completos; si faltan, falla el preflight con NO EJECUTADO. Los PR externos no acceden a secretos.
+- Las pruebas se ejecutan manualmente en un entorno de staging o local aislado, nunca al hacer push. Ver [publicación manual](./publicacion-manual.md).
 - No hay un entorno de staging aislado confirmado para esta suite. Antes de reutilizar otro proyecto, verificar que no contenga datos reales ni sirva tráfico. Crear un proyecto remoto puede tener costo y requiere autorización.
 
 ## Qué tests escriben datos
@@ -26,7 +26,7 @@
 
 1. Crear un proyecto Supabase (`ecocupon-staging`) — costo y autorización.
 2. Aplicar las migraciones completas de la rama contra ese proyecto, sin copiar datos de clientes.
-3. Configurar en `.env.local` (copia local para pruebas) o en los secretos del CI:
+3. Configurar en `.env.local` (copia local para pruebas) o en variables locales no versionadas:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL
@@ -37,7 +37,7 @@ E2E_NEW_USER_EMAIL                      # registro; correo desechable
 E2E_COUPON_ID                           # cupón de staging
 ```
 
-4. Configurar los secretos `STAGING_*` en GitHub Actions y ejecutar CI del PR. La prueba debe mostrar ejecución real y artefacto de Playwright, no solo conclusión del job.
+4. Verificar las URLs y credenciales de staging, ejecutar `pnpm test:e2e` y revisar el informe local de Playwright. Registrar ejecución real, fallos y omisiones.
 5. Nunca cargar esos secretos como `NEXT_PUBLIC_*` de producción.
 
 ## Opción sin costo: Supabase local
@@ -77,13 +77,21 @@ URL de pruebas.
 
 Diferencia importante: el aviso de Flow se **inyecta** llamando al mismo endpoint
 que Flow usa, porque el callback real llega de servidor a servidor y necesita una
-URL pública que en CI no existe. El endpoint y su lógica son los mismos; lo que
+URL pública que puede no existir en local. El endpoint y su lógica son los mismos; lo que
 no se ejercita es la entrega desde Flow.
 
-## CI
+## Ejecución manual de pagos
 
-El job `e2e-pagos` de `.github/workflows/ci.yml` detecta si están los secretos de
-staging y de Flow Sandbox. Si faltan o la URL apunta a producción, falla el preflight explícitamente y no ejecuta pruebas. Los PR externos omiten los jobs que necesitan secretos. Secretos: `STAGING_*`, `STAGING_E2E_USER_*`,
-`FLOW_E2E_API_KEY`, `FLOW_E2E_SECRET_KEY`.
+Configurar localmente las variables de staging y Flow Sandbox descritas arriba.
+Confirmar que las URLs y las credenciales pertenecen a staging, no a producción.
+Arrancar la app con esas variables y, con `PLAYWRIGHT_BASE_URL` apuntando al servidor aislado, ejecutar:
+
+```bash
+pnpm test:e2e -- e2e/pago-suscripcion.spec.ts
+pnpm test:e2e:report
+```
+
+Si faltan credenciales o no se puede comprobar el aislamiento, no ejecutar la suite.
+
 
 **No usar `E2E_ALLOW_PROD=1`**: la suite nunca debe correr contra producción.
