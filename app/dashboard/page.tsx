@@ -83,10 +83,10 @@ export default async function DashboardPage() {
       )}
 
       {/* ── Encabezado del panel ─────────────────────────────────────────── */}
-      <div className="rounded-2xl bg-[#142d24] px-6 py-6 text-white sm:px-8">
+      <div className="rounded-2xl bg-[#123b31] px-6 py-6 text-white sm:px-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-lime-300">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#ccf27f]">
               {PLAN_LIMITS[plan].label}
               {trialLeft > 0 ? ` · Prueba activa: ${trialLeft} ${trialLeft === 1 ? "día" : "días"}` : hasSubscription ? " · Suscripción activa" : plan === "free" ? "" : " · Acceso habilitado"}
               {trialLeft === 0 && planActive && paidUntil &&
@@ -97,14 +97,12 @@ export default async function DashboardPage() {
             </h1>
           </div>
           {/* CTA principal: crear cupón */}
-          <Link href={actionRoute}>
-            <Button
-              className="gap-2 bg-[#bef264] text-[#142d24] hover:bg-[#d4f78a] font-semibold"
-            >
+          <Button asChild className="gap-2 bg-[#ccf27f] text-[#123b31] hover:bg-[#e1f5b4] font-semibold">
+            <Link href={actionRoute}>
               <Plus className="h-4 w-4" />
               {preferences.channel === "ecommerce" && plan !== "free" ? "Promocionar producto" : "Crear promoción"}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
 
         {/* Estado del plan */}
@@ -119,7 +117,7 @@ export default async function DashboardPage() {
           {plan !== "agencia" && (
             <Link
               href="/dashboard/cuenta"
-              className="ml-auto text-xs font-semibold text-lime-300 hover:underline"
+              className="ml-auto text-xs font-semibold text-[#ccf27f] hover:underline"
             >
               {hasSubscription ? "Gestionar mi suscripción →" : "Ver mi plan →"}
             </Link>
@@ -133,10 +131,10 @@ export default async function DashboardPage() {
       <div id="resultados" className="grid scroll-mt-20 gap-4 sm:grid-cols-3">
         {[
           {
-            icon: <Ticket className="h-5 w-5" style={{ color: "#142d24" }} />,
+            icon: <Ticket className="h-5 w-5" style={{ color: "#123b31" }} />,
             value: stats.total,
             label: "Promociones creadas",
-            bg: "bg-[#bef264]/20",
+            bg: "bg-[#ccf27f]/20",
             href: "/dashboard/mis-cupones",
           },
           {
@@ -147,10 +145,10 @@ export default async function DashboardPage() {
             href: null,
           },
           {
-            icon: <QrCode className="h-5 w-5 text-emerald-600" />,
+            icon: <QrCode className="h-5 w-5 text-primary" />,
             value: stats.redemptions,
             label: "Canjes registrados",
-            bg: "bg-emerald-50",
+            bg: "bg-secondary",
             href: "/dashboard/mis-cupones",
           },
         ].map(({ icon, value, label, bg, href }) => {
@@ -317,12 +315,12 @@ function QuickAction({
     <Link
       href={href}
       className={`group flex items-start gap-3 rounded-xl border p-4 transition-colors hover:border-primary/40 hover:bg-primary/5 ${
-        accent ? "border-[#142d24]/20 bg-[#142d24]/5" : "border-border bg-background"
+        accent ? "border-[#123b31]/20 bg-[#123b31]/5" : "border-border bg-background"
       } ${locked ? "opacity-70" : ""}`}
     >
       <span
         className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${
-          accent ? "bg-[#142d24] text-[#bef264]" : "bg-muted text-foreground"
+          accent ? "bg-[#123b31] text-[#ccf27f]" : "bg-muted text-foreground"
         }`}
       >
         {locked ? <Lock className="h-4 w-4" /> : icon}
@@ -343,7 +341,7 @@ function MerchantStart({ plan, trialLeft, firstPromotion, preferences }: { plan:
   const assistant = preferences.assistant
   const assistantLabel = assistant === "chatgpt" ? "ChatGPT" : assistant === "claude" ? "Claude" : "Gemini"
   return (
-    <section aria-labelledby="merchant-start-title" className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 sm:p-6">
+    <section aria-labelledby="merchant-start-title" className="rounded-2xl border border-border bg-secondary/40 p-5 sm:p-6">
       <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Tu primera promoción" : "Siguiente campaña"}</h2>
       {trialLeft > 0 && <p className="mt-1 text-sm text-muted-foreground">Prueba Emprendedor sin tarjeta ni renovación automática.</p>}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">

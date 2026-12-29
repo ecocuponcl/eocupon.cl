@@ -81,8 +81,8 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
     exact ? pathname === href : pathname.startsWith(href)
 
   return (
-    <header className={cn("sticky top-0 z-50 border-b border-border bg-background", sidebar && "lg:h-screen lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r")}>
-      <div className={cn("container mx-auto flex h-16 items-center justify-between px-4", sidebar && "lg:h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-8 lg:py-6")}>
+    <header className={cn("sticky top-0 z-50 border-b border-border bg-background", sidebar && "lg:self-start lg:h-dvh lg:max-h-dvh lg:overflow-y-auto lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r")}>
+      <div className={cn("container mx-auto flex h-16 items-center justify-between px-4", sidebar && "lg:h-auto lg:min-h-full lg:flex-col lg:items-stretch lg:justify-start lg:gap-8 lg:py-6")}>
         {/* Logo */}
         <Link
           href="/dashboard"
@@ -115,7 +115,7 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="hidden gap-2 md:flex">
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#142d24] text-xs font-semibold text-[#bef264]">
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#123b31] text-xs font-semibold text-[#ccf27f]">
                   {businessName.charAt(0).toUpperCase()}
                 </div>
                 <span className="hidden max-w-[120px] truncate lg:inline">{businessName}</span>
@@ -150,13 +150,13 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
               <Button
                 variant="outline"
                 size="icon"
-                className="md:hidden"
+                className="md:hidden size-11"
                 aria-label="Abrir menú de navegación"
               >
                 <Menu className="h-5 w-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="flex w-72 flex-col p-0">
+            <SheetContent side="left" className="flex w-72 max-w-[85vw] flex-col p-0">
               <SheetHeader className="border-b border-border px-5 py-4">
                 <SheetTitle className="flex items-center gap-2 text-left">
                   <Image src="/icon.svg" alt="" width={28} height={28} className="rounded-lg" />
@@ -164,7 +164,7 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
                 </SheetTitle>
                 {/* Perfil compacto */}
                 <div className="mt-2 flex items-center gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#142d24] text-sm font-bold text-[#bef264]">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#123b31] text-sm font-bold text-[#ccf27f]">
                     {businessName.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -174,7 +174,7 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
                 </div>
               </SheetHeader>
 
-              <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Menú móvil">
+              <nav className="min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-label="Menú móvil">
                 {items.map(({ href, label, icon: Icon, exact }) => (
                   <SheetClose key={href + label} asChild>
                     <Link
@@ -183,7 +183,7 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
                       className={cn(
                         "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                         isActive(href, exact)
-                          ? "bg-[#142d24] text-white"
+                          ? "bg-[#123b31] text-white"
                           : "text-foreground hover:bg-muted",
                       )}
                     >

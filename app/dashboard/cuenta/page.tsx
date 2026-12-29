@@ -52,7 +52,7 @@ export default async function CuentaPage({
     new Date(promo.active_until).getTime() === paidUntil?.getTime()
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
+    <div className="mx-auto min-w-0 max-w-4xl space-y-6 sm:space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Mi cuenta</h1>
         <p className="text-muted-foreground">Tu plan, tu RUT y la boleta de la suscripción.</p>

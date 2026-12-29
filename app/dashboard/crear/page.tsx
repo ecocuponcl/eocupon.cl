@@ -301,7 +301,7 @@ export default function CreateCouponPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
+    <div className="mx-auto min-w-0 max-w-6xl space-y-6 sm:space-y-8">
       <div>
         <h1 className="text-2xl font-bold text-foreground">Crear Cupón</h1>
         <p className="text-muted-foreground">Define tu oferta. Al guardar, obtendrás un QR y podrás preparar una imagen publicitaria para compartir.</p>
@@ -443,7 +443,7 @@ export default function CreateCouponPage() {
           <div className="hidden lg:block">
             {savedCouponId ? (
               <Card className="border-border">
-                <CardContent className="space-y-4 p-6">
+                <CardContent className="space-y-4 p-4 sm:p-6">
                   <Button className="w-full gap-2" variant="outline" onClick={handleDownload}>
                     <Download className="h-4 w-4" />
                     Descargar cupón
@@ -482,7 +482,7 @@ export default function CreateCouponPage() {
               </Card>
             ) : (
               <Card className="border-border">
-                <CardContent className="space-y-4 p-6">
+                <CardContent className="space-y-4 p-4 sm:p-6">
                   <Button
                     className="w-full gap-2"
                     onClick={() => handleSave(false)}
@@ -571,7 +571,7 @@ export default function CreateCouponPage() {
                     onChange={(e) => setTitle(e.target.value)}
                   />
                 </Field>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="coupon-discount">Descuento (%)</FieldLabel>
                     <Input
@@ -641,7 +641,7 @@ export default function CreateCouponPage() {
                     onChange={(e) => setConditions(e.target.value)}
                   />
                 </Field>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="coupon-redemption-period">Política de canje</FieldLabel>
                     <Select
@@ -676,7 +676,7 @@ export default function CreateCouponPage() {
                     />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="coupon-max-redemptions">
                       Límite de canjes{" "}
@@ -720,7 +720,7 @@ export default function CreateCouponPage() {
                     </p>
                   )}
                   {loyaltyEnabled && (
-                    <div className="mt-4 grid grid-cols-2 gap-4">
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Field>
                         <FieldLabel htmlFor="coupon-loyalty-goal">Sellos para el premio</FieldLabel>
                         <Input
@@ -763,7 +763,7 @@ export default function CreateCouponPage() {
         >
           <div className="container mx-auto px-4 py-3">
             {savedCouponId ? (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Button onClick={handleWhatsApp} className="gap-2">
                   <MessageCircle className="h-4 w-4" />
                   WhatsApp

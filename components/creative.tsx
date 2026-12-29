@@ -147,7 +147,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
     }
   }}>
     <DialogTrigger asChild><Button className="w-full" variant="outline">{videoEnabled ? "Preparar imagen o video" : "Preparar imagen"}</Button></DialogTrigger>
-    <DialogContent className="max-h-[92vh] overflow-y-auto">
+    <DialogContent className="max-h-[88dvh] overflow-y-auto overscroll-contain">
       <DialogHeader>
         <DialogTitle>Publicidad de tu promoción</DialogTitle>
         <DialogDescription>
@@ -186,7 +186,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
               <div className="flex flex-col gap-2 text-sm">
                 {!linkedId && <>
                   <div className="flex gap-2">
-                    <input className="min-w-0 flex-1 border rounded px-2 py-1" aria-label="Buscar producto por nombre o SKU"
+                    <input className="min-w-0 flex-1 border rounded-[10px] px-3 py-2 min-h-11" aria-label="Buscar producto por nombre o SKU"
                       value={catalogSearch} placeholder="Nombre o SKU" onChange={e => setCatalogSearch(e.target.value)}
                       onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); void run(() => loadCatalog(0, catalogSearch)) } }} />
                     <Button type="button" size="sm" variant="outline" onClick={() => run(() => loadCatalog(0, catalogSearch))}>Buscar</Button>
@@ -237,11 +237,11 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
           <Button disabled={busy || !balance || !balance.remaining || (source === "catalog" ? !productId : !file)}
             onClick={() => run(generate)}>{busy ? "Procesando…" : view ? "Regenerar · 1 unidad" : "Crear pieza · 1 unidad"}</Button>
           {view && current && <>
-            <div className="flex gap-2 justify-center">{view.pieces.map((p, i) =>
+            <div className="flex flex-wrap gap-2 justify-center">{view.pieces.map((p, i) =>
               <Button key={p.id} variant={index === i ? "default" : "outline"} disabled={busy}
                 onClick={() => { setIndex(i); setUrl("") }}>{labels[p.format]}</Button>)}</div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="mx-auto max-h-[42vh] rounded-lg" src={api + piece + "/preview"} alt="Vista previa del anuncio" />
+            <img className="mx-auto max-h-[42dvh] rounded-lg" src={api + piece + "/preview"} alt="Vista previa del anuncio" />
             <div className="flex flex-wrap gap-2">
               <Button disabled={busy || view.saved} onClick={() => run(async () => setView(await call("generations/" + job.current.id + "/save", { method: "POST" })))}>
                 {view.saved ? "Guardado" : "Guardar los tres"}</Button>

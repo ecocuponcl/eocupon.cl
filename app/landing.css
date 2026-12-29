@@ -15,18 +15,18 @@
 
 [data-theme="dose"] {
   /* Dose: warm morning paper, translucent tinted plastic, green-black ink, one pharmacy green */
-  --color-paper: oklch(97.6% 0.011 88);
-  --color-paper-2: oklch(96.5% 0.02 160);
-  --color-paper-3: oklch(93% 0.036 160);
-  --color-ink: oklch(21% 0.025 170);
-  --color-ink-2: oklch(31% 0.02 170);
-  --color-muted: oklch(49% 0.024 165);
-  --color-rule: oklch(86.5% 0.022 140);
-  --color-accent: oklch(50% 0.13 160);
-  --color-accent-deep: oklch(42% 0.11 162);
-  --color-accent-soft: oklch(88% 0.08 160);
+  --color-paper: var(--eco-brand-paper);
+  --color-paper-2: var(--eco-brand-soft);
+  --color-paper-3: var(--eco-brand-line);
+  --color-ink: var(--eco-brand-ink);
+  --color-ink-2: var(--eco-brand-dark);
+  --color-muted: var(--eco-brand-muted);
+  --color-rule: var(--eco-brand-line);
+  --color-accent: var(--eco-brand-green);
+  --color-accent-deep: var(--eco-brand-dark);
+  --color-accent-soft: var(--eco-brand-soft);
   --color-accent-ink: oklch(99% 0.006 160);
-  --color-focus: oklch(45% 0.14 160);
+  --color-focus: var(--eco-brand-green);
   --glint: oklch(99.7% 0.004 150);
   --p-thu: oklch(86.5% 0.075 160);
   --p-wed: oklch(91.5% 0.064 98);
@@ -432,7 +432,7 @@
 
 /* ---------- pricing ---------- */
 
-.eco-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); align-items: stretch; }
+.eco-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-columns); align-items: stretch; }
 
 .eco-plan {
   display: flex;

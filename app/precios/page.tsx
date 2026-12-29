@@ -16,7 +16,7 @@ import {
 export const metadata = pageMetadata({
   title: "Planes y precios",
   description:
-    "Planes de EcoCupon.cl para comercios y agencias: promociones, publicidad con QR, catálogos conectados y acceso mediante asistentes.",
+    "Planes de EcoCupon.cl para comercios: promociones, publicidad con QR, catálogos conectados y acceso mediante asistentes.",
   path: "/precios",
 })
 
@@ -34,7 +34,7 @@ const plans = [
       "50 promociones al mes",
       "Con o sin Instagram: usa tu propia imagen o la de tu asistente",
       "Piezas gráficas y cupones con QR",
-      "Diseña en Canva con tu cuenta e importa la imagen",
+      "Carga tu propia foto o imagen publicitaria",
       "Enlaces compartibles por WhatsApp",
       "Descarga de publicidad para compartir en redes",
       "Visualizaciones y canjes registrados",
@@ -58,32 +58,12 @@ const plans = [
       "Catálogo sincronizado",
       "Cupones asociados a productos",
       "Piezas gráficas con foto del catálogo",
-      "Canva: prepara publicidad con imágenes de tus productos",
       "Difusión manual con imagen y enlace",
       "Seguimiento de visitas y canjes",
     ],
     cta: "Suscribirme",
     href: "/dashboard/cuenta",
     external: false,
-    featured: false,
-  },
-  {
-    key: "agencia",
-    name: "Agencia",
-    description: "Marketing asistido por IA para agencias y varios comercios",
-    price: "$59.900",
-    suffix: "/mes (referencia)",
-    note: "Referencia sin contratación automática. Capacidad multicomercio y condiciones de reventa pendientes de certificación.",
-    features: [
-      "Base promocional del plan Ecommerce",
-      "Objetivo del piloto: hasta 10 comercios con permisos separados",
-      "En preparación: coordinación de asistentes y conectores MCP",
-      "En preparación: análisis de visibilidad y oportunidades",
-      "En preparación: informes comerciales por cliente",
-    ],
-    cta: "Consultar piloto Agencia",
-    href: "https://wa.me/56979540471?text=Hola,%20me%20interesa%20el%20plan%20Agencia%20de%20Ecocupon",
-    external: true,
     featured: false,
   },
 ]
@@ -134,7 +114,7 @@ export default function PreciosPage() {
                 Planes y precios
               </h1>
               <p className="eco-lead">
-                Empieza con Emprendedor aunque no tengas tienda. Si ya vendes online, elige Ecommerce. Agencia está en preparación.
+                Empieza con Emprendedor aunque no tengas tienda. Si ya vendes online, elige Ecommerce.
               </p>
             </div>
 
@@ -188,7 +168,7 @@ export default function PreciosPage() {
               ))}
             </div>
 
-            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Emprendedor y Ecommerce son los cargados por Flow (IVA incluido). Emprendedor mensual: $9.000; anual: $80.000. Confirma el total y su tratamiento tributario antes de contratar. Agencia es una referencia comercial sin cobro automático habilitado.</p>
+            <p className="eco-plan__note" style={{ marginTop: "var(--space-lg)" }}>Los importes de Emprendedor y Ecommerce son los cargados por Flow (IVA incluido). Emprendedor mensual: $9.000; anual: $80.000. Confirma el total y su tratamiento tributario antes de contratar.</p>
 
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">Uso con asistentes externos</h2>
@@ -199,7 +179,7 @@ export default function PreciosPage() {
               </p>
               <p className="eco-plan__note">
                 La composición automática de piezas no consume IA. Puedes usar tus propias herramientas
-                para crear o importar imágenes, incluido Canva con tu propia cuenta. Sus posibles costos son independientes del plan; Canva Pro no está incluido.
+                para crear o importar imágenes. Sus posibles costos son independientes del plan.
                 La generación de imágenes con IA está sujeta a disponibilidad, plan y saldo.
                 La publicación automatizada requiere certificación separada. Video publicitario: beta interna, aún no disponible. Anunciaremos su lanzamiento si supera las pruebas.
               </p>
@@ -210,18 +190,6 @@ export default function PreciosPage() {
               </p>
             </div>
 
-            <section id="agencia" className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }} aria-labelledby="agencia-title">
-              <h2 id="agencia-title" className="eco-h2">Agencia: de la investigación a los resultados</h2>
-              <p className="eco-lead">Nuestra próxima etapa para agencias y profesionales de marketing: preparar campañas para distintos comercios y coordinar herramientas externas desde un asistente autorizado.</p>
-              <ul className="eco-plan__list">
-                <li>Investigar mercados y oportunidades mediante herramientas de búsqueda.</li>
-                <li>Analizar visibilidad de sitios y contenidos con Google Search Console.</li>
-                <li>Consultar tráfico y conversiones configuradas con Google Analytics.</li>
-                <li>Relacionar estos indicadores con las promociones y canjes de cada comercio.</li>
-              </ul>
-              <p className="eco-plan__note">Modelo propuesto: SaaS gestionado para agencias, con facturación anual opcional y soporte acordado. Marca blanca y despliegue propio se evalúan como servicios adicionales, no incluidos. Hoja de ruta, no prestación contratada: los conectores externos requieren autorización y compatibilidad propias; pueden tener costos independientes. No incluye todavía un panel multiempresa certificado ni informes automáticos. Las métricas de visitas y canjes no equivalen a ventas confirmadas.</p>
-              <div><Link className="eco-btn" href="/integraciones#agencia">Conocer el recorrido de Agencia →</Link></div>
-            </section>
 
             <div className="eco-headblock" style={{ marginTop: "var(--space-2xl)" }}>
               <h2 className="eco-h2">¿Eres municipio, operador, marca o empresa?</h2>

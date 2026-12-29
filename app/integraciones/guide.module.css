@@ -1,45 +1,55 @@
-.guide {font-size:1.1rem;line-height:1.58;color:var(--color-ink);padding-block:clamp(2rem,5vw,5rem);overflow-wrap:anywhere}
-.guide h1,.guide h2 {letter-spacing:-.045em;line-height:1.07;font-weight:750;text-wrap:balance}
-.guide h1 {font-size:clamp(2.4rem,4.8vw,4.7rem)}
-.guide h2 {font-size:clamp(1.7rem,3vw,2.6rem);margin-top:2rem}
-.guide p {margin-block:1.1rem}
-.guide a:not(:global(.eco-btn)) {text-decoration:underline;text-underline-offset:4px}
-.guide a:focus-visible,.guide button:focus-visible,.guide summary:focus-visible {outline:3px solid #347562;outline-offset:3px}
-.tag {font-size:.82rem;font-weight:750;letter-spacing:.1em;text-transform:uppercase;color:#246047}
-.intro {display:grid;grid-template-columns:1fr 1fr;gap:5%;align-items:center;padding-bottom:3rem}
-.intro video {width:100%;height:auto;display:block;border-radius:1.3rem;background:#0b3d34}
-.intro figcaption {font-size:.87rem;margin-top:.7rem}
-.body {max-width:790px;margin:auto}
-.body section {border-top:1px solid #103e3230;padding-block:1.4rem 2.5rem;scroll-margin-top:6rem}
-.body ol {list-style:decimal;padding-inline-start:1.5rem;margin:1.2rem 0}
-.body li {margin-bottom:.65rem}
-.body details {background:#fff;border:1px solid #174b3926;border-radius:1rem;padding:1.1rem;margin-block:.7rem;color:#103e32}
-.body summary {font-size:1.18rem;font-weight:700;cursor:pointer}
-.copy,.actions {display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
-.copy {background:#0b3d34;color:white;border-radius:1rem;padding:1rem 1.2rem;margin:1.25rem 0}
-.copy code {flex:1 1 320px;min-width:0;font-size:.95rem;user-select:all;white-space:pre-wrap}
-.copy button {background:#dcfb87;color:#103e32;padding:.6rem 1rem;border-radius:2rem;font-size:.95rem;min-height:44px;font-weight:700;cursor:pointer}
-@media(max-width:780px){.intro {grid-template-columns:minmax(0,1fr);gap:2rem}.guide{font-size:1rem}.guide :global(.eco-btn){max-width:100%;white-space:normal;text-align:center;min-height:48px;height:auto;padding-block:.8rem}}
+/* Canales usa la misma paleta que la portada comercial. Flujo de una sola columna y scroll del documento. */
+.guide {
+  padding-block: clamp(1.25rem, 3vw, 2.5rem) 3rem;
+  font: 1rem/1.55 var(--font-geist-sans),system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  color: var(--eco-brand-ink);
+  overflow-wrap: anywhere;
+}
+.guide.authenticated {max-width: none; width: 100%; padding-inline: clamp(1rem,3vw,2.5rem); background: var(--eco-brand-paper);}
+.workspace {max-width: 1040px; margin-inline: auto; display: grid; gap: 1rem; min-width: 0;}
+.guide h1,.guide h2,.guide h3 {line-height: 1.2;letter-spacing: -.025em;color: var(--eco-brand-ink);font-weight: 750;}
+.guide h1 {font-size: clamp(1.75rem,3vw,2.5rem);margin: 0;}
+.guide h2 {font-size: clamp(1.25rem,2vw,1.55rem);margin: 0;}
+.guide h3 {font-size: 1.05rem;margin-block: 0 0.4rem;}
+.guide p {margin: 0.55rem 0; color: var(--eco-brand-muted);}
+.guide a:not(:global(.eco-btn)) {color: var(--eco-brand-green);font-weight: 650;text-decoration: underline;text-underline-offset: 3px;}
+.guide a:focus-visible,.guide button:focus-visible,.guide summary:focus-visible {outline: 2px solid var(--eco-brand-green);outline-offset: 3px;}
+.hero {display:flex;align-items:center;justify-content:space-between;gap:1rem; padding-block:.25rem .5rem;}
+.hero p {max-width:62ch;margin-bottom:0;}
+.guide :global(.eco-btn) {border-radius:12px;min-height:44px;font-weight:750;white-space:normal;text-align:center;}
+.guide :global(.eco-btn--primary) {background:var(--eco-brand-lime);color:var(--eco-brand-ink);border:1px solid transparent;}
+.quickNav {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;border-bottom:1px solid var(--eco-brand-line);padding-bottom:.75rem;}
+.quickNav a {display:inline-flex;align-items:center;min-height:40px;padding:.5rem .75rem;border-radius:10px;color:var(--eco-brand-green);background:var(--eco-brand-soft);text-decoration:none!important;font-size:.9rem;}
+.quickNav a:hover {background:var(--eco-brand-line);}
+.panel {background:white;border:1px solid var(--eco-brand-line);border-radius:16px;padding:clamp(1rem,2.5vw,1.5rem);min-width:0;scroll-margin-top:1rem;}
+.sectionHead {display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1rem;}
+.sectionHead p {margin-bottom:0;}
+.textLink {font-size:.87rem;white-space:normal;flex-shrink:0;}
+.tiles,.assistantList {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;}
+.assistantList {margin-top:.75rem;grid-template-columns:1fr;}
+.tile,.assistantCard {border:1px solid var(--eco-brand-line);border-radius:12px;padding:1rem;background:var(--eco-brand-surface);min-width:0;}
+.assistantHead {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;}
+.assistantHead h3 {margin:0;font-size:1.15rem;}
+.status {font-size:.75rem;border-radius:999px;padding:.25rem .55rem;color:var(--eco-brand-green);background:var(--eco-brand-soft);font-weight:650;}
+.note {font-size:.875rem;}
+.assistantCard details {margin-top:.5rem;}
+.assistantCard summary,.advanced summary {cursor:pointer;color:var(--eco-brand-green);font-weight:700;padding:.7rem 0;min-height:40px;}
+.steps {list-style:decimal;padding-inline-start:1.5rem;margin:.5rem 0;display:grid;gap:.55rem;}
+.steps li {padding-left:.25rem;}
+.copy {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;background:white;border:1px solid var(--eco-brand-line);padding:.65rem .75rem;border-radius:10px;margin:.7rem 0;min-width:0;}
+.copy code {flex:1 1 200px;min-width:0;font-size:.82rem;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap;user-select:all;color:var(--eco-brand-ink);}
+.copy button {flex:0 0 auto;min-height:44px;border:1px solid var(--eco-brand-green);border-radius:10px;padding:.45rem .85rem;color:white;background:var(--eco-brand-green);font-weight:700;cursor:pointer;}
+.actions {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;}
+.advanced {border-top:1px solid var(--eco-brand-line);padding-top:.25rem;margin-top:.6rem;scroll-margin-top:1rem;}
+.advanced h3 {margin-top:.9rem;}
+.panel.advanced {border:1px solid var(--eco-brand-line);margin-top:0;padding-block:.5rem;}
+@media(max-width:700px) {
+  .hero,.sectionHead {align-items:flex-start;flex-direction:column;gap:.6rem;}
+  .hero :global(.eco-btn) {width:100%;}
+  .tiles {grid-template-columns:1fr;}
+  .workspace {gap:.8rem;}
+  .quickNav a {flex:1 1 auto;justify-content:center;}
+  .copy button {width:100%;}
+}
 
-/* Centro de trabajo: los detalles de conexión avanzados no compiten con las tareas comerciales. */
-.workspace {max-width:1080px;margin:auto;display:grid;gap:1.25rem}
-.hero {padding:clamp(1.4rem,4vw,3rem);background:#f4f8f6;border:1px solid #174b391a;border-radius:1.5rem}
-.hero h1 {font-size:clamp(2rem,4vw,3.4rem);margin:0;letter-spacing:-.04em}
-.hero p {max-width:54ch}
-.quickNav {display:flex;flex-wrap:wrap;gap:.6rem}
-.quickNav a {padding:.65rem 1rem;border:1px solid #174b3926;border-radius:2rem;background:white;text-decoration:none!important;font-weight:650}
-.panel {background:#fff;border:1px solid #174b3926;border-radius:1.25rem;padding:clamp(1rem,3vw,2rem);scroll-margin-top:6rem}
-.panel h2 {margin:0 0 .5rem;font-size:clamp(1.5rem,2.5vw,2.1rem)}
-.panel p {margin:.7rem 0 1rem}
-.panelTitle {display:flex;align-items:center;justify-content:space-between;gap:1rem}
-.tiles {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
-.tile {border:1px solid #174b3926;border-radius:1rem;padding:1.15rem;background:#fafcfb;min-width:0}
-.tile h3,.prompt h3 {font-size:1.17rem;font-weight:700;margin:0 0 .5rem}
-.tile small {display:block;margin-top:.9rem;color:#53645e;font-size:.84rem;line-height:1.5}
-.tile summary,.advanced summary {font-weight:650;cursor:pointer;color:#174b39;padding:.6rem 0}
-.tile ol {list-style:decimal;padding-left:1.2rem}
-.tile .copy {display:block;font-size:.85rem;padding:.8rem}
-.tile .copy button {margin-top:.7rem}
-.prompt {margin-top:1.4rem}
-.advanced {margin-top:1rem;border-top:1px solid #174b3926;padding-top:.6rem}
-@media(max-width:850px){.tiles {grid-template-columns:1fr}.workspace{gap:1rem}.quickNav{gap:.4rem}.quickNav a{font-size:.9rem}}
+@media(max-width:1023px){.panel,.advanced{scroll-margin-top:5rem;}}

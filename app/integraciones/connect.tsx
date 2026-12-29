@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import s from "./connect.module.css";
 import { SITE_URL } from "@/lib/site-url";
 import type { PlanType } from "@/lib/plans";
+import type { SalesChannel } from "@/lib/merchant-onboarding";
 
 const channels = {
   instagram: "Instagram",
@@ -90,7 +91,7 @@ const anonymous: Account[] = [
   { provider: "jumpseller", enabled: false },
 ];
 
-export default function Connect() {
+export default function Connect({ preferredChannel = null }: { preferredChannel?: SalesChannel | null }) {
   const [data, setData] = useState<Data | null>();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -99,6 +100,7 @@ export default function Connect() {
   const [productSearch, setProductSearch] = useState("");
   const [page, setPage] = useState(0);
   const [revision, refresh] = useState(0);
+  const [showAllChannels, setShowAllChannels] = useState(false);
   const [onboardingProvider, setOnboardingProvider] = useState<"instagram" | "jumpseller" | null>(null);
 
   useEffect(() => {
@@ -185,35 +187,28 @@ export default function Connect() {
 
   const isLoading = data === undefined;
   const isLoggedOut = data === null;
-  const visibleAccounts =
-    isLoading ? [] :
-    isLoggedOut ? anonymous :
-    data.accounts.filter(a => {
-      if (!VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])) return false;
-      if (onboardingProvider) return a.provider === onboardingProvider;
-      if (a.provider === "jumpseller") return planAllows(userPlan, "pro") || Boolean(a.label);
-      return true;
-    });
+  const preferredProvider = onboardingProvider ?? (preferredChannel === "ecommerce" ? "jumpseller" : preferredChannel ? "instagram" : null);
+  const availableAccounts = isLoading ? [] : isLoggedOut ? anonymous : data.accounts.filter(a =>
+    VISIBLE_PROVIDERS.includes(a.provider as typeof VISIBLE_PROVIDERS[number])
+    && (a.provider !== "jumpseller" || preferredProvider === "jumpseller" || planAllows(userPlan, "pro") || Boolean(a.label)));
+  const visibleAccounts = availableAccounts.filter(a =>
+    showAllChannels || !preferredProvider || a.provider === preferredProvider || Boolean(a.label));
+  const hasOtherChannels = availableAccounts.length > visibleAccounts.length;
 
   return (
     <section className={s.panel} id="comercios">
-      <div className={s.top}>
-        <b>INTEGRACIONES</b>
-        <a href="#asistentes">Asistentes IA y MCP ↓</a>
+      <div className={s.sectionHeader}>
+        <div>
+          <h2>Mis canales de venta</h2>
+          <p>Conecta tus cuentas si las necesitas. También puedes compartir manualmente.</p>
+        </div>
+        {data && <Link href="/dashboard/crear" className={s.textLink}>Crear promoción →</Link>}
       </div>
-      <h2>{onboardingProvider === "instagram" ? "Configura tu Instagram" : onboardingProvider === "jumpseller" ? "Conecta tu tienda" : "Conexiones de tu comercio"}</h2>
-      <p>{onboardingProvider === "instagram" || userPlan === "pro" ? "Instagram es opcional. Crea tu promoción y comparte la imagen y el enlace manualmente, incluso si todavía no tienes una cuenta profesional." : "Sincroniza tu catálogo Jumpseller: tu tienda conserva productos y stock, EcoCupon administra la promoción y los canjes."}</p>
       <ol className={s.flow} aria-label="Flujo de una promoción">
-        <li><span>1</span><strong>{onboardingProvider === "instagram" || userPlan === "pro" ? "Prepara tu canal" : "Conecta"}</strong><small>{onboardingProvider === "instagram" || userPlan === "pro" ? "Opcional: conecta Instagram" : "Autoriza tu tienda"}</small></li>
-        <li><span>2</span><strong>Promociona</strong><small>Crea una oferta y su publicidad</small></li>
-        <li><span>3</span><strong>Comparte</strong><small>Enlace y QR, visitas y canjes</small></li>
+        <li><span>1</span><strong>Elige una oferta</strong><small>Foto propia o catálogo</small></li>
+        <li><span>2</span><strong>Crea el cupón</strong><small>Descuento, imagen y QR</small></li>
+        <li><span>3</span><strong>Comparte y mide</strong><small>Visitas y canjes</small></li>
       </ol>
-      {data && <div className={s.row}>
-        <Link href="/dashboard">← Volver al panel</Link>
-        <Link href="/dashboard/crear">Crear promoción →</Link>
-        {onboardingProvider && <Link href="/integraciones#comercios" onClick={() => setOnboardingProvider(null)}>Ver mis conexiones</Link>}
-      </div>}
-
       {/* Plan activo del comercio autenticado */}
       {data && (
         <div className={s.planBar}>
@@ -221,11 +216,6 @@ export default function Connect() {
             Plan:{" "}
             <strong>{PLAN_DISPLAY[userPlan]}</strong>
           </span>
-          {userPlan === "free" && (
-            <Link href="/dashboard/cuenta" className={s.planUpgradeLink}>
-              Ver planes →
-            </Link>
-          )}
           {(userPlan === "pro" || userPlan === "free") && (
             <Link href="/dashboard/cuenta" className={s.planUpgradeLink}>
               {userPlan === "free" ? "Conocer Emprendedor" : "Conocer Ecommerce"}
@@ -238,7 +228,7 @@ export default function Connect() {
         <p className={s.loadingMsg}>Consultando estado de tu cuenta…</p>
       )}
 
-      <div className={s.grid}>
+      <div className={`${s.grid} ${visibleAccounts.length === 1 ? s.single : ""}`}>
         {visibleAccounts.map((a) => {
           const shop = a.provider === "jumpseller";
           const required = PROVIDER_PLAN_REQUIRED[a.provider];
@@ -348,7 +338,7 @@ export default function Connect() {
                 </>
               )}
 
-              {a.provider === "instagram" && !a.label && <p>¿No tienes Instagram? <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Crea tu cuenta ↗</a><br /><small>También puedes <Link href="/dashboard/crear">crear tu promoción sin Instagram</Link>.</small></p>}
+              {a.provider === "instagram" && !a.label && <p className={s.hint}>Si Meta impide la conexión, puedes <Link href="/dashboard/mis-cupones">descargar tu publicidad y compartirla manualmente</Link>.</p>}
 
               {/* Enlace para crear tienda en Jumpseller si no tiene */}
               {shop && !a.label && (
@@ -370,12 +360,13 @@ export default function Connect() {
         })}
       </div>
 
-      <div role="status">{busy ? "Procesando…" : notice}</div>
+      {(hasOtherChannels || (showAllChannels && preferredProvider && availableAccounts.some(a => a.provider !== preferredProvider && !a.label))) && <button type="button" className={s.secondaryAction} aria-expanded={showAllChannels} onClick={() => setShowAllChannels(v => !v)}>{showAllChannels ? "Mostrar mis canales preferidos" : "Ver otros canales"}</button>}
+      {(busy || notice) && <div className={s.notice} role="status">{busy ? "Procesando…" : notice}</div>}
 
       {data && (
         <>
-          <h2>Promociones</h2>
-          <p>Los descuentos y sus condiciones se administran en Ecocupon. No se aplican automáticamente en el checkout de Jumpseller.</p>
+          <div className={s.subsection}><h2>Promociones y resultados</h2>
+          <p>Selecciona un cupón para ver su difusión y canjes.</p>
           <div className={s.row}>
             <select
               aria-label="Cupón"
@@ -459,10 +450,11 @@ export default function Connect() {
               )}
             </>
           )}
+          </div>
           {planAllows(userPlan, "business") && (data.count > 0 || productSearch.trim().length > 0) && (
             <>
-              <h2>Catálogo de la tienda</h2>
-              <p>Selecciona un producto para crear un cupón con el título, precio, descripción y referencia de imagen, o asócialo a un cupón existente. Revisa los datos antes de generar tu publicidad.</p>
+              <div id="catalogo" className={s.subsection}><h2>Catálogo de la tienda</h2>
+              <p>Elige un producto para crear un cupón o asociarlo a uno existente.</p>
               <label className={s.search}>
                 <span>Buscar producto o SKU</span>
                 <input
@@ -506,6 +498,7 @@ export default function Connect() {
               ))}
               {page > 0 && <button onClick={() => setPage(page - 1)}>Anterior</button>}{" "}
               {(page + 1) * 50 < data.count && <button onClick={() => setPage(page + 1)}>Siguiente</button>}
+              </div>
             </>
           )}
         </>

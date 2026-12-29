@@ -25,10 +25,10 @@ export default async function DashboardLayout({
   const { catalogAccess } = limitsFor(plan)
 
   return (
-    <div className="min-h-screen bg-background lg:flex">
+    <div className="min-h-dvh bg-background lg:flex lg:items-start">
       <DashboardNav user={user} catalogEnabled={catalogAccess} sidebar />
-      <main className="container mx-auto min-w-0 flex-1 px-4 py-8">
-        {children}
+      <main className="w-full min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>
   )

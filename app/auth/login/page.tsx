@@ -86,7 +86,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-muted px-3 py-2 sm:p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-6 sm:p-8">
       <Card className="w-full max-w-md border-border">
         <CardHeader className="text-center">
           <Link href="/" className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl">
