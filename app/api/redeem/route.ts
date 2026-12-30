@@ -167,9 +167,15 @@ export async function POST(req: NextRequest) {
   //    Para cupones simples seguimos con el flujo clásico (period + índice único).
 
   if (coupon.loyalty_goal) {
-    // Tarjeta de premios: delegar todo a la RPC atómica
+    // Tarjeta de premios: delegar todo a la RPC atómica.
+    // IMPORTANTE: se invoca con el cliente de SESIÓN (no con admin/service
+    // role). record_stamp es SECURITY DEFINER y resuelve auth.uid() desde los
+    // claims del JWT del comercio; con service role auth.uid() es NULL y la
+    // RPC respondería not_authenticated (hallazgo de las pruebas HTTP del
+    // 2026-12-30). Los Grants solo permiten authenticated/service_role, y el
+    // RLS de redemptions sigue aplicando al resto del flujo.
     const idempotencyKey = body.idempotency_key?.trim() || null
-    const { data: stampResult, error: stampError } = await admin
+    const { data: stampResult, error: stampError } = await supabase
       .rpc("record_stamp", {
         p_instance_id: instance_id,
         p_idempotency_key: idempotencyKey,
