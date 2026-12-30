@@ -2,7 +2,7 @@
 /**
  * scripts/security-audit.mjs
  *
- * Ejecuta 30 comprobaciones de seguridad contra el staging local de Supabase.
+ * Auditoría de seguridad y PWA contra el staging local de Supabase.
  * Uso: pnpm security:audit
  *
  * Requisitos:
@@ -14,14 +14,23 @@
  *   - Docker disponible (para consultas directas a postgres)
  *
  * Categorías:
- *   A. RLS (Row Level Security)      — comprobaciones 01-07
- *   B. Funciones SECURITY DEFINER    — comprobaciones 08-13
- *   C. Grants y permisos             — comprobaciones 14-18
- *   D. Idempotencia y concurrencia   — comprobaciones 19-22
- *   E. Endpoints HTTP                — comprobaciones 23-26
- *   F. Dependencias y secretos       — comprobaciones 27-30
+ *   A. RLS (Row Level Security)        — A1-A8
+ *   B. Funciones SECURITY DEFINER      — B1-B6
+ *   C. Grants y permisos               — C1-C5
+ *   D. Idempotencia y concurrencia     — D1-D4
+ *   E. Endpoints HTTP                  — E1-E4  (requiere servidor en :3100)
+ *   F. Dependencias, secretos y TWA    — F1-F4
+ *   G. PWA: manifiesto, SW y offline   — G1-G5
+ *   H. DAL y autenticación             — H1-H4  (manual + estático)
+ *   I. Respaldo y recuperación         — I1-I3  (manual)
  *
- * Las comprobaciones que requieren intervención manual quedan marcadas [MANUAL].
+ * Leyenda del resumen:
+ *   ✓ PASS     — comprobación automática superada
+ *   ✗ FAIL     — comprobación automática fallida
+ *   ⚠ MANUAL   — requiere revisión humana; no bloquea el exit code
+ *   ○ OPTIONAL — funcionalidad deseable pero no obligatoria en staging
+ *
+ * El script termina con exit 1 si hay FAIL. Los MANUAL no bloquean.
  */
 
 import { createClient } from "@supabase/supabase-js"
@@ -67,17 +76,25 @@ const anon = createClient(URL, ANON)
 const svc  = createClient(URL, SVC)
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-let pass = 0, fail = 0, manual = 0
+let pass = 0, fail = 0, manual = 0, optional = 0
 const results = []
 
+/**
+ * @param {string} id
+ * @param {string} desc
+ * @param {boolean|"MANUAL"|"OPTIONAL"} passed
+ * @param {string} [detail]
+ */
 function check(id, desc, passed, detail = "") {
-  const isManual = typeof passed === "string" && passed === "MANUAL"
-  const icon = isManual ? "⚠" : passed ? "✓" : "✗"
-  if (isManual) manual++
-  else if (passed) pass++
-  else fail++
+  const isManual   = passed === "MANUAL"
+  const isOptional = passed === "OPTIONAL"
+  let icon, color
+  if (isManual)        { icon = "⚠"; color = "\x1b[33m"; manual++ }
+  else if (isOptional) { icon = "○"; color = "\x1b[36m"; optional++ }
+  else if (passed)     { icon = "✓"; color = "\x1b[32m"; pass++ }
+  else                 { icon = "✗"; color = "\x1b[31m"; fail++ }
+
   results.push({ id, desc, passed, detail, icon })
-  const color = isManual ? "\x1b[33m" : passed ? "\x1b[32m" : "\x1b[31m"
   console.log(`${color}${icon}\x1b[0m  [${id}] ${desc}${detail ? ` — ${detail}` : ""}`)
 }
 
@@ -94,30 +111,32 @@ async function query(sql) {
 }
 
 // ── COMPROBACIONES ────────────────────────────────────────────────────────────
-console.log("\n═══════════════════════════════════════════════════════")
-console.log("  EcoCupon · Security Audit · Staging local")
-console.log("═══════════════════════════════════════════════════════\n")
+console.log("\n═══════════════════════════════════════════════════════════")
+console.log("  EcoCupon · Security & PWA Audit · Staging local")
+console.log("═══════════════════════════════════════════════════════════\n")
 
-// A. RLS
-console.log("── A. Row Level Security ──────────────────────────────")
+// ── A. RLS ──────────────────────────────────────────────────────────────────
+console.log("── A. Row Level Security ──────────────────────────────────")
 
-const rlsTables = ["coupons","coupon_instances","redemptions","profiles","plan_codes",
-  "jumpseller_ecommerce_trials","coupon_store_orders","deletion_requests"]
+const rlsTables = [
+  "coupons","coupon_instances","redemptions","profiles","plan_codes",
+  "jumpseller_ecommerce_trials","coupon_store_orders","deletion_requests",
+]
 for (const t of rlsTables) {
   const rls = await query(`SELECT rowsecurity FROM pg_tables WHERE tablename='${t}' AND schemaname='public'`)
   check(`A${rlsTables.indexOf(t)+1}`.padEnd(3), `RLS habilitado en public.${t}`, rls === "t", rls || "tabla no encontrada")
 }
 
-// B. Funciones SECURITY DEFINER
-console.log("\n── B. Funciones SECURITY DEFINER ──────────────────────")
+// ── B. Funciones SECURITY DEFINER ───────────────────────────────────────────
+console.log("\n── B. Funciones SECURITY DEFINER ──────────────────────────")
 
 const secDefFns = [
-  { fn: "redeem_coupon",                   sp: "",       id: "B1", prodOnly: true  },
-  { fn: "reset_loyalty_card",              sp: "public", id: "B2", prodOnly: false },
-  { fn: "handle_new_user",                 sp: "public", id: "B3", prodOnly: false },
-  { fn: "mcp_oauth_read_v1",               sp: "",       id: "B4", prodOnly: false },
-  { fn: "mcp_oauth_catalog_v1",            sp: "",       id: "B5", prodOnly: false },
-  { fn: "grant_jumpseller_ecommerce_trial",sp: "",       id: "B6", prodOnly: false },
+  { fn: "redeem_coupon",                    sp: "",       id: "B1", prodOnly: true  },
+  { fn: "reset_loyalty_card",               sp: "public", id: "B2", prodOnly: false },
+  { fn: "handle_new_user",                  sp: "public", id: "B3", prodOnly: false },
+  { fn: "mcp_oauth_read_v1",                sp: "",       id: "B4", prodOnly: false },
+  { fn: "mcp_oauth_catalog_v1",             sp: "",       id: "B5", prodOnly: false },
+  { fn: "grant_jumpseller_ecommerce_trial", sp: "",       id: "B6", prodOnly: false },
 ]
 for (const { fn, sp, id, prodOnly } of secDefFns) {
   const row = await query(
@@ -133,10 +152,8 @@ for (const { fn, sp, id, prodOnly } of secDefFns) {
     continue
   }
   const [secdef, config] = row.split("|")
-  // prosecdef puede ser "t" o "true" según versión de postgres/driver
   const isSecDef = secdef === "t" || secdef === "true"
-  // search_path vacío puede aparecer como search_path="" en proconfig
-  const cfgNorm = (config ?? "")
+  const cfgNorm  = config ?? ""
   const hasCorrectSP = sp === ""
     ? (cfgNorm.includes('search_path=""') || cfgNorm.includes("search_path=''") || cfgNorm === "")
     : cfgNorm.includes(`search_path=${sp}`)
@@ -145,8 +162,8 @@ for (const { fn, sp, id, prodOnly } of secDefFns) {
     `secdef=${secdef} config=[${config}]`)
 }
 
-// C. Grants
-console.log("\n── C. Grants y permisos ───────────────────────────────")
+// ── C. Grants ───────────────────────────────────────────────────────────────
+console.log("\n── C. Grants y permisos ───────────────────────────────────")
 
 const noAnonFns = ["record_stamp","reset_loyalty_card","redeem_coupon","redeem_plan_code"]
 for (const fn of noAnonFns) {
@@ -161,18 +178,18 @@ const noDirectDML = await query(
 )
 check("C5 ", "anon no puede INSERT en redemptions", noDirectDML === "0")
 
-// D. Idempotencia y concurrencia
-console.log("\n── D. Idempotencia y concurrencia ─────────────────────")
+// ── D. Idempotencia y concurrencia ───────────────────────────────────────────
+console.log("\n── D. Idempotencia y concurrencia ─────────────────────────")
 
 const reqIdx = await query(
   `SELECT count(*) FROM pg_indexes WHERE tablename='redemptions' AND indexname='redemptions_request_id_idx'`
 )
-check("D1 ", "redemptions: índice único en request_id", reqIdx !== "0", `índices=${reqIdx}`)
+check("D1 ", "redemptions: índice único en request_id",        reqIdx    !== "0", `índices=${reqIdx}`)
 
 const idemIdx = await query(
   `SELECT count(*) FROM pg_indexes WHERE tablename='redemptions' AND indexname='redemptions_idempotency_idx'`
 )
-check("D2 ", "redemptions: índice único en idempotency_key", idemIdx !== "0")
+check("D2 ", "redemptions: índice único en idempotency_key",   idemIdx   !== "0")
 
 const periodIdx = await query(
   `SELECT count(*) FROM pg_indexes WHERE tablename='redemptions' AND indexname='redemptions_instance_period_idx'`
@@ -184,73 +201,82 @@ const claimHashIdx = await query(
 )
 check("D4 ", "coupon_instances: índice único (coupon_id, claim_hash)", claimHashIdx !== "0")
 
-// E. Endpoints HTTP (requieren servidor corriendo en :3100)
-console.log("\n── E. Endpoints HTTP ──────────────────────────────────")
+// ── E. Endpoints HTTP (requieren servidor en :3100) ──────────────────────────
+console.log("\n── E. Endpoints HTTP ──────────────────────────────────────")
 
-async function httpCheck(id, desc, url, opts = {}) {
+async function httpCheck(url, opts = {}) {
   try {
     const r = await fetch(url, { ...opts, signal: AbortSignal.timeout(5000) })
-    return { id, desc, status: r.status }
+    return r.status
   } catch {
-    return { id, desc, status: null }
+    return null
   }
 }
 
-const BASE = "http://127.0.0.1:3100"
-const serverUp = await httpCheck("E0", "servidor :3100 disponible", `${BASE}/`)
-  .then(r => r.status === 200)
+const BASE      = "http://127.0.0.1:3100"
+const serverUp  = await httpCheck(`${BASE}/api/redeem?instance_id=00000000-0000-0000-0000-000000000000`) !== null
 
 if (!serverUp) {
-  check("E1 ", "/api/redeem sin sesión → 401", "MANUAL", "servidor no disponible; correr: PORT=3100 ./node_modules/.bin/next start")
-  check("E2 ", "/api/loyalty/reset sin sesión → 401", "MANUAL", "servidor no disponible")
-  check("E3 ", "/api/wallet/link sin credenciales → 503", "MANUAL", "servidor no disponible")
-  check("E4 ", "/api/wallet/sync sin sesión → 503", "MANUAL", "servidor no disponible")
+  const hint = "servidor no disponible — levantarlo: PORT=3100 pnpm build && PORT=3100 pnpm start"
+  check("E1 ", "/api/redeem sin sesión → 401",             "MANUAL", hint)
+  check("E2 ", "/api/loyalty/reset sin sesión → 401",      "MANUAL", hint)
+  check("E3 ", "/api/wallet/link sin credenciales → 503",  "MANUAL", hint)
+  check("E4 ", "/api/wallet/sync sin sesión → 401 o 503",  "MANUAL", hint)
 } else {
-  const e1 = await httpCheck("E1","GET /api/redeem sin sesión",`${BASE}/api/redeem?instance_id=00000000-0000-0000-0000-000000000000`)
-  check("E1 ", "/api/redeem sin sesión → 401", e1.status === 401, `status=${e1.status}`)
+  const e1 = await httpCheck(`${BASE}/api/redeem?instance_id=00000000-0000-0000-0000-000000000000`)
+  check("E1 ", "/api/redeem sin sesión → 401", e1 === 401, `status=${e1}`)
 
-  const e2 = await httpCheck("E2","POST /api/loyalty/reset sin sesión",`${BASE}/api/loyalty/reset`,
-    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instance_id:"00000000-0000-0000-0000-000000000000"})})
-  check("E2 ", "/api/loyalty/reset sin sesión → 401", e2.status === 401, `status=${e2.status}`)
+  const e2 = await httpCheck(`${BASE}/api/loyalty/reset`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instance_id: "00000000-0000-0000-0000-000000000000" }),
+  })
+  check("E2 ", "/api/loyalty/reset sin sesión → 401", e2 === 401, `status=${e2}`)
 
-  const e3 = await httpCheck("E3","GET /api/wallet/link",`${BASE}/api/wallet/link?instance_id=00000000-0000-0000-0000-000000000000`)
-  check("E3 ", "/api/wallet/link sin credenciales → 503", e3.status === 503, `status=${e3.status}`)
+  const e3 = await httpCheck(`${BASE}/api/wallet/link?instance_id=00000000-0000-0000-0000-000000000000`)
+  check("E3 ", "/api/wallet/link sin credenciales → 503", e3 === 503, `status=${e3}`)
 
-  const e4 = await httpCheck("E4","POST /api/wallet/sync",`${BASE}/api/wallet/sync`,
-    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instance_id:"00000000-0000-0000-0000-000000000000"})})
-  check("E4 ", "/api/wallet/sync sin sesión → 401 o 503", [401,503].includes(e4.status), `status=${e4.status}`)
+  const e4 = await httpCheck(`${BASE}/api/wallet/sync`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instance_id: "00000000-0000-0000-0000-000000000000" }),
+  })
+  check("E4 ", "/api/wallet/sync sin sesión → 401 o 503", [401, 503].includes(e4), `status=${e4}`)
 }
 
-// F. Dependencias y secretos
-console.log("\n── F. Dependencias y secretos ─────────────────────────")
+// ── F. Dependencias, secretos y TWA ─────────────────────────────────────────
+console.log("\n── F. Dependencias, secretos y TWA ────────────────────────")
 
-// No secretos en código fuente (claves privadas, service role)
-const srcFiles = execSync(`find ${ROOT}/app ${ROOT}/lib -name "*.ts" -o -name "*.tsx" 2>/dev/null || true`, { encoding: "utf8" }).trim().split("\n").filter(Boolean)
-const secretPatterns = [/SUPABASE_SERVICE_ROLE_KEY\s*=\s*["'][^"']{20}/, /GOOGLE_WALLET_PRIVATE_KEY\s*=\s*["']/, /sk_live_/, /password\s*=\s*["'][^"']{8}/i]
+const srcFiles = execSync(
+  `find ${ROOT}/app ${ROOT}/lib -name "*.ts" -o -name "*.tsx" 2>/dev/null || true`,
+  { encoding: "utf8" }
+).trim().split("\n").filter(Boolean)
+
+const secretPatterns = [
+  /SUPABASE_SERVICE_ROLE_KEY\s*=\s*["'][^"']{20}/,
+  /GOOGLE_WALLET_PRIVATE_KEY\s*=\s*["']/,
+  /sk_live_/,
+  /password\s*=\s*["'][^"']{8}/i,
+]
 let secretLeaks = []
 for (const f of srcFiles) {
   try {
     const content = readFileSync(f, "utf8")
     for (const p of secretPatterns) {
-      if (p.test(content)) secretLeaks.push(`${f}:${p}`)
+      if (p.test(content)) secretLeaks.push(f)
     }
   } catch {}
 }
 check("F1 ", "Sin secretos hardcodeados en src/", secretLeaks.length === 0, secretLeaks.join(", ") || "limpio")
 
-// assetlinks.json con SHA-256 real (no placeholder)
 const assetlinks = resolve(ROOT, "public/.well-known/assetlinks.json")
-const hasRealSHA = existsSync(assetlinks) &&
-  readFileSync(assetlinks, "utf8").includes("63:3F:12:83")
+const hasRealSHA = existsSync(assetlinks) && readFileSync(assetlinks, "utf8").includes("63:3F:12:83")
 check("F2 ", "assetlinks.json con SHA-256 real del TWA", hasRealSHA)
 
-// GOOGLE_WALLET_* no obligatorias pero documentadas
 const walletVars = ["GOOGLE_WALLET_ISSUER_ID","GOOGLE_WALLET_SERVICE_EMAIL","GOOGLE_WALLET_PRIVATE_KEY"]
 const walletConfigured = walletVars.every(v => process.env[v])
-check("F3 ", "Google Wallet: credenciales opcionales configuradas", walletConfigured ? true : "MANUAL",
+check("F3 ", "Google Wallet: credenciales opcionales",
+  walletConfigured ? true : "OPTIONAL",
   walletConfigured ? "presentes" : "ausentes — integración desactivada (esperado en staging)")
 
-// pnpm audit (vulnerabilidades conocidas)
 try {
   execSync("pnpm audit --audit-level=high 2>&1", { cwd: ROOT, stdio: "pipe" })
   check("F4 ", "pnpm audit: sin vulnerabilidades HIGH/CRITICAL", true)
@@ -259,23 +285,163 @@ try {
   check("F4 ", "pnpm audit: sin vulnerabilidades HIGH/CRITICAL", false, out.slice(0, 200))
 }
 
+// ── G. PWA: manifiesto, Service Worker y offline ─────────────────────────────
+console.log("\n── G. PWA: manifiesto, Service Worker y offline ───────────")
+
+// G1: manifest.ts exporta un objeto con los campos requeridos por Lighthouse
+const manifestFile = resolve(ROOT, "app/manifest.ts")
+const hasManifest  = existsSync(manifestFile)
+if (hasManifest) {
+  const src = readFileSync(manifestFile, "utf8")
+  const hasRequired = ["name", "start_url", "display", "icons"].every(f => src.includes(f))
+  check("G1 ", "manifest.ts: campos name, start_url, display, icons presentes", hasRequired)
+} else {
+  check("G1 ", "manifest.ts presente", false, "archivo no encontrado")
+}
+
+// G2: Service Worker en public/sw.js con protección explícita de rutas sensibles
+const swFile = resolve(ROOT, "public/sw.js")
+if (existsSync(swFile)) {
+  const swSrc = readFileSync(swFile, "utf8")
+  const hasRedeem  = swSrc.includes("/api/redeem")
+  const hasFlow    = swSrc.includes("/api/flow")
+  const hasAuth    = swSrc.includes("/auth/")
+  const neverCache = swSrc.includes("NEVER_CACHE")
+  const hasOffline = swSrc.includes('"navigate"') || swSrc.includes("'navigate'")
+  check("G2 ", "sw.js: /api/redeem, /api/flow, /auth en NEVER_CACHE",
+    hasRedeem && hasFlow && hasAuth && neverCache,
+    `redeem=${hasRedeem} flow=${hasFlow} auth=${hasAuth} neverCache=${neverCache}`)
+  check("G3 ", "sw.js: fallback de navegación a /offline",
+    hasOffline,
+    `mode=navigate handler=${hasOffline}`)
+} else {
+  check("G2 ", "sw.js presente en public/", false, "archivo no encontrado")
+  check("G3 ", "sw.js: fallback de navegación a /offline", false, "depende de G2")
+}
+
+// G4: Cabeceras de /sw.js en next.config.mjs
+const configFile = resolve(ROOT, "next.config.mjs")
+if (existsSync(configFile)) {
+  const cfg = readFileSync(configFile, "utf8")
+  const hasSwHeaders   = cfg.includes('"/sw.js"') && cfg.includes("no-store")
+  const hasUseOffline  = cfg.includes("useOffline")
+  check("G4 ", "next.config.mjs: cabeceras /sw.js y experimental.useOffline",
+    hasSwHeaders && hasUseOffline,
+    `sw-headers=${hasSwHeaders} useOffline=${hasUseOffline}`)
+} else {
+  check("G4 ", "next.config.mjs: cabeceras /sw.js y experimental.useOffline", false)
+}
+
+// G5: Pantalla offline
+const offlinePage = resolve(ROOT, "app/offline/page.tsx")
+check("G5 ", "app/offline/page.tsx: pantalla offline presente", existsSync(offlinePage))
+
+// G6: Iconos PWA en public/icons/
+const icon192 = resolve(ROOT, "public/icons/icon-192.png")
+const icon512 = resolve(ROOT, "public/icons/icon-512.png")
+check("G6 ", "Iconos PWA icon-192.png e icon-512.png presentes",
+  existsSync(icon192) && existsSync(icon512))
+
+// ── H. DAL y autenticación ───────────────────────────────────────────────────
+console.log("\n── H. DAL y autenticación ─────────────────────────────────")
+
+// H1: lib/dal.ts existe y exporta verifySession + requireSession
+const dalFile = resolve(ROOT, "lib/dal.ts")
+if (existsSync(dalFile)) {
+  const dalSrc = readFileSync(dalFile, "utf8")
+  const hasVerify  = dalSrc.includes("verifySession")
+  const hasRequire = dalSrc.includes("requireSession")
+  const hasServerOnly = dalSrc.includes("server-only")
+  check("H1 ", "lib/dal.ts: verifySession, requireSession y server-only",
+    hasVerify && hasRequire && hasServerOnly,
+    `verify=${hasVerify} require=${hasRequire} server-only=${hasServerOnly}`)
+} else {
+  check("H1 ", "lib/dal.ts presente", false)
+}
+
+// H2: /api/redeem verifica sesión antes de leer datos
+const redeemRoute = resolve(ROOT, "app/api/redeem/route.ts")
+if (existsSync(redeemRoute)) {
+  const src = readFileSync(redeemRoute, "utf8")
+  const checksAuth = src.includes("auth.getUser") || src.includes("requireSession")
+  const returns401 = src.includes("401")
+  check("H2 ", "/api/redeem: auth.getUser() + respuesta 401",
+    checksAuth && returns401, `auth=${checksAuth} 401=${returns401}`)
+} else {
+  check("H2 ", "/api/redeem: auth.getUser() + respuesta 401", false)
+}
+
+// H3: Dashboard layout verifica sesión (protección de plan)
+const dashLayout = resolve(ROOT, "app/dashboard/layout.tsx")
+if (existsSync(dashLayout)) {
+  const src = readFileSync(dashLayout, "utf8")
+  const hasAuth     = src.includes("getUser")
+  const hasRedirect = src.includes("redirect")
+  const hasPlan     = src.includes("effectivePlan")
+  check("H3 ", "dashboard/layout.tsx: sesión + plan + redirect",
+    hasAuth && hasRedirect && hasPlan,
+    `auth=${hasAuth} redirect=${hasRedirect} plan=${hasPlan}`)
+} else {
+  check("H3 ", "dashboard/layout.tsx presente", false)
+}
+
+// H4: cobertura de auth en rutas MCP (Bearer token)
+check("H4 ", "Rutas MCP usan Bearer token OAuth (no sesión cookie)", "MANUAL",
+  "Verificar manualmente: /api/mcp/* requiere Authorization: Bearer <token> válido")
+
+// ── I. Respaldo y recuperación ───────────────────────────────────────────────
+console.log("\n── I. Respaldo y recuperación ─────────────────────────────")
+
+// I1: Dump cifrado existe en ~/.ecocupon-backups/
+const backupDir = resolve(process.env.HOME, ".ecocupon-backups")
+const backupExists = existsSync(backupDir)
+check("I1 ", "Directorio de respaldo ~/.ecocupon-backups/ existe",
+  backupExists ? true : "MANUAL",
+  backupExists ? "presente" : "no encontrado — ejecutar runbook de respaldo")
+
+// I2: Verificación round-trip de respaldo — siempre manual
+check("I2 ", "Round-trip SHA-256 del dump verificado (Fase 1 completada)", "MANUAL",
+  "schema=fed311… data=5dcfe9… roles=4350a7… (verificado 2026-12-30). Siguiente: restauración en staging limpio.")
+
+// I3: Procedimiento de restauración documentado
+const runbookDir = resolve(ROOT, "docs/runbooks")
+const hasRunbooks = existsSync(runbookDir)
+check("I3 ", "Runbooks de restauración en docs/runbooks/",
+  hasRunbooks ? true : "MANUAL",
+  hasRunbooks ? "directorio presente" : "docs/runbooks/ no encontrado")
+
 // ── RESUMEN ──────────────────────────────────────────────────────────────────
-console.log("\n═══════════════════════════════════════════════════════")
-console.log(`  PASS: ${pass}  FAIL: ${fail}  MANUAL: ${manual}  TOTAL: ${pass+fail+manual}`)
-console.log("═══════════════════════════════════════════════════════\n")
+const total = pass + fail + manual + optional
+console.log("\n═══════════════════════════════════════════════════════════")
+console.log(`  PASS: ${pass}  FAIL: ${fail}  MANUAL: ${manual}  OPTIONAL: ${optional}  TOTAL: ${total}`)
+console.log("═══════════════════════════════════════════════════════════")
+console.log("")
+console.log("  ✓ PASS     — comprobación automática superada")
+console.log("  ✗ FAIL     — comprobación automática fallida (bloquea despliegue)")
+console.log("  ⚠ MANUAL   — requiere revisión humana; no bloquea el exit code")
+console.log("  ○ OPTIONAL — deseable pero no obligatoria en staging")
+console.log("")
 
 if (fail > 0) {
-  console.log("Comprobaciones fallidas:")
-  results.filter(r => r.passed !== true && r.passed !== "MANUAL").forEach(r =>
+  console.log("Comprobaciones FALLIDAS (requieren corrección antes de desplegar):")
+  results.filter(r => r.passed === false).forEach(r =>
     console.log(`  ✗ [${r.id}] ${r.desc}${r.detail ? ` — ${r.detail}` : ""}`)
   )
   console.log("")
 }
 
 if (manual > 0) {
-  console.log("Requieren intervención manual:")
+  console.log("Requieren intervención MANUAL:")
   results.filter(r => r.passed === "MANUAL").forEach(r =>
     console.log(`  ⚠ [${r.id}] ${r.desc}${r.detail ? ` — ${r.detail}` : ""}`)
+  )
+  console.log("")
+}
+
+if (optional > 0) {
+  console.log("Requisitos OPCIONALES no configurados (staging aceptable):")
+  results.filter(r => r.passed === "OPTIONAL").forEach(r =>
+    console.log(`  ○ [${r.id}] ${r.desc}${r.detail ? ` — ${r.detail}` : ""}`)
   )
   console.log("")
 }

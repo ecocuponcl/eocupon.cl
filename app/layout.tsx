@@ -4,6 +4,8 @@ import { Analytics } from '@vercel/analytics/next'
 import { SITE_URL } from '@/lib/site-url'
 import { DEFAULT_OG_IMAGE, organizationJsonLd, websiteJsonLd } from '@/lib/seo'
 import { JsonLd } from '@/components/json-ld'
+import { OfflineBanner } from './offline-banner'
+import { PwaInit } from './pwa-init'
 import './globals.css'
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
@@ -52,6 +54,8 @@ export default function RootLayout({
       <body className="font-sans antialiased min-h-screen">
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={websiteJsonLd()} />
+        <OfflineBanner />
+        <PwaInit />
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

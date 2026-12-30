@@ -27,8 +27,33 @@ const nextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
   },
+  experimental: {
+    // Detecta pérdida de red en navegaciones y Server Actions; expone el
+    // hook useOffline de next/offline. Requiere next build para ser efectivo.
+    // Docs: node_modules/next/dist/docs/01-app/03-api-reference/05-config/01-next-config-js/useOffline.md
+    useOffline: true,
+  },
   async headers() {
     return [
+      // ── Service Worker: nunca cacheado, CSP estricta ─────────────────────
+      // Docs PWA: node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md §8
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+      // ── Pantalla offline: no indexar, no cachear en proxy ────────────────
+      {
+        source: "/offline",
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
       // La cámara se habilita exclusivamente en las páginas de validación
       // y en la vista de tarjeta de premios del consumidor. En el resto del
       // sitio sigue bloqueada por la regla global de abajo.
