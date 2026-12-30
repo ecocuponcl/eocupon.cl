@@ -7,6 +7,7 @@ import {
   dispatchOmnisendRedeemed,
   loadOmnisendAccount,
 } from "@/lib/connect/omnisend"
+import { syncWalletStamps, isWalletAvailable } from "@/lib/wallet/google"
 
 // Registra un canje confirmado por el comercio.
 // Requiere sesión autenticada: el handler verifica que el coupon_id del que se
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 2. Leer body
-  let body: { instance_id?: string; notes?: string }
+  let body: { instance_id?: string; notes?: string; idempotency_key?: string }
   try {
     body = await req.json()
   } catch {
@@ -161,11 +162,97 @@ export async function POST(req: NextRequest) {
   }
 
   // 6. Calcular el periodo y verificar doble canje.
-  //    En una tarjeta de premios cada canje es un sello: siempre "ilimitado",
-  //    sin importar lo que tenga guardado el cupón.
-  const period = coupon.loyalty_goal
-    ? crypto.randomUUID()
-    : computePeriod(coupon.redemption_period ?? "once")
+  //    En una tarjeta de premios usamos la RPC record_stamp que maneja
+  //    idempotencia y concurrencia atómicamente en Postgres.
+  //    Para cupones simples seguimos con el flujo clásico (period + índice único).
+
+  if (coupon.loyalty_goal) {
+    // Tarjeta de premios: delegar todo a la RPC atómica
+    const idempotencyKey = body.idempotency_key?.trim() || null
+    const { data: stampResult, error: stampError } = await admin
+      .rpc("record_stamp", {
+        p_instance_id: instance_id,
+        p_idempotency_key: idempotencyKey,
+      })
+      .single()
+
+    if (stampError) {
+      console.error("[redeem] record_stamp error:", stampError.message)
+      return NextResponse.json({ error: "Error al registrar el sello" }, { status: 500 })
+    }
+
+    const result = stampResult as {
+      ok: boolean; reason?: string
+      redemption_id?: string; redeemed_at?: string
+      stamps?: number; goal?: number; idempotent?: boolean
+    }
+
+    if (!result.ok) {
+      const reasonMap: Record<string, { msg: string; status: number }> = {
+        not_authenticated: { msg: "No autenticado", status: 401 },
+        not_found:         { msg: "Instancia no encontrada", status: 404 },
+        not_owned:         { msg: "Sin permiso para este cupón", status: 403 },
+        inactive:          { msg: "Esta instancia está inactiva", status: 409 },
+        expired:           { msg: "Esta instancia venció", status: 410 },
+        campaign_expired:  { msg: "La campaña venció", status: 410 },
+      }
+      const mapped = reasonMap[result.reason ?? ""] ?? { msg: "No se pudo registrar el sello", status: 500 }
+      return NextResponse.json({ error: mapped.msg }, { status: mapped.status })
+    }
+
+    // Aviso al comerciante cuando la tarjeta está completa
+    try {
+      if (result.stamps === coupon.loyalty_goal) {
+        const { data: perfil } = await admin
+          .from("profiles").select("email").eq("id", coupon.user_id).maybeSingle()
+        const email = (perfil?.email as string | null | undefined)?.trim()
+        if (email) {
+          await notifyMerchant({
+            to: email,
+            subject: `Tarjeta de premios completa en "${coupon.title}"`,
+            heading: "Tarjeta completa",
+            body: [
+              `${instance.consumer_name} completó los ${coupon.loyalty_goal} sellos de "${coupon.title}".`,
+              coupon.loyalty_prize
+                ? `Premio a entregar: ${coupon.loyalty_prize}.`
+                : "Entrega el premio y comienza una tarjeta nueva desde el panel.",
+            ],
+            cta: { label: "Abrir el panel", url: `${SITE_URL}/dashboard/${coupon.id}/validar` },
+          })
+        }
+      }
+    } catch (err) {
+      console.error("[redeem] aviso tarjeta completa:", err instanceof Error ? err.message : String(err))
+    }
+
+    // Sincronizar Google Wallet de forma asíncrona (best-effort, no bloquea)
+    if (isWalletAvailable() && result.stamps !== undefined) {
+      after(async () => {
+        await syncWalletStamps({
+          couponId:     coupon.id,
+          instanceId:   instance_id,
+          consumerName: instance.consumer_name,
+          stamps:       result.stamps!,
+          goal:         coupon.loyalty_goal!,
+          prize:        coupon.loyalty_prize,
+        })
+      })
+    }
+
+    return NextResponse.json({
+      redemption_id:  result.redemption_id,
+      redeemed_at:    result.redeemed_at,
+      consumer_name:  instance.consumer_name,
+      coupon_title:   coupon.title,
+      business_name:  coupon.business_name,
+      stamps:         result.stamps,
+      goal:           result.goal,
+      idempotent:     result.idempotent ?? false,
+    })
+  }
+
+  // ── Cupón simple (no tarjeta de premios) ─────────────────────────────────
+  const period = computePeriod(coupon.redemption_period ?? "once")
 
   const { data: existing } = await admin
     .from("redemptions")

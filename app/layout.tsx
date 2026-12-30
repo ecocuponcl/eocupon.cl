@@ -38,6 +38,8 @@ export const metadata: Metadata = {
     ],
     apple: '/apple-icon.png?v=brand2',
   },
+  manifest: '/manifest.webmanifest',
+  themeColor: '#16a34a',
 }
 
 export default function RootLayout({

@@ -29,6 +29,22 @@ const nextConfig = {
   },
   async headers() {
     return [
+      // La cámara se habilita exclusivamente en las páginas de validación
+      // y en la vista de tarjeta de premios del consumidor. En el resto del
+      // sitio sigue bloqueada por la regla global de abajo.
+      {
+        source: "/dashboard/:id/validar",
+        headers: [
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+        ],
+      },
+      // La instancia del consumidor también puede mostrar el QR para escanear.
+      {
+        source: "/cupon/:id/activar/:instanceId",
+        headers: [
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+        ],
+      },
       {
         source: "/(.*)",
         headers: [
@@ -67,7 +83,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               `script-src 'self' 'unsafe-inline' https://va.vercel-analytics.com${CSP_SCRIPT_DEV}`,
               "font-src 'self' data:",
-              `connect-src 'self' ${SUPABASE_URL} ${SUPABASE_URL.replace("https://", "wss://")} https://va.vercel-analytics.com https://vitals.vercel-analytics.com${CSP_CONNECT_DEV}${extraSupabaseConnect}`,
+              `connect-src 'self' ${SUPABASE_URL} ${SUPABASE_URL.replace("https://", "wss://")} https://va.vercel-analytics.com https://vitals.vercel-analytics.com https://oauth2.googleapis.com https://walletobjects.googleapis.com${CSP_CONNECT_DEV}${extraSupabaseConnect}`,
               "frame-ancestors 'self'",
               "base-uri 'self'",
               "form-action 'self'",

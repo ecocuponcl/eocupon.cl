@@ -13,6 +13,7 @@ import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
 import { CopyCodeButton } from "@/components/copy-code-button"
 import { LoyaltyCard } from "@/components/loyalty-card"
+import { AddToWalletButton } from "@/components/add-to-wallet-button"
 import { SITE_URL } from "@/lib/site-url"
 import { CheckCircle2, ArrowLeft, CalendarClock } from "lucide-react"
 
@@ -122,6 +123,11 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
                     stamps={stamps}
                     qrData={`${SITE_URL}/cupon/${id}/activar/${instanceId}`}
                   />
+                  {/* Botón de Google Wallet — solo se muestra si las credenciales
+                      están configuradas y el backend devuelve un JWT válido */}
+                  <div className="mt-4 flex justify-center">
+                    <AddToWalletButton instanceId={instanceId} />
+                  </div>
                 </div>
               ) : null}
 

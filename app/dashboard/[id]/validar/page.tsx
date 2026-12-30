@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef, useEffect, useCallback } from "react"
 import { useParams } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
@@ -13,19 +13,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Badge } from "@/components/ui/badge"
 import {
   CheckCircle2,
   XCircle,
   AlertCircle,
   Search,
   ArrowLeft,
-  Ticket,
   Clock,
   User,
   Phone,
   Loader2,
+  ScanLine,
 } from "lucide-react"
+import { QrScanner } from "@/components/qr-scanner"
 
 type RedeemState =
   | { status: "idle" }
@@ -33,35 +33,10 @@ type RedeemState =
   | { status: "already_redeemed"; consumer_name: string; redeemed_at: string }
   | { status: "expired" | "inactive" | "not_found"; message: string }
   | { status: "ready"; consumer_name: string; consumer_phone: string | null; coupon_title: string }
-  | { status: "success"; consumer_name: string; redeemed_at: string; coupon_title: string }
+  | { status: "success"; consumer_name: string; redeemed_at: string; coupon_title: string; stamps?: number; goal?: number }
   | { status: "error"; message: string }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function computeCurrentPeriod(redemptionPeriod: string | null): string {
-  const now = new Date()
-  if (!redemptionPeriod || redemptionPeriod === "once") return "once"
-  if (redemptionPeriod === "unlimited") return "__unlimited__"
-  if (redemptionPeriod === "monthly") {
-    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`
-  }
-  if (redemptionPeriod === "weekly") {
-    const jan1 = new Date(now.getUTCFullYear(), 0, 1)
-    const week = Math.ceil(
-      ((now.getTime() - jan1.getTime()) / 86400000 + jan1.getUTCDay() + 1) / 7
-    )
-    return `${now.getUTCFullYear()}-W${String(week).padStart(2, "0")}`
-  }
-  if (redemptionPeriod === "daily") {
-    const doy = Math.floor(
-      (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) -
-        Date.UTC(now.getUTCFullYear(), 0, 0)) /
-        86400000
-    )
-    return `${now.getUTCFullYear()}-D${String(doy).padStart(3, "0")}`
-  }
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`
-}
 
 export default function ValidarPage() {
   const params = useParams()
@@ -77,6 +52,7 @@ export default function ValidarPage() {
   } | null>(null)
   const [lastInstanceId, setLastInstanceId] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Cargar info del cupón al montar
@@ -93,10 +69,8 @@ export default function ValidarPage() {
     if (UUID_RE.test(couponId)) loadCoupon()
   }, [couponId])
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const code = instanceCode.trim()
-
+  // Verificar instancia sin confirmar
+  const verifyInstance = useCallback(async (code: string) => {
     if (!UUID_RE.test(code)) {
       setRedeemState({ status: "error", message: "El código no tiene el formato correcto" })
       return
@@ -105,9 +79,6 @@ export default function ValidarPage() {
     setRedeemState({ status: "loading" })
 
     try {
-      // Verificar estado de la instancia directamente (lectura pública con service role
-      // en el handler; aquí usamos la RPC del servidor o la API de redeem con GET).
-      // Usamos la ruta de redeem con method GET para verificar sin confirmar.
       const res = await fetch(`/api/redeem?instance_id=${code}&coupon_id=${couponId}`)
       const data = await res.json()
 
@@ -132,7 +103,6 @@ export default function ValidarPage() {
         return
       }
 
-      // Instancia lista para canjear
       setRedeemState({
         status: "ready",
         consumer_name: data.consumer_name,
@@ -143,7 +113,21 @@ export default function ValidarPage() {
     } catch {
       setRedeemState({ status: "error", message: "Error de conexión" })
     }
+  }, [couponId])
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const code = instanceCode.trim()
+    setInstanceCode(code)
+    await verifyInstance(code)
   }
+
+  // El escáner decodificó un QR → poblar el campo y verificar directamente
+  const handleScan = useCallback(async (uuid: string) => {
+    setScannerOpen(false)
+    setInstanceCode(uuid)
+    await verifyInstance(uuid)
+  }, [verifyInstance])
 
   const handleConfirmRedeem = async () => {
     setRedeemState({ status: "loading" })
@@ -167,6 +151,8 @@ export default function ValidarPage() {
         consumer_name: data.consumer_name,
         redeemed_at: data.redeemed_at,
         coupon_title: data.coupon_title,
+        stamps: data.stamps,
+        goal: data.goal,
       })
       setLastInstanceId(instanceCode.trim())
       setInstanceCode("")
@@ -182,7 +168,7 @@ export default function ValidarPage() {
     setTimeout(() => inputRef.current?.focus(), 100)
   }
 
-  // Tarjeta completa: se entrega el premio y el cliente parte una tarjeta nueva.
+  // Tarjeta completa: el comerciante entregó el premio y el cliente parte tarjeta nueva.
   const handleDeliverPrize = async () => {
     if (!lastInstanceId) return
     try {
@@ -206,25 +192,32 @@ export default function ValidarPage() {
     unlimited: "canjes ilimitados",
   }
 
+  const isLoyalty = !!couponInfo?.loyalty_goal
+
   return (
     <div className="space-y-6">
       {/* Encabezado */}
       <div className="flex items-center gap-4">
-        <Link href={`/dashboard`}>
-          <Button variant="ghost" size="icon">
+        <Link href="/dashboard">
+          <Button variant="ghost" size="icon" aria-label="Volver al panel">
             <ArrowLeft className="h-4 w-4" />
           </Button>
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-foreground">
-            {couponInfo?.loyalty_goal ? "Sellar tarjeta" : "Validar canje"}
+            {isLoyalty ? "Sellar tarjeta" : "Validar canje"}
           </h1>
           {couponInfo && (
             <p className="text-muted-foreground">
               {couponInfo.title}
-              {couponInfo.redemption_period && (
+              {couponInfo.redemption_period && !isLoyalty && (
                 <span className="ml-2 text-xs">
                   · {periodLabel[couponInfo.redemption_period] ?? couponInfo.redemption_period}
+                </span>
+              )}
+              {isLoyalty && couponInfo.loyalty_goal && (
+                <span className="ml-2 text-xs">
+                  · {couponInfo.loyalty_goal} sellos → {couponInfo.loyalty_prize ?? "premio"}
                 </span>
               )}
             </p>
@@ -240,7 +233,21 @@ export default function ValidarPage() {
         </div>
       </div>
 
-      {/* Formulario de búsqueda */}
+      {/* Escáner QR modal */}
+      <Dialog open={scannerOpen} onOpenChange={(open) => { if (!open) setScannerOpen(false) }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Escanear código QR</DialogTitle>
+          </DialogHeader>
+          <QrScanner
+            active={scannerOpen}
+            onScan={handleScan}
+            onClose={() => setScannerOpen(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Panel de entrada: escáner + campo manual */}
       <Card className="border-border">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
@@ -248,19 +255,40 @@ export default function ValidarPage() {
             Código del cliente
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          {/* Botón principal: escáner */}
+          <Button
+            className="w-full gap-2"
+            onClick={() => {
+              setRedeemState({ status: "idle" })
+              setScannerOpen(true)
+            }}
+            disabled={redeemState.status === "loading"}
+          >
+            <ScanLine className="h-4 w-4" />
+            Escanear QR con cámara
+          </Button>
+
+          <div className="relative flex items-center gap-2">
+            <div className="flex-1 border-t border-border" />
+            <span className="text-xs text-muted-foreground">o ingresa el código</span>
+            <div className="flex-1 border-t border-border" />
+          </div>
+
+          {/* Entrada manual como alternativa */}
           <form onSubmit={handleSearch} className="flex gap-3">
             <Input
               ref={inputRef}
               placeholder="Pega o escribe el código del cliente"
               value={instanceCode}
               onChange={(e) => setInstanceCode(e.target.value)}
-              className="font-mono"
-              autoFocus
+              className="font-mono text-sm"
             />
             <Button
               type="submit"
+              variant="outline"
               disabled={redeemState.status === "loading" || !instanceCode.trim()}
+              aria-label="Buscar"
             >
               {redeemState.status === "loading" ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -269,8 +297,9 @@ export default function ValidarPage() {
               )}
             </Button>
           </form>
-          <p className="mt-2 text-xs text-muted-foreground">
-            El cliente puede mostrarte el código en pantalla o tú escanearlo con la cámara.
+
+          <p className="text-xs text-muted-foreground">
+            El cliente puede mostrarte el QR en pantalla o indicarte el código.
           </p>
         </CardContent>
       </Card>
@@ -283,9 +312,7 @@ export default function ValidarPage() {
               ? "border-primary/50 bg-primary/5"
               : redeemState.status === "already_redeemed" || redeemState.status === "expired"
               ? "border-destructive/40 bg-destructive/5"
-              : redeemState.status === "not_found" || redeemState.status === "error"
-              ? "border-border bg-muted/40"
-              : "border-primary/50"
+              : "border-border bg-muted/40"
           }`}
         >
           <CardContent className="p-6">
@@ -297,32 +324,35 @@ export default function ValidarPage() {
                 </div>
                 <div>
                   <p className="text-xl font-bold text-foreground">
-                    {couponInfo?.loyalty_goal ? "¡Sello agregado!" : "¡Beneficio entregado!"}
+                    {isLoyalty ? "¡Sello agregado!" : "¡Beneficio entregado!"}
                   </p>
-                  <p className="text-muted-foreground">
-                    {redeemState.consumer_name}
-                  </p>
+                  <p className="text-muted-foreground">{redeemState.consumer_name}</p>
+                  {isLoyalty && redeemState.stamps !== undefined && redeemState.goal && (
+                    <p className="mt-1 text-sm font-semibold text-primary">
+                      {redeemState.stamps} de {redeemState.goal} sellos
+                    </p>
+                  )}
                   <p className="mt-1 text-xs text-muted-foreground">
                     {new Date(redeemState.redeemed_at).toLocaleString("es-CL", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
+                      day: "2-digit", month: "2-digit", year: "numeric",
+                      hour: "2-digit", minute: "2-digit",
                     })}
                   </p>
                 </div>
-                <div className="mt-2 flex flex-col gap-2">
-                  {couponInfo?.loyalty_goal ? (
+                <div className="mt-2 flex flex-col gap-2 w-full">
+                  {isLoyalty && (
                     <Button onClick={handleDeliverPrize} className="gap-2">
                       <CheckCircle2 className="h-4 w-4" />
-                      {couponInfo.loyalty_prize
+                      {couponInfo?.loyalty_prize
                         ? `Entregar "${couponInfo.loyalty_prize}" y nueva tarjeta`
                         : "Entregar premio y nueva tarjeta"}
                     </Button>
-                  ) : null}
-                  <Button variant={couponInfo?.loyalty_goal ? "outline" : "default"} onClick={handleReset}>
-                    {couponInfo?.loyalty_goal ? "Sellar otro cliente" : "Validar otro código"}
+                  )}
+                  <Button
+                    variant={isLoyalty ? "outline" : "default"}
+                    onClick={handleReset}
+                  >
+                    {isLoyalty ? "Sellar otro cliente" : "Validar otro código"}
                   </Button>
                 </div>
               </div>
@@ -335,18 +365,13 @@ export default function ValidarPage() {
                   <XCircle className="h-10 w-10 text-destructive" />
                 </div>
                 <div>
-                  <p className="text-xl font-bold text-foreground">
-                    Ya canjeó este periodo
-                  </p>
+                  <p className="text-xl font-bold text-foreground">Ya canjeó este periodo</p>
                   <p className="text-muted-foreground">{redeemState.consumer_name}</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Último canje:{" "}
                     {new Date(redeemState.redeemed_at).toLocaleString("es-CL", {
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
+                      day: "2-digit", month: "2-digit", year: "numeric",
+                      hour: "2-digit", minute: "2-digit",
                     })}
                   </p>
                 </div>
@@ -389,7 +414,9 @@ export default function ValidarPage() {
         <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Confirmar entrega</DialogTitle>
+              <DialogTitle>
+                {isLoyalty ? "Confirmar sello" : "Confirmar entrega"}
+              </DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-2">
               <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-4">
@@ -397,9 +424,7 @@ export default function ValidarPage() {
                   <User className="h-5 w-5 text-primary" />
                 </div>
                 <div>
-                  <p className="font-semibold text-foreground">
-                    {redeemState.consumer_name}
-                  </p>
+                  <p className="font-semibold text-foreground">{redeemState.consumer_name}</p>
                   {redeemState.consumer_phone && (
                     <p className="flex items-center gap-1 text-sm text-muted-foreground">
                       <Phone className="h-3 w-3" />
@@ -410,7 +435,9 @@ export default function ValidarPage() {
               </div>
 
               <div className="rounded-xl border border-border bg-primary/5 p-4 text-center">
-                <p className="text-sm font-medium text-muted-foreground">Beneficio a entregar</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  {isLoyalty ? "Tarjeta a sellar" : "Beneficio a entregar"}
+                </p>
                 <p className="mt-1 font-bold text-foreground">{redeemState.coupon_title}</p>
               </div>
 
@@ -418,16 +445,13 @@ export default function ValidarPage() {
                 <Button
                   variant="outline"
                   className="flex-1"
-                  onClick={() => {
-                    setConfirmOpen(false)
-                    handleReset()
-                  }}
+                  onClick={() => { setConfirmOpen(false); handleReset() }}
                 >
                   Cancelar
                 </Button>
                 <Button className="flex-1 gap-2" onClick={handleConfirmRedeem}>
                   <CheckCircle2 className="h-4 w-4" />
-                  Confirmar entrega
+                  {isLoyalty ? "Confirmar sello" : "Confirmar entrega"}
                 </Button>
               </div>
             </div>
