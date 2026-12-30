@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { Instagram } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger } from "@/components/ui/dialog"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -30,7 +31,13 @@ async function call(path: string, options?: RequestInit) {
  *  - Imagen aportada: fotografía propia, importación externa o catálogo.
  *  - Generación de pago: fondo con proveedor de IA, solo si está configurado.
  */
-export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: string; catalogAllowed?: boolean; isPublic: boolean }) {
+export function Creative({ couponId, catalogAllowed, isPublic, instagramLabel }: {
+  couponId: string
+  catalogAllowed?: boolean
+  isPublic: boolean
+  /** Label de la cuenta Instagram conectada. Null = no conectada o sin plan. */
+  instagramLabel?: string | null
+}) {
   const [file, setFile] = useState<File>()
   const [balance, setBalance] = useState<Balance>()
   const [history, setHistory] = useState<HistoryEntry[]>()
@@ -50,6 +57,9 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
   const [linkedMissingPhoto, setLinkedMissingPhoto] = useState(false)
   const [accent, setAccent] = useState("#105a44")
   const [coverNotice, setCoverNotice] = useState("")
+  const [igBusy, setIgBusy] = useState(false)
+  const [igNotice, setIgNotice] = useState("")
+  const [igDone, setIgDone] = useState(false)
   const [mode, setMode] = useState<"compose" | "ai">("compose")
   const job = useRef({ key: "", photo: "", id: "" })
   const current = view?.pieces[index]
@@ -142,6 +152,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
       reset()
       setSource("upload")
       setLinkedId(""); setLinkedMissingPhoto(false); setMode("compose")
+      setIgBusy(false); setIgNotice(""); setIgDone(false)
       void run(async () => {
         setBalance(await call("balance"))
         setHistory((await call("history/" + couponId)).generations ?? [])
@@ -165,10 +176,19 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
 
         <TabsContent value="images" className="flex flex-col gap-3 mt-3">
           {balance && (
-            <p>
-              Plan {balance.plan ?? "sin suscripción"} · {balance.remaining} composiciones disponibles este mes (3 formatos por composición) ·{" "}
-              {mode === "ai" ? "fondo con IA" : "composición automática sin IA"}
-            </p>
+            <div className="rounded-md bg-muted px-3 py-2 text-sm">
+              <span className="font-medium">Plan {balance.plan ?? "sin suscripción"}</span>
+              {" · "}
+              <span>{balance.remaining} {balance.remaining === 1 ? "composición disponible" : "composiciones disponibles"} este mes</span>
+              {" · "}
+              <span className="text-muted-foreground">
+                {balance.ai_available
+                  ? (mode === "ai" ? "fondo con IA activado" : "sin IA · fondo IA disponible")
+                  : "composición automática sin IA"}
+              </span>
+              {" · "}
+              <span className="text-muted-foreground">3 formatos por composición (1:1 · 4:5 · 9:16)</span>
+            </div>
           )}
           <fieldset className="flex flex-col gap-2" disabled={busy}>
             <legend className="text-sm font-medium">Fotografía del producto</legend>
@@ -251,7 +271,7 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
                 {view.saved ? "Guardado" : "Guardar los tres"}</Button>
               {view.live ? <a className="underline self-center" href={api + piece + "/download"} download>Descargar promoción</a> : <p>Borrador privado o vencido</p>}
               {view.live && view.saved && <>
-                <Button variant="outline" disabled={busy} onClick={() => run(async () => {await call("cover-piece/" + current.id,{method:"POST"});setCoverNotice("Portada publicada en la promoción.")})}>Usar como portada y pieza de Instagram</Button>
+                <Button variant="outline" disabled={busy} onClick={() => run(async () => {await call("cover-piece/" + current.id,{method:"POST"});setCoverNotice("Portada publicada en la promoción.");setIgDone(false);setIgNotice("")})}>Usar como portada y pieza de Instagram</Button>
                 <Button variant="outline" disabled={busy} onClick={() => run(async () => {
                   const link = (await call(piece + "/links", { method: "POST" })).url
                   setUrl(link)
@@ -262,6 +282,39 @@ export function Creative({ couponId, catalogAllowed, isPublic }: { couponId: str
                 })}>Revocar enlaces del formato</Button>
               </>}
             </div>
+            {/* Publicar en Instagram: solo si hay cuenta conectada y la pieza está guardada como portada */}
+            {instagramLabel && view.live && view.saved && coverNotice.includes("Portada publicada") && (
+              <div className="mt-2 rounded-md border p-3 flex flex-col gap-2">
+                <p className="text-sm font-medium flex items-center gap-2">
+                  <Instagram className="h-4 w-4" aria-hidden="true" />
+                  Publicar en Instagram · <span className="font-normal text-muted-foreground">{instagramLabel}</span>
+                </p>
+                <p className="text-xs text-muted-foreground">Se usará la portada que acabas de guardar. No se puede deshacer.</p>
+                {igNotice && <p role={igDone ? "status" : "alert"} className={igDone ? "text-sm text-green-700" : "text-sm text-destructive"}>{igNotice}</p>}
+                {!igDone && (
+                  <Button size="sm" disabled={igBusy} className="gap-2" onClick={async () => {
+                    setIgBusy(true); setIgNotice("")
+                    try {
+                      const res = await fetch("/api/connect/instagram/publish", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ coupon: couponId }),
+                      })
+                      const result = await res.json()
+                      if (!res.ok) throw new Error(result.error || "No se pudo publicar")
+                      setIgDone(true); setIgNotice("Publicado en Instagram.")
+                    } catch (err) {
+                      setIgNotice(err instanceof Error ? err.message : "Error de conexión")
+                    } finally {
+                      setIgBusy(false)
+                    }
+                  }}>
+                    <Instagram className="h-3.5 w-3.5" aria-hidden="true" />
+                    {igBusy ? "Publicando…" : "Confirmar y publicar"}
+                  </Button>
+                )}
+              </div>
+            )}
           </>}
           {coverNotice && <p role="status">{coverNotice}</p>}
           {history && history.length > 0 && (

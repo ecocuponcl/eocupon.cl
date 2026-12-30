@@ -13,6 +13,9 @@ import { AlertCircle, Plus, Search, Filter } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import Link from "next/link"
 
+/** Label de la cuenta Instagram conectada (null = sin conexión o sin plan). */
+type InstagramAccount = { label: string } | null
+
 interface Coupon {
   id: string
   title: string
@@ -110,6 +113,8 @@ export default function MisCuponesPage() {
   const [catalogAllowed, setCatalogAllowed] = useState(false)
   const [linkedCoupons, setLinkedCoupons] = useState<Set<string>>(new Set())
   const [creativeAllowed, setCreativeAllowed] = useState(false)
+  const [instagramAccount, setInstagramAccount] = useState<InstagramAccount>(null)
+  const [instagramAllowed, setInstagramAllowed] = useState(false)
 
   useEffect(() => {
     const supabase = createClient()
@@ -141,18 +146,28 @@ export default function MisCuponesPage() {
       }
       const profile = profileResult.data
       const plan = effectivePlan(profile?.plan_type, profile?.trial_ends_at, profile?.plan_ends_at)
-      const catalog = limitsFor(plan).catalogAccess
+      const limits = limitsFor(plan)
+      const catalog = limits.catalogAccess
       setCatalogAllowed(catalog)
       setCreativeAllowed(plan !== "free")
-      if (catalog) {
-        try {
-          const status = await fetch("/api/connect/status?page=0", {cache:"no-store"})
-          if (status.ok) {
-            const data = await status.json()
+      setInstagramAllowed(limits.instagram)
+
+      // Consultar estado de conexiones (Instagram + catálogo Jumpseller)
+      // independientemente del plan para conocer la cuenta conectada.
+      try {
+        const status = await fetch("/api/connect/status?page=0", { cache: "no-store" })
+        if (status.ok) {
+          const data = await status.json()
+          if (catalog) {
             setLinkedCoupons(new Set<string>((data.offers ?? []).map((o: {coupon_id:string}) => o.coupon_id)))
           }
-        } catch { /* las promociones locales siguen disponibles */ }
-      }
+          const ig = (data.accounts ?? []).find(
+            (a: { provider: string; label?: string }) => a.provider === "instagram" && a.label
+          )
+          if (ig?.label && limits.instagram) setInstagramAccount({ label: ig.label })
+        }
+      } catch { /* las promociones locales siguen disponibles */ }
+
       setLoading(false)
     }
 
@@ -265,8 +280,15 @@ export default function MisCuponesPage() {
                   onTogglePublic={() => handleTogglePublic(coupon.id, coupon.is_public)}
                   showActions
                 />
-                {share && <DashboardCouponShare data={share} />}
-                {creativeAllowed && process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} isPublic={coupon.is_public} />}
+                {share && (
+                  <DashboardCouponShare
+                    data={share}
+                    couponId={coupon.id}
+                    imageUrl={coupon.generated_image_url}
+                    instagramLabel={instagramAccount?.label ?? null}
+                  />
+                )}
+                {creativeAllowed && process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} isPublic={coupon.is_public} instagramLabel={instagramAccount?.label ?? null} />}
                 {catalogAllowed && (linkedCoupons.has(coupon.id) || ["confirmed_in_store","order_associated"].includes(coupon.store_discount_state ?? "")) && <StoreDiscount coupon={coupon} onConfirmed={state => setCoupons(coupons.map(c => c.id === coupon.id ? { ...c, store_discount_state: state } : c))} />}
               </div>
             )

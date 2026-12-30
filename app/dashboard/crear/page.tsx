@@ -92,6 +92,7 @@ export default function CreateCouponPage() {
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([])
   const [storeSearch, setStoreSearch] = useState("")
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null)
+  const [instagramLabel, setInstagramLabel] = useState<string | null>(null)
 
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -142,6 +143,8 @@ export default function CreateCouponPage() {
             setStoreLabel(shop.label)
             setBusinessName((current) => current || shop.label)
           }
+          const ig = data.accounts?.find((a: { provider: string; label?: string }) => a.provider === "instagram" && a.label)
+          if (ig?.label) setInstagramLabel(ig.label)
           if (Array.isArray(data.products)) setStoreProducts(data.products)
           if (!ignoreInitialProduct && data.selectedProduct) {
             setSelectedProduct((current) => {
@@ -439,7 +442,7 @@ export default function CreateCouponPage() {
           <CardHeader><CardTitle>Preparar publicidad</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">El cupón ya está guardado. Elige la foto del producto, el fondo automático o con IA. Revisa el resultado antes de compartir.</p>
-            <Creative couponId={savedCouponId} catalogAllowed={limits.catalogAccess} isPublic={savedPublic} />
+            <Creative couponId={savedCouponId} catalogAllowed={limits.catalogAccess} isPublic={savedPublic} instagramLabel={instagramLabel} />
           </CardContent>
         </Card>
       )}
