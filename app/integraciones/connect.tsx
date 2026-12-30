@@ -6,6 +6,7 @@ import s from "./connect.module.css";
 import { SITE_URL } from "@/lib/site-url";
 import type { PlanType } from "@/lib/plans";
 import type { SalesChannel } from "@/lib/merchant-onboarding";
+import { stockGuidance } from "@/lib/commercial-guide";
 
 const channels = {
   instagram: "Instagram",
@@ -467,7 +468,7 @@ export default function Connect({ preferredChannel = null, mode = "channels" }: 
           {planAllows(userPlan, "business") && (data.count > 0 || productSearch.trim().length > 0) && (
             <>
               <details id="catalogo" className={s.subsection}><summary className={s.catalogTitle}>Catálogo de la tienda · {data.count} productos y variantes</summary>
-              <p>Elige un producto para crear un cupón o asociarlo a uno existente.</p>
+              <p>Elige un producto para crear un cupón o asociarlo a uno existente. El inventario es el de la última sincronización; comprueba vigencia y disponibilidad antes de publicar.</p>
               {data.coupons.length > 0 && <details className={s.catalogAssociation}>
                 <summary>Asociar a una promoción existente (opcional)</summary>
                 <select aria-label="Promoción para asociar producto" value={coupon} onChange={e => choose(e.target.value)}>
@@ -497,6 +498,7 @@ export default function Connect({ preferredChannel = null, mode = "channels" }: 
                     {p.sku || p.variant || "Producto"} · Precio{" "}
                     {p.discount_price ?? p.price ?? "—"} · Stock{" "}
                     {p.stock ?? "—"}
+                    {stockGuidance(p.stock) && <p className={s.hint}>{stockGuidance(p.stock)}</p>}
                   </div>
                   <div className={s.row}>
                     <Link

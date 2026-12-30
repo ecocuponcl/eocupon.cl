@@ -14,16 +14,14 @@ const options = [
 ] as const
 const steps = ["Tu comercio", "Tu plan", "Tu asistente"]
 const assistants: {id:Assistant; label:string; hint:string}[] = [
-  {id:"chatgpt",label:"ChatGPT",hint:"Conexión personalizada; complemento aún en borrador."},
-  {id:"claude",label:"Claude",hint:"Conector personalizado con OAuth."},
-  {id:"gemini",label:"Gemini",hint:"Contenido externo, sin sincronización directa."},
+  {id:"chatgpt",label:"ChatGPT",hint:"Prepara promociones y publicidad. Complemento en revisión."},
   {id:"none",label:"Sin asistente",hint:"Trabaja directamente en EcoCupon."},
 ]
 export function MerchantOnboarding({plan, initial, firstPromotion}: {plan:PlanType; initial:Preferences|null; firstPromotion:boolean}) {
   const router=useRouter()
   const [open,setOpen]=useState(!initial?.completed && firstPromotion && plan !== "business" && plan !== "agencia")
   const [step,setStep]=useState(0)
-  const [choice,setChoice]=useState<Preferences>(() => ({ ...defaultPreferences(plan), ...initial, channel: initial?.channel === "otros" ? "emprendedor" : initial?.channel ?? defaultPreferences(plan).channel, design: "own" }))
+  const [choice,setChoice]=useState<Preferences>(() => ({ ...defaultPreferences(plan), ...initial, channel: initial?.channel === "otros" ? "emprendedor" : initial?.channel ?? defaultPreferences(plan).channel, design: "own", assistant: initial?.assistant === "chatgpt" ? "chatgpt" : "none" }))
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState("")
   const planName=plan==="business"?"Ecommerce":plan==="agencia"?"Agencia":plan==="pro"?"Emprendedor":"Sin plan activo"
@@ -51,8 +49,8 @@ export function MerchantOnboarding({plan, initial, firstPromotion}: {plan:PlanTy
             {steps.map((name,i)=><span key={name} title={name} className={`h-1.5 flex-1 rounded-full ${i<=step?"bg-primary":"bg-muted"}`}/>)}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">{step+1} de {steps.length} · {steps[step]}</p>
-          <DialogTitle className="text-2xl">{["¿Cómo vendes?","Tu plan recomendado","Tu asistente favorito"][step]}</DialogTitle>
-          <DialogDescription>{["Personaliza el panel según tu negocio.","Las preferencias no cambian tu plan ni generan cobros.","Opcional. Puedes conectar un asistente cuando quieras."][step]}</DialogDescription>
+          <DialogTitle className="text-2xl">{["¿Cómo vendes?","Tu plan recomendado","¿Quieres trabajar con ChatGPT?"][step]}</DialogTitle>
+          <DialogDescription>{["Personaliza el panel según tu negocio.","Las preferencias no cambian tu plan ni generan cobros.","Es opcional. Puedes trabajar directamente en EcoCupon y conectar asistentes después."][step]}</DialogDescription>
         </DialogHeader>
         {step===0 && <div className="grid gap-2" role="group" aria-label="Modelo comercial">
           {options.map(({id,title,description,Icon})=><button key={id} type="button" aria-pressed={choice.channel===id} onClick={()=>setChoice(c=>({...c,channel:id as SalesChannel}))} className={`flex items-center gap-4 rounded-xl border p-4 text-left hover:bg-muted/50 ${choice.channel===id?"border-primary ring-1 ring-primary":"border-border"}`}><Icon className="size-6 shrink-0 text-primary"/><span className="flex-1"><strong className="block">{title}</strong><span className="text-sm text-muted-foreground">{description}</span></span>{choice.channel===id&&<Check className="size-5 text-primary"/>}</button>)}

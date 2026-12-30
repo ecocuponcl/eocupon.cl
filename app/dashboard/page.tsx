@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/empty"
 import {
   AlertCircle, Plus, Ticket, Eye, QrCode, Lock,
-  Store, Share2,
+  Store, Share2, MessageCircle,
 } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
 import Connect from "@/app/integraciones/connect"
@@ -112,8 +112,8 @@ export default async function DashboardPage() {
             {plan === "free"
               ? "Acceso limitado · elige un plan cuando lo necesites"
               : plan === "pro"
-                ? `${limits.couponsPerMonth} cupones al mes · logo · publicidad para compartir · asistentes compatibles`
-                : "Cupones ilimitados · catálogo Jumpseller · publicidad y asistentes compatibles"}
+                ? `${limits.couponsPerMonth} cupones al mes · logo · publicidad para compartir · ChatGPT opcional`
+                : "Cupones ilimitados · catálogo Jumpseller · publicidad y ChatGPT opcional"}
           </span>
           {plan !== "agencia" && (
             <Link
@@ -196,6 +196,12 @@ export default async function DashboardPage() {
             lockLabel="Plan Emprendedor o superior"
             accent
           />}
+          <QuickAction
+            href="/integraciones#chatgpt"
+            icon={<MessageCircle className="h-5 w-5" />}
+            title="Trabaja con ChatGPT"
+            description="Prepara ofertas y publicidad con ejemplos prácticos"
+          />
           {/* Crear oferta manual */}
           <QuickAction
             href="/dashboard/crear"

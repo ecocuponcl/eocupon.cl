@@ -8,57 +8,37 @@ import { PublicCoupons } from "./public-coupons"
 import { Copy } from "./copy"
 import { createClient } from "@/lib/supabase/server"
 import { effectivePlan, limitsFor } from "@/lib/plans"
-import { ONBOARDING_KEY, readPreferences, defaultPreferences, type Assistant } from "@/lib/merchant-onboarding"
+import { ONBOARDING_KEY, readPreferences, defaultPreferences } from "@/lib/merchant-onboarding"
 import { DashboardNav } from "@/components/dashboard-nav"
+import { commercialPrompts } from "@/lib/commercial-guide"
 import s from "./guide.module.css"
 
 export const metadata = pageMetadata({
   title: "Canales y asistentes · Ecocupon",
-  description: "Conecta tus canales y trabaja con tu asistente.",
+  description: "Conecta tu tienda, Instagram y ChatGPT para preparar promociones.",
   path: "/integraciones",
 })
 const merchantUrl = "https://www.ecocupon.cl/api/mcp/coupons"
 const publicUrl = "https://www.ecocupon.cl/api/mcp"
-const merchantPrompt = "Consulta mi comercio y mi plan en Ecocupon. Ayúdame a preparar una promoción con los datos reales de mi producto. No inventes información ni publiques sin mi confirmación."
 const publicPrompt = "Busca promociones públicas de Ecocupon y muestra sus condiciones y enlaces."
-const assistants = ["chatgpt", "claude", "gemini"] as const
-const names = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini" }
-type AssistantId = Exclude<Assistant, "none">
 
-function AssistantGuide({ id, start, preferred = false }: { id: AssistantId; start: string; preferred?: boolean }) {
-  return <article className={s.assistantCard} id={id}>
+function ChatGPTGuide({ preferred }: { preferred: boolean }) {
+  return <article className={s.assistantCard+" scroll-mt-24"} id="chatgpt">
     <div className={s.assistantHead}>
-      <h3>{names[id]}</h3>{preferred && <span className={s.status}>Tu elección</span>}
+      <h3>ChatGPT</h3>{preferred && <span className={s.status}>Tu elección</span>}
     </div>
-    {id === "chatgpt" ? <>
-      <p>Consulta tus cupones y crea promociones desde ChatGPT.</p>
-      <p className={s.note}>El complemento está en revisión. Mientras tanto, puedes usar una conexión MCP personalizada si tu cuenta la admite.</p>
-      <details open={preferred || undefined}>
-        <summary>Configurar conexión</summary>
-        <ol className={s.steps}>
-          <li>En Plugins, añade un servidor MCP personalizado.</li>
-          <li>Copia la dirección y selecciona OAuth.</li>
-          <li>Autoriza tu cuenta de EcoCupon.cl.</li>
-        </ol>
-        <Copy value={merchantUrl}/>
-        <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">Guía de conexión ↗</a>
-      </details>
-    </> : id === "claude" ? <>
-      <p>Consulta tus productos y cupones con un conector personalizado.</p>
-      <details open={preferred || undefined}>
-        <summary>Configurar conexión</summary>
-        <ol className={s.steps}>
-          <li>Abre Personalizar → Conectores.</li>
-          <li>Añade un conector personalizado con esta dirección.</li>
-          <li>Inicia sesión y autoriza EcoCupon.cl.</li>
-        </ol>
-        <Copy value={merchantUrl}/>
-        <a href="https://support.claude.com/en/articles/11176164">Guía de conexión ↗</a>
-      </details>
-    </> : <>
-      <p>Prepara contenido externo y úsalo en tus promociones. Sin sincronización directa.</p>
-      <div className={s.actions}><a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Abrir Gemini ↗</a><Link href={start}>Crear promoción</Link></div>
-    </>}
+    <p>Consulta tu comercio, prepara ofertas y crea imágenes para tus promociones.</p>
+    <p className={s.note}>El complemento sigue en revisión. Mientras tanto, puedes usar una conexión MCP personalizada si tu cuenta la admite. La publicación en Instagram y el descuento en tienda se gestionan por separado.</p>
+    <details>
+      <summary>Configurar conexión paso a paso</summary>
+      <ol className={s.steps}>
+        <li>En Plugins, añade una conexión MCP personalizada si tu cuenta lo permite.</li>
+        <li>Copia la dirección de EcoCupon y selecciona OAuth.</li>
+        <li>Autoriza tu cuenta y confirma que ChatGPT reconoce el comercio correcto.</li>
+      </ol>
+      <Copy value={merchantUrl}/>
+      <a href="https://developers.openai.com/api/docs/guides/custom-mcp-server">Guía de conexión ↗</a>
+    </details>
   </article>
 }
 
@@ -71,26 +51,30 @@ export default async function Integrations(){
   const prefs = user ? readPreferences(user.user_metadata?.[ONBOARDING_KEY]) ?? defaultPreferences(plan) : null
   const preferred = prefs?.assistant ?? "none"
   const start = user ? "/dashboard/crear" : "/auth/registro"
-  const alternatives = assistants.filter(id => id !== preferred)
   const assistantPanel = <section id="asistentes" className={s.panel} aria-labelledby="assistant-title">
     <div className={s.sectionHead}>
-      <div><h2 id="assistant-title">{preferred === "none" ? "Asistente IA" : "Mi asistente"}</h2>
-        <p>{preferred === "none" ? "Conectar un asistente es opcional." : "Accede a tu comercio desde el asistente que elegiste."}</p></div>
+      <div><h2 id="assistant-title">Trabaja con ChatGPT</h2>
+        <p>Un asistente comercial para preparar ofertas, revisar resultados y crear imágenes.</p></div>
       {user && <Link href="/dashboard" className={s.textLink}>Cambiar preferencias ↗</Link>}
     </div>
     {!user && <Link className="eco-btn eco-btn--primary" href="/auth/login">Iniciar sesión</Link>}
-    {preferred !== "none" && <AssistantGuide id={preferred} start={start} preferred/>}
-    <details className={s.advanced}>
-      <summary>{preferred === "none" ? "Ver asistentes disponibles" : "Ver otros asistentes"}</summary>
-      <div className={s.assistantList}>{alternatives.map(id => <AssistantGuide key={id} id={id} start={start}/>)}</div>
+    <ChatGPTGuide preferred={preferred === "chatgpt"}/>
+    <details className={s.advanced}><summary>Qué puedes pedirle: ejemplos prácticos</summary>
+      {commercialPrompts(catalogEnabled).map(({title,prompt}) => <div key={title}><h3>{title}</h3><Copy value={prompt}/></div>)}
     </details>
-    <details className={s.advanced}><summary>Ejemplo de primera petición</summary><Copy value={merchantPrompt}/></details>
-    <details id="conectar" className={s.advanced}><summary>Configuración avanzada (CLI y MCP)</summary>
-      <p>Autoriza cada cliente por separado mediante OAuth. Si falla el acceso, vuelve a autenticar el conector.</p>
+    {catalogEnabled && <details className={s.advanced}><summary>Recupera ventas con tu tienda</summary>
+      <p>Prepara el texto y el cupón desde EcoCupon. Activa la recuperación de carritos y los recordatorios desde Jumpseller; todavía no se envían automáticamente desde ChatGPT.</p>
+      <ul className={s.steps}>
+        <li><a href="https://es.jumpseller.com/support/abandoned-orders/" target="_blank" rel="noopener noreferrer">Recuperar pedidos abandonados</a></li>
+        <li><a href="https://es.jumpseller.com/support/automations/" target="_blank" rel="noopener noreferrer">Automatizaciones y recompra de clientes</a></li>
+        <li><a href="https://es.jumpseller.com/support/promotions/" target="_blank" rel="noopener noreferrer">Configurar el mismo descuento en tu tienda</a></li>
+      </ul>
+    </details>}
+    <details id="conectar" className={s.advanced}><summary>Otros asistentes y configuración avanzada (CLI y MCP)</summary>
+      <p>Trabajar con ChatGPT es opcional. Puedes seguir utilizando cualquier cliente compatible con Streamable HTTP y OAuth. Autoriza cada conexión por separado.</p>
       <h3>Servidor comercial</h3><Copy value={merchantUrl}/>
       <h3>Codex CLI</h3><Copy value={"codex mcp add ecocupon --url "+merchantUrl}/><Copy value="codex mcp login ecocupon"/>
       <h3>Claude Code</h3><Copy value={"claude mcp add --transport http ecocupon "+merchantUrl}/><p>Abre /mcp y selecciona Authenticate.</p>
-      <h3>Otros clientes</h3><p>Utiliza Streamable HTTP y un cliente compatible con OAuth.</p>
     </details>
   </section>
   return <EcoPage>
@@ -104,7 +88,7 @@ export default async function Integrations(){
           </header>
           <nav className={s.quickNav} aria-label="Secciones de integraciones">
             <a href="#comercios">Canales de venta</a>
-            <a href="#asistentes">{preferred === "none" ? "Asistentes IA" : names[preferred]}</a>
+            <a href="#asistentes">ChatGPT</a>
             <a href="#probar">Acceso público</a>
           </nav>
           {!user && <section className={s.panel} aria-labelledby="choose-path">
