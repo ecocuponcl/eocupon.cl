@@ -1,7 +1,7 @@
 "use client"
 
 import type { CouponDashboardSource } from "@/lib/coupon-navigation"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { couponArtworkUrl } from "@/lib/coupon-artwork-url"
 import Link from "next/link"
 import { Card, CardContent } from "@/components/ui/card"
@@ -34,9 +34,11 @@ interface CouponCardProps {
   showActions?: boolean
   previewFrom: CouponDashboardSource
   onTogglePublic?: () => void
+  /** undefined conserva las acciones antiguas; null las oculta para un borrador. */
+  shareAction?: ReactNode
 }
 
-export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }: CouponCardProps) {
+export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic, shareAction }: CouponCardProps) {
   const [copied, setCopied] = useState(false)
   const artwork = couponArtworkUrl(coupon)
 
@@ -103,6 +105,12 @@ export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }:
             {coupon.shares_count} compartidos
           </span>
         </div>
+        {shareAction !== undefined ? (
+          <div className="grid gap-2">
+            {shareAction}
+            <Button variant="outline" size="sm" asChild><Link href={`/cupon/${coupon.id}?desde=${previewFrom}`}><Eye className="h-4 w-4" /> Ver cupón</Link></Button>
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="sm" className="min-w-0 gap-1" onClick={handleDownload}>
             <Download className="h-4 w-4" />
@@ -143,6 +151,7 @@ export function CouponCard({ coupon, showActions, previewFrom, onTogglePublic }:
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        )}
         {showActions && (
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Button variant="outline" size="sm" className={onTogglePublic ? "min-w-0 gap-1" : "col-span-2 min-w-0 gap-1"} asChild>

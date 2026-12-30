@@ -10,6 +10,9 @@ import { breadcrumbJsonLd, couponJsonLd, pageMetadata } from "@/lib/seo"
 import { ArrowLeft, CalendarClock, Ticket } from "lucide-react"
 import { CopyCodeButton } from "@/components/copy-code-button"
 import { CouponShareButtons } from "@/components/coupon-share-buttons"
+import { DashboardCouponShare } from "@/components/dashboard-coupon-share"
+import { couponSharingData } from "@/lib/coupon-sharing"
+import { effectivePlan, limitsFor } from "@/lib/plans"
 import { LoyaltyCard } from "@/components/loyalty-card"
 import { couponArtworkUrl, customArtwork, approvedCampaign } from "@/lib/coupon-artwork-url"
 import { CouponArtwork } from "@/components/coupon-artwork"
@@ -137,6 +140,8 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
   //   2. Si is_public=false → verificar si hay instancias (unlisted vs draft)
   //   3. Si draft → verificar sesión del visitante; si no es el dueño → notFound()
 
+  const { data: { user } } = await supabase.auth.getUser()
+  const isOwner = !!user && user.id === coupon.user_id
   let visibility: "public" | "unlisted" | "draft" = "public"
 
   if (!coupon.is_public) {
@@ -156,8 +161,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
     } else {
       visibility = "draft"
       // Draft: verificar que el visitante es el dueño autenticado
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user || user.id !== coupon.user_id) {
+      if (!isOwner) {
         // No revelar existencia del cupón a usuarios no autorizados
         notFound()
       }
@@ -233,6 +237,18 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
     ? approved?.checkout ?? (storeConfirmed ? productUrl : null)
     : null
   const storePending = !!linkedProduct && !checkout
+  const ownerShare = isOwner ? couponSharingData(coupon, SITE_URL) : null
+  let instagramLabel: string | null = null
+  if (ownerShare && reader && user) {
+    const { data: profile } = await supabase.from("profiles")
+      .select("plan_type,trial_ends_at,plan_ends_at").eq("id", user.id).maybeSingle()
+    const plan = effectivePlan(profile?.plan_type, profile?.trial_ends_at, profile?.plan_ends_at)
+    if (limitsFor(plan).instagram) {
+      const { data: account } = await reader.from("connect_accounts").select("label")
+        .eq("owner_id", user.id).eq("provider", "instagram").maybeSingle()
+      instagramLabel = account?.label ?? null
+    }
+  }
   const custom = customArtwork(coupon)
   const productPhoto = linkedProduct?.image_url && /^https:\/\/[^/]+\.jumpseller\.com\//i.test(linkedProduct.image_url) ? linkedProduct.image_url : null
   const images = {
@@ -272,7 +288,7 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
           { name: coupon.title, path: `/cupon/${coupon.id}` },
         ])}
       />}
-      <EcoHeader />
+      <EcoHeader accountMode={isOwner ? "member" : "default"} />
 
       <main className="eco-section--s">
         <div className="eco-container">
@@ -416,14 +432,24 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
               )}
 
               <ConnectVisit coupon={coupon.id} visit={visit} channel={channel}/>
-              <CouponShareButtons
-                couponId={coupon.id}
-                url={`${SITE_URL}/cupon/${coupon.id}`}
-                title={coupon.title}
-                code={coupon.coupon_code}
-                discount={coupon.discount_percentage}
-                images={images}
-              />
+              {ownerShare ? (
+                <DashboardCouponShare
+                  data={ownerShare}
+                  couponId={coupon.id}
+                  imageUrl={coupon.generated_image_url}
+                  instagramLabel={instagramLabel}
+                  storeDiscountPending={!!linkedProduct && !storeConfirmed}
+                />
+              ) : visibility !== "draft" && !isExpired ? (
+                <CouponShareButtons
+                  couponId={coupon.id}
+                  url={`${SITE_URL}/cupon/${coupon.id}`}
+                  title={coupon.title}
+                  code={coupon.coupon_code}
+                  discount={coupon.discount_percentage}
+                  images={images}
+                />
+              ) : null}
             </div>
             </CouponFormatProvider>
           </article>

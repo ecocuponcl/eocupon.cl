@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { Copy, Download, Instagram, Link2, Mail, MessageCircle, Share2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,9 +18,10 @@ interface Props {
   imageUrl?: string | null
   /** Label de la cuenta Instagram conectada. Null = no conectada o sin plan. */
   instagramLabel?: string | null
+  storeDiscountPending?: boolean
 }
 
-export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel }: Props) {
+export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel, storeDiscountPending = false }: Props) {
   const [open, setOpen] = useState(false)
   const [image, setImage] = useState<File | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading")
@@ -34,11 +35,14 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
   const [igDone, setIgDone] = useState(false)
   const [igNotice, setIgNotice] = useState("")
   const { imagePath, fileName, url, whatsappUrl } = data
-  const emailRef = useRef<HTMLInputElement>(null)
+  const emailId = useId()
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+
+
 
   function onOpenChange(next: boolean) {
     if (next) {
-      setImage(null); setStatus("loading"); setNotice("")
+      setImage(null); setPreviewUrl(null); setStatus("loading"); setNotice("")
       setCopied(false); setEmailInput(""); setEmailNotice(""); setEmailBusy(false)
       setIgDone(false); setIgNotice(""); setIgBusy(false)
     }
@@ -48,13 +52,19 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
+    let objectUrl: string | null = null
     void prepareCouponPng({ imagePath, fileName }, controller.signal).then(file => {
       if (!controller.signal.aborted) {
+        objectUrl = file ? URL.createObjectURL(file) : null
+        setPreviewUrl(objectUrl)
         setImage(file)
         setStatus(file ? "ready" : "failed")
       }
     })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
   }, [open, imagePath, fileName])
 
   const canShare = image !== null && typeof navigator !== "undefined" && supportsCouponFileShare(navigator, image)
@@ -109,6 +119,7 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
   }
 
   async function publishInstagram() {
+    if (storeDiscountPending) return
     setIgBusy(true); setIgNotice("")
     try {
       const res = await fetch("/api/connect/instagram/publish", {
@@ -131,7 +142,7 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <Button className="w-full" variant="outline">
-          <Share2 aria-hidden="true" /> Compartir cupón
+          <Share2 aria-hidden="true" /> Compartir
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[88dvh] overflow-y-auto overscroll-contain">
@@ -145,12 +156,19 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
         {/* Vista previa de la imagen */}
         {status === "loading" && <p role="status" className="text-sm text-muted-foreground">Preparando la imagen…</p>}
         {status === "failed" && <p role="status" className="text-sm text-muted-foreground">No se pudo preparar el PNG. Puedes compartir solo el enlace.</p>}
-        {status === "ready" && image && (
+        {status === "ready" && image && previewUrl && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={URL.createObjectURL(image)} alt="Vista previa del cupón" className="mx-auto max-h-40 rounded-lg border object-contain" />
+          <img src={previewUrl} alt="Vista previa del cupón" className="mx-auto max-h-40 rounded-lg border object-contain" />
         )}
 
         <div className="grid gap-2">
+          {storeDiscountPending && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+              <p className="font-medium">Descuento de tienda pendiente</p>
+              <p className="mt-1">Antes de publicar en Instagram, configura y confirma el mismo código en Jumpseller.</p>
+              <a className="mt-2 inline-block font-medium underline" href={`/dashboard/mis-cupones#descuento-${couponId}`} onClick={() => setOpen(false)}>Configurar descuento</a>
+            </div>
+          )}
           {/* Instagram */}
           {instagramLabel && (
             <div className="rounded-md border p-3 flex flex-col gap-2">
@@ -170,7 +188,7 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
               {!igDone && (
                 <Button
                   size="sm"
-                  disabled={igBusy || !imageUrl}
+                  disabled={igBusy || !imageUrl || storeDiscountPending}
                   onClick={publishInstagram}
                   className="gap-2"
                 >
@@ -184,7 +202,7 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
           {/* WhatsApp */}
           {canShare ? (
             <Button type="button" onClick={share} disabled={sharing}>
-              <Share2 aria-hidden="true" /> Compartir imagen y enlace
+              <Share2 aria-hidden="true" /> Compartir desde el dispositivo
             </Button>
           ) : null}
           <Button asChild variant={canShare ? "outline" : "default"}>
@@ -195,14 +213,13 @@ export function DashboardCouponShare({ data, couponId, imageUrl, instagramLabel 
 
           {/* Correo */}
           <form onSubmit={sendEmail} className="flex flex-col gap-1.5">
-            <label className="text-sm font-medium flex items-center gap-2" htmlFor="share-email-input">
+            <label className="text-sm font-medium flex items-center gap-2" htmlFor={emailId}>
               <Mail className="h-4 w-4" aria-hidden="true" />
               Enviar por correo
             </label>
             <div className="flex gap-2">
               <Input
-                id="share-email-input"
-                ref={emailRef}
+                id={emailId}
                 type="email"
                 placeholder="correo@ejemplo.com"
                 value={emailInput}

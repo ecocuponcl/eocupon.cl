@@ -54,7 +54,7 @@ function StoreDiscount({ coupon, onConfirmed }: {
   const state = coupon.store_discount_state ?? "pending_config"
   const label = storeDiscountLabels[state] ?? storeDiscountLabels.pending_config
   return (
-    <details className="rounded-md border p-3 text-sm">
+    <details id={`descuento-${coupon.id}`} open={state === "pending_config" ? true : undefined} className="scroll-mt-24 rounded-md border p-3 text-sm">
       <summary className="cursor-pointer font-medium" aria-label={label}>{label}</summary>
       <p className="mt-2 text-xs text-muted-foreground">
         Cupón creado en Ecocupon con el código <strong>{coupon.coupon_code}</strong>. El descuento en tu
@@ -279,15 +279,16 @@ export default function MisCuponesPage() {
                   previewFrom="mis-cupones"
                   onTogglePublic={() => handleTogglePublic(coupon.id, coupon.is_public)}
                   showActions
+                  shareAction={share ? (
+                    <DashboardCouponShare
+                      data={share}
+                      couponId={coupon.id}
+                      imageUrl={coupon.generated_image_url}
+                      instagramLabel={instagramAccount?.label ?? null}
+                      storeDiscountPending={linkedCoupons.has(coupon.id) && !["confirmed_in_store", "order_associated"].includes(coupon.store_discount_state ?? "")}
+                    />
+                  ) : null}
                 />
-                {share && (
-                  <DashboardCouponShare
-                    data={share}
-                    couponId={coupon.id}
-                    imageUrl={coupon.generated_image_url}
-                    instagramLabel={instagramAccount?.label ?? null}
-                  />
-                )}
                 {creativeAllowed && process.env.NEXT_PUBLIC_CREATIVE_ENABLED === "true" && <Creative couponId={coupon.id} catalogAllowed={catalogAllowed} isPublic={coupon.is_public} instagramLabel={instagramAccount?.label ?? null} />}
                 {catalogAllowed && (linkedCoupons.has(coupon.id) || ["confirmed_in_store","order_associated"].includes(coupon.store_discount_state ?? "")) && <StoreDiscount coupon={coupon} onConfirmed={state => setCoupons(coupons.map(c => c.id === coupon.id ? { ...c, store_discount_state: state } : c))} />}
               </div>
