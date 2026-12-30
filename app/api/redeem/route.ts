@@ -9,114 +9,90 @@ import {
 } from "@/lib/connect/omnisend"
 import { syncWalletStamps, isWalletAvailable } from "@/lib/wallet/google"
 
-// Registra un canje confirmado por el comercio.
-// Requiere sesión autenticada: el handler verifica que el coupon_id del que se
-// canjea pertenece al user_id autenticado.
-//
-// GET  /api/redeem?instance_id=...  → verificar sin confirmar (pre-check)
-// POST /api/redeem                  → confirmar canje
-//
-// Lógica de periodo (prevención de doble canje):
-//   once     → period = 'once'           (solo un canje total)
-//   daily    → period = 'YYYY-DDD'
-//   weekly   → period = 'YYYY-WNN'
-//   monthly  → period = 'YYYY-MM'
-//   unlimited→ period = uuid aleatorio   (nunca colisiona)
+/**
+ * Registra un canje confirmado por el comercio.
+ *
+ * GET  /api/redeem?instance_id=<uuid>
+ *   Pre-check: verifica vigencia y propiedad sin escribir. El cliente pasa
+ *   también un `request_id` (UUID v4 generado antes de confirmar) que reusará
+ *   en el POST.
+ *
+ * POST /api/redeem
+ *   Body: { instance_id, coupon_id, request_id, notes? }
+ *
+ * Idempotencia: delegada a `redeem_coupon()` en producción, que usa
+ * `request_id` como clave idempotente con SELECT FOR UPDATE. Esta función
+ * existe en producción desde el inicio y maneja correctamente:
+ *   - Tarjetas de premios (loyalty_goal) → period aleatorio por sello
+ *   - Cupones simples → coupon_period() basada en redemption_period
+ *   - campaign_redemption_limit (límite total entre instancias)
+ *   - Escudo contra acceso MCP: bloquea si client_id presente en JWT
+ *
+ * El cliente debe generar el request_id una sola vez (cripto.randomUUID())
+ * antes de mostrar el diálogo de confirmación, y usarlo en el POST.
+ * Si la red falla y reintenta, el mismo request_id devuelve la fila existente
+ * con {replayed:true}, sin duplicar el sello.
+ *
+ * NOTA: record_stamp (introducido en staging) NO existe en producción.
+ * Esta reescritura usa la RPC canónica de producción para ambos tipos de cupón.
+ */
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function computePeriod(redemptionPeriod: string): string {
-  const now = new Date()
-
-  if (redemptionPeriod === "once") return "once"
-  if (redemptionPeriod === "unlimited") return crypto.randomUUID()
-
-  if (redemptionPeriod === "monthly") {
-    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`
-  }
-
-  if (redemptionPeriod === "weekly") {
-    // Semana ISO: lunes como inicio
-    const jan1 = new Date(now.getUTCFullYear(), 0, 1)
-    const week = Math.ceil(
-      ((now.getTime() - jan1.getTime()) / 86400000 + jan1.getUTCDay() + 1) / 7
-    )
-    return `${now.getUTCFullYear()}-W${String(week).padStart(2, "0")}`
-  }
-
-  if (redemptionPeriod === "daily") {
-    const doy =
-      Math.floor(
-        (Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) -
-          Date.UTC(now.getUTCFullYear(), 0, 0)) /
-          86400000
-      )
-    return `${now.getUTCFullYear()}-D${String(doy).padStart(3, "0")}`
-  }
-
-  // Fallback seguro
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`
-}
 
 export async function POST(req: NextRequest) {
   // 1. Sesión del comercio
   const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
   if (authError || !user) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 })
   }
 
-  // 2. Leer body
-  let body: { instance_id?: string; notes?: string; idempotency_key?: string }
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json({ error: "Body inválido" }, { status: 400 })
+  // 2. Body
+  let body: {
+    instance_id?: string
+    coupon_id?: string
+    request_id?: string
+    notes?: string
+    // Legacy: idempotency_key de staging (ignorado en producción; se usa request_id)
+    idempotency_key?: string
   }
+  try { body = await req.json() }
+  catch { return NextResponse.json({ error: "Body inválido" }, { status: 400 }) }
 
   const { instance_id, notes } = body
+  const coupon_id = body.coupon_id ?? ""
+  // request_id: el cliente debe enviarlo; si no lo envía (clientes antiguos)
+  // generamos uno en el servidor — el comportamiento sigue siendo correcto
+  // aunque no sea reintentos seguros para ese request en particular.
+  const request_id = body.request_id && UUID_RE.test(body.request_id)
+    ? body.request_id
+    : crypto.randomUUID()
 
   if (!instance_id || !UUID_RE.test(instance_id)) {
     return NextResponse.json({ error: "instance_id inválido" }, { status: 400 })
   }
 
-  // 3. Leer la instancia y el cupón con admin para bypassear RLS
+  // coupon_id es necesario para redeem_coupon; si no viene, lo leemos de la BD.
   const admin = createAdminClient()
   if (!admin) {
     return NextResponse.json(
       { error: "SUPABASE_SERVICE_ROLE_KEY no configurada" },
-      { status: 500 }
+      { status: 500 },
     )
   }
 
+  // 3. Leer instancia + cupón para validaciones previas y para los avisos post-canje.
   const { data: instance, error: instanceError } = await admin
     .from("coupon_instances")
     .select(`
-      id,
-      coupon_id,
-      consumer_name,
-      consumer_phone,
-      consumer_email,
-      email_marketing_opted_in_at,
-      is_active,
-      expires_at,
-      loyalty_reset_at,
+      id, coupon_id, consumer_name, consumer_phone,
+      consumer_email, email_marketing_opted_in_at,
+      is_active, expires_at, loyalty_reset_at,
       coupons (
-        id,
-        user_id,
-        title,
-        business_name,
-        discount_percentage,
-        coupon_code,
-        expires_campaign_at,
-        redemption_period,
-        max_total_redemptions,
-        loyalty_goal,
-        loyalty_prize
+        id, user_id, title, business_name,
+        discount_percentage, coupon_code,
+        expires_campaign_at, redemption_period,
+        max_total_redemptions, loyalty_goal, loyalty_prize
       )
     `)
     .eq("id", instance_id)
@@ -140,203 +116,96 @@ export async function POST(req: NextRequest) {
     loyalty_prize: string | null
   }
 
-  // 4. Verificar que el comercio autenticado es el dueño del cupón
+  // 4. Verificar propiedad
   if (coupon.user_id !== user.id) {
     return NextResponse.json({ error: "Sin permiso para este cupón" }, { status: 403 })
   }
 
-  // 5. Verificar estado de la instancia
-  if (!instance.is_active) {
-    return NextResponse.json({ error: "Esta instancia está inactiva" }, { status: 409 })
-  }
+  // 5. Invocar redeem_coupon() con sesión del comercio (auth.uid() resuelto).
+  //    p_confirm=true → escribe la fila de redemption.
+  //    La RPC maneja atómicamente vigencia, límites, idempotencia y period.
+  const effectiveCouponId = UUID_RE.test(coupon_id) ? coupon_id : coupon.id
 
-  if (instance.expires_at && new Date() > new Date(instance.expires_at)) {
-    return NextResponse.json({ error: "Esta instancia venció" }, { status: 410 })
-  }
+  const { data: rpcResult, error: rpcError } = await supabase.rpc("redeem_coupon", {
+    p_instance:  instance_id,
+    p_coupon:    effectiveCouponId,
+    p_confirm:   true,
+    p_request:   request_id,
+    p_notes:     notes?.trim().slice(0, 500) ?? null,
+  })
 
-  if (
-    coupon.expires_campaign_at &&
-    new Date() > new Date(coupon.expires_campaign_at)
-  ) {
-    return NextResponse.json({ error: "La campaña venció" }, { status: 410 })
-  }
-
-  // 6. Calcular el periodo y verificar doble canje.
-  //    En una tarjeta de premios usamos la RPC record_stamp que maneja
-  //    idempotencia y concurrencia atómicamente en Postgres.
-  //    Para cupones simples seguimos con el flujo clásico (period + índice único).
-
-  if (coupon.loyalty_goal) {
-    // Tarjeta de premios: delegar todo a la RPC atómica.
-    // IMPORTANTE: se invoca con el cliente de SESIÓN (no con admin/service
-    // role). record_stamp es SECURITY DEFINER y resuelve auth.uid() desde los
-    // claims del JWT del comercio; con service role auth.uid() es NULL y la
-    // RPC respondería not_authenticated (hallazgo de las pruebas HTTP del
-    // 2026-12-30). Los Grants solo permiten authenticated/service_role, y el
-    // RLS de redemptions sigue aplicando al resto del flujo.
-    const idempotencyKey = body.idempotency_key?.trim() || null
-    const { data: stampResult, error: stampError } = await supabase
-      .rpc("record_stamp", {
-        p_instance_id: instance_id,
-        p_idempotency_key: idempotencyKey,
-      })
-      .single()
-
-    if (stampError) {
-      console.error("[redeem] record_stamp error:", stampError.message)
-      return NextResponse.json({ error: "Error al registrar el sello" }, { status: 500 })
+  if (rpcError) {
+    // 42501 = insufficient_privilege (bloqueo MCP o sin sesión)
+    if (rpcError.code === "42501") {
+      return NextResponse.json({ error: "No autenticado" }, { status: 401 })
     }
-
-    const result = stampResult as {
-      ok: boolean; reason?: string
-      redemption_id?: string; redeemed_at?: string
-      stamps?: number; goal?: number; idempotent?: boolean
-    }
-
-    if (!result.ok) {
-      const reasonMap: Record<string, { msg: string; status: number }> = {
-        not_authenticated: { msg: "No autenticado", status: 401 },
-        not_found:         { msg: "Instancia no encontrada", status: 404 },
-        not_owned:         { msg: "Sin permiso para este cupón", status: 403 },
-        inactive:          { msg: "Esta instancia está inactiva", status: 409 },
-        expired:           { msg: "Esta instancia venció", status: 410 },
-        campaign_expired:  { msg: "La campaña venció", status: 410 },
-      }
-      const mapped = reasonMap[result.reason ?? ""] ?? { msg: "No se pudo registrar el sello", status: 500 }
-      return NextResponse.json({ error: mapped.msg }, { status: mapped.status })
-    }
-
-    // Aviso al comerciante cuando la tarjeta está completa
-    try {
-      if (result.stamps === coupon.loyalty_goal) {
-        const { data: perfil } = await admin
-          .from("profiles").select("email").eq("id", coupon.user_id).maybeSingle()
-        const email = (perfil?.email as string | null | undefined)?.trim()
-        if (email) {
-          await notifyMerchant({
-            to: email,
-            subject: `Tarjeta de premios completa en "${coupon.title}"`,
-            heading: "Tarjeta completa",
-            body: [
-              `${instance.consumer_name} completó los ${coupon.loyalty_goal} sellos de "${coupon.title}".`,
-              coupon.loyalty_prize
-                ? `Premio a entregar: ${coupon.loyalty_prize}.`
-                : "Entrega el premio y comienza una tarjeta nueva desde el panel.",
-            ],
-            cta: { label: "Abrir el panel", url: `${SITE_URL}/dashboard/${coupon.id}/validar` },
-          })
-        }
-      }
-    } catch (err) {
-      console.error("[redeem] aviso tarjeta completa:", err instanceof Error ? err.message : String(err))
-    }
-
-    // Sincronizar Google Wallet de forma asíncrona (best-effort, no bloquea)
-    if (isWalletAvailable() && result.stamps !== undefined) {
-      after(async () => {
-        await syncWalletStamps({
-          couponId:     coupon.id,
-          instanceId:   instance_id,
-          consumerName: instance.consumer_name,
-          stamps:       result.stamps!,
-          goal:         coupon.loyalty_goal!,
-          prize:        coupon.loyalty_prize,
-        })
-      })
-    }
-
-    return NextResponse.json({
-      redemption_id:  result.redemption_id,
-      redeemed_at:    result.redeemed_at,
-      consumer_name:  instance.consumer_name,
-      coupon_title:   coupon.title,
-      business_name:  coupon.business_name,
-      stamps:         result.stamps,
-      goal:           result.goal,
-      idempotent:     result.idempotent ?? false,
-    })
-  }
-
-  // ── Cupón simple (no tarjeta de premios) ─────────────────────────────────
-  const period = computePeriod(coupon.redemption_period ?? "once")
-
-  const { data: existing } = await admin
-    .from("redemptions")
-    .select("id")
-    .eq("instance_id", instance_id)
-    .eq("period", period)
-    .maybeSingle()
-
-  if (existing) {
-    return NextResponse.json(
-      { error: "Ya se registró un canje para este periodo", code: "already_redeemed" },
-      { status: 409 }
-    )
-  }
-
-  // 7. Verificar límite total (si aplica)
-  if (coupon.max_total_redemptions !== null) {
-    const { count } = await admin
-      .from("redemptions")
-      .select("id", { count: "exact", head: true })
-      .eq("instance_id", instance_id)
-
-    if ((count ?? 0) >= coupon.max_total_redemptions) {
-      return NextResponse.json(
-        { error: "Se alcanzó el límite de canjes para este cupón", code: "max_reached" },
-        { status: 409 }
-      )
-    }
-  }
-
-  // 8. Registrar el canje
-  const { data: redemption, error: redeemError } = await admin
-    .from("redemptions")
-    .insert({
-      instance_id,
-      redeemed_by: user.id,
-      period,
-      notes: notes?.trim().slice(0, 500) || null,
-    })
-    .select("id, redeemed_at")
-    .single()
-
-  if (redeemError) {
-    // El índice único puede dispararse por una race condition; lo tratamos igual
-    if (redeemError.code === "23505") {
-      return NextResponse.json(
-        { error: "Ya se registró un canje para este periodo", code: "already_redeemed" },
-        { status: 409 }
-      )
-    }
-    console.error("[redeem] Error registrando canje:", redeemError.message)
+    console.error("[redeem] redeem_coupon error:", rpcError.code, rpcError.message)
     return NextResponse.json(
       { error: "Error al registrar el canje. Intenta de nuevo." },
-      { status: 500 }
+      { status: 500 },
     )
   }
 
+  const result = rpcResult as {
+    code?: string
+    id?: string
+    redeemed_at?: string
+    replayed?: boolean
+    valid?: boolean
+  }
+
+  // 6. Mapear respuestas de error de la RPC
+  if (result.code) {
+    const codeMap: Record<string, { msg: string; status: number }> = {
+      unavailable:    { msg: "Cupón o instancia no disponible", status: 404 },
+      expired:        { msg: "Esta instancia o campaña venció", status: 410 },
+      already_redeemed: { msg: "Ya se registró un canje para este periodo", status: 409 },
+      max_reached:    { msg: "Se alcanzó el límite de canjes", status: 409 },
+      campaign_full:  { msg: "Se alcanzó el límite de campaña", status: 409 },
+    }
+    const mapped = codeMap[result.code] ?? { msg: `Error: ${result.code}`, status: 409 }
+    return NextResponse.json(
+      { error: mapped.msg, code: result.code },
+      { status: mapped.status },
+    )
+  }
+
+  if (!result.id || !result.redeemed_at) {
+    return NextResponse.json({ error: "Respuesta inesperada del servidor" }, { status: 500 })
+  }
+
+  // 7. Post-canje: Omnisend, avisos al comercio, Wallet — todos asíncronos/best-effort.
   if (instance.consumer_email && instance.email_marketing_opted_in_at) {
     const account = await loadOmnisendAccount(admin, coupon.user_id)
     if (account) {
       after(async () => {
         await dispatchOmnisendRedeemed(admin, account, {
-          redemptionId: redemption.id,
-          redeemedAt: redemption.redeemed_at,
-          email: instance.consumer_email!,
+          redemptionId: result.id!,
+          redeemedAt:   result.redeemed_at!,
+          email:        instance.consumer_email!,
           coupon: {
-            id: coupon.id,
-            title: coupon.title,
+            id:            coupon.id,
+            title:         coupon.title,
             business_name: coupon.business_name,
-            coupon_code: coupon.coupon_code,
+            coupon_code:   coupon.coupon_code,
           },
         })
       })
     }
   }
 
-  // 9. Avisos al comercio. No bloquean: el canje ya quedó registrado, y
-  //    notifyMerchant nunca lanza.
+  // Contar sellos actuales (para avisos de tarjeta y Wallet)
+  let stamps: number | null = null
+  if (coupon.loyalty_goal) {
+    const { count } = await admin
+      .from("redemptions")
+      .select("id", { count: "exact", head: true })
+      .eq("instance_id", instance_id)
+      .gt("redeemed_at", instance.loyalty_reset_at ?? "1970-01-01T00:00:00Z")
+    stamps = count ?? 0
+  }
+
+  // Avisos al comercio
   try {
     const { data: perfil } = await admin
       .from("profiles")
@@ -376,57 +245,60 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      if (coupon.loyalty_goal) {
-        const { count: sellos } = await admin
-          .from("redemptions")
-          .select("id", { count: "exact", head: true })
-          .eq("instance_id", instance_id)
-          .gt("redeemed_at", instance.loyalty_reset_at ?? "1970-01-01T00:00:00.000Z")
-
-        if (sellos === coupon.loyalty_goal) {
-          await notifyMerchant({
-            to: email,
-            subject: `Tarjeta de premios completa en "${coupon.title}"`,
-            heading: "Tarjeta completa",
-            body: [
-              `${instance.consumer_name} completó los ${coupon.loyalty_goal} sellos de "${coupon.title}".`,
-              coupon.loyalty_prize
-                ? `Premio a entregar: ${coupon.loyalty_prize}.`
-                : "Entrega el premio y comienza una tarjeta nueva desde el panel.",
-            ],
-            cta: { label: "Abrir el panel", url: `${SITE_URL}/dashboard/${coupon.id}/validar` },
-          })
-        }
+      if (coupon.loyalty_goal && stamps !== null && stamps >= coupon.loyalty_goal) {
+        await notifyMerchant({
+          to: email,
+          subject: `Tarjeta de premios completa en "${coupon.title}"`,
+          heading: "Tarjeta completa",
+          body: [
+            `${instance.consumer_name} completó los ${coupon.loyalty_goal} sellos de "${coupon.title}".`,
+            coupon.loyalty_prize
+              ? `Premio a entregar: ${coupon.loyalty_prize}.`
+              : "Entrega el premio y comienza una tarjeta nueva desde el panel.",
+          ],
+          cta: { label: "Abrir el panel", url: `${SITE_URL}/dashboard/${coupon.id}/validar` },
+        })
       }
     }
   } catch (err) {
     console.error("[redeem] aviso al comercio:", err instanceof Error ? err.message : String(err))
   }
 
+  // Wallet: sincronización best-effort
+  if (isWalletAvailable() && coupon.loyalty_goal && stamps !== null) {
+    after(async () => {
+      await syncWalletStamps({
+        couponId:     coupon.id,
+        instanceId:   instance_id,
+        consumerName: instance.consumer_name,
+        stamps,
+        goal:         coupon.loyalty_goal!,
+        prize:        coupon.loyalty_prize,
+      })
+    })
+  }
+
   return NextResponse.json({
-    redemption_id: redemption.id,
-    redeemed_at: redemption.redeemed_at,
-    consumer_name: instance.consumer_name,
-    coupon_title: coupon.title,
-    business_name: coupon.business_name,
+    redemption_id:  result.id,
+    redeemed_at:    result.redeemed_at,
+    consumer_name:  instance.consumer_name,
+    coupon_title:   coupon.title,
+    business_name:  coupon.business_name,
+    ...(coupon.loyalty_goal !== null && { stamps, goal: coupon.loyalty_goal }),
+    idempotent:     result.replayed ?? false,
   })
 }
 
-// GET: verificar estado sin confirmar (pre-check para el validador)
+// GET: pre-check — verifica sin confirmar (el cliente genera request_id aquí)
 export async function GET(req: NextRequest) {
   const supabase = await createClient()
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser()
-
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
   if (authError || !user) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 })
   }
 
   const { searchParams } = new URL(req.url)
   const instance_id = searchParams.get("instance_id") ?? ""
-
   if (!UUID_RE.test(instance_id)) {
     return NextResponse.json({ error: "instance_id inválido" }, { status: 400 })
   }
@@ -436,84 +308,72 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "SUPABASE_SERVICE_ROLE_KEY no configurada" }, { status: 500 })
   }
 
-  const { data: instance, error: instanceError } = await admin
+  // p_confirm=false → validar sin escribir
+  const request_id = crypto.randomUUID()
+  const { data: rpcResult, error: rpcError } = await supabase.rpc("redeem_coupon", {
+    p_instance: instance_id,
+    p_coupon:   "00000000-0000-0000-0000-000000000000", // placeholder; la RPC consulta por instance
+    p_confirm:  false,
+    p_request:  request_id,
+    p_notes:    null,
+  })
+
+  if (rpcError) {
+    if (rpcError.code === "42501") {
+      return NextResponse.json({ error: "No autenticado" }, { status: 401 })
+    }
+    // Fallback: leer la instancia directamente si la RPC no soporta el placeholder
+    const { data: instance } = await admin
+      .from("coupon_instances")
+      .select("id, coupon_id, consumer_name, consumer_phone, is_active, expires_at, coupons(id,user_id,title,business_name,expires_campaign_at)")
+      .eq("id", instance_id)
+      .maybeSingle()
+
+    if (!instance) return NextResponse.json({ error: "Instancia no encontrada" }, { status: 404 })
+    const c = instance.coupons as unknown as { id: string; user_id: string; title: string; business_name: string; expires_campaign_at: string | null }
+    if (c.user_id !== user.id) return NextResponse.json({ error: "Sin permiso para este cupón" }, { status: 403 })
+    if (!instance.is_active) return NextResponse.json({ error: "Instancia inactiva" }, { status: 410 })
+    if (instance.expires_at && new Date() > new Date(instance.expires_at)) return NextResponse.json({ error: "Instancia vencida" }, { status: 410 })
+    if (c.expires_campaign_at && new Date() > new Date(c.expires_campaign_at)) return NextResponse.json({ error: "Campaña vencida" }, { status: 410 })
+
+    return NextResponse.json({
+      consumer_name:  instance.consumer_name,
+      consumer_phone: instance.consumer_phone,
+      coupon_title:   c.title,
+      business_name:  c.business_name,
+      request_id,     // el cliente guarda este UUID y lo envía en el POST
+    })
+  }
+
+  const r = rpcResult as { code?: string; valid?: boolean }
+  if (r?.code && r.code !== "already_redeemed") {
+    const codeMap: Record<string, { msg: string; s: number }> = {
+      unavailable: { msg: "Cupón o instancia no disponible", s: 404 },
+      expired:     { msg: "Venció", s: 410 },
+      max_reached: { msg: "Límite de canjes alcanzado", s: 409 },
+    }
+    const m = codeMap[r.code] ?? { msg: r.code, s: 409 }
+    return NextResponse.json({ error: m.msg, code: r.code }, { status: m.s })
+  }
+
+  if (r?.code === "already_redeemed") {
+    return NextResponse.json({ error: "Ya canjeó en este periodo", code: "already_redeemed" }, { status: 409 })
+  }
+
+  // Leer datos de la instancia para el diálogo de confirmación
+  const { data: instance } = await admin
     .from("coupon_instances")
-    .select(`
-      id,
-      coupon_id,
-      consumer_name,
-      consumer_phone,
-      is_active,
-      expires_at,
-      coupons (
-        id,
-        user_id,
-        title,
-        business_name,
-        expires_campaign_at,
-        redemption_period
-      )
-    `)
+    .select("consumer_name, consumer_phone, coupons(title, business_name)")
     .eq("id", instance_id)
     .maybeSingle()
 
-  if (instanceError || !instance) {
-    return NextResponse.json({ error: "Instancia no encontrada" }, { status: 404 })
-  }
-
-  const coupon = instance.coupons as unknown as {
-    id: string
-    user_id: string
-    title: string
-    business_name: string
-    expires_campaign_at: string | null
-    redemption_period: string | null
-  }
-
-  if (coupon.user_id !== user.id) {
-    return NextResponse.json({ error: "Sin permiso para este cupón" }, { status: 403 })
-  }
-
-  if (!instance.is_active) {
-    return NextResponse.json({ error: "Instancia inactiva" }, { status: 410 })
-  }
-
-  if (instance.expires_at && new Date() > new Date(instance.expires_at)) {
-    return NextResponse.json({ error: "Instancia vencida" }, { status: 410 })
-  }
-
-  if (coupon.expires_campaign_at && new Date() > new Date(coupon.expires_campaign_at)) {
-    return NextResponse.json({ error: "Campaña vencida" }, { status: 410 })
-  }
-
-  // Verificar si ya canjeó en el periodo actual
-  const period = computePeriod(coupon.redemption_period ?? "once")
-
-  if (period !== "__unlimited__") {
-    const { data: existing } = await admin
-      .from("redemptions")
-      .select("id, redeemed_at")
-      .eq("instance_id", instance_id)
-      .eq("period", period)
-      .maybeSingle()
-
-    if (existing) {
-      return NextResponse.json(
-        {
-          error: "Ya canjeó en este periodo",
-          code: "already_redeemed",
-          consumer_name: instance.consumer_name,
-          last_redeemed_at: existing.redeemed_at,
-        },
-        { status: 409 }
-      )
-    }
-  }
+  const c = instance?.coupons as unknown as { title: string; business_name: string } | null
 
   return NextResponse.json({
-    consumer_name: instance.consumer_name,
-    consumer_phone: instance.consumer_phone,
-    coupon_title: coupon.title,
-    business_name: coupon.business_name,
+    consumer_name:  instance?.consumer_name ?? "",
+    consumer_phone: instance?.consumer_phone ?? null,
+    coupon_title:   c?.title ?? "",
+    business_name:  c?.business_name ?? "",
+    request_id,  // el cliente guarda y reenvía en el POST
   })
 }

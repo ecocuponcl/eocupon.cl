@@ -53,6 +53,7 @@ export default function ValidarPage() {
   const [lastInstanceId, setLastInstanceId] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [scannerOpen, setScannerOpen] = useState(false)
+  const [pendingRequestId, setPendingRequestId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Cargar info del cupón al montar
@@ -109,6 +110,7 @@ export default function ValidarPage() {
         consumer_phone: data.consumer_phone,
         coupon_title: data.coupon_title,
       })
+      setPendingRequestId(data.request_id ?? null)
       setConfirmOpen(true)
     } catch {
       setRedeemState({ status: "error", message: "Error de conexión" })
@@ -137,7 +139,11 @@ export default function ValidarPage() {
       const res = await fetch("/api/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ instance_id: instanceCode.trim() }),
+        body: JSON.stringify({
+          instance_id: instanceCode.trim(),
+          coupon_id: couponId,
+          request_id: pendingRequestId ?? undefined,
+        }),
       })
       const data = await res.json()
 

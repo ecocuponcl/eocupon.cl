@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test:e2e": "playwright test",
     "test:e2e:report": "playwright show-report",
-    "verify:release": "bash scripts/verify-release.sh"
+    "verify:release": "bash scripts/verify-release.sh",
+    "security:audit": "node scripts/security-audit.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
