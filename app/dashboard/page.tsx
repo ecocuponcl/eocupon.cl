@@ -1,22 +1,21 @@
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import { effectivePlan, limitsFor, PLAN_LIMITS, trialDaysLeft, type PlanType } from "@/lib/plans"
+import { effectivePlan, limitsFor, PLAN_LIMITS, trialDaysLeft } from "@/lib/plans"
 import { FLOW_PLANS } from "@/lib/flow"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Empty, EmptyHeader, EmptyTitle,
-  EmptyDescription, EmptyMedia, EmptyContent,
+  EmptyDescription, EmptyMedia,
 } from "@/components/ui/empty"
 import {
-  AlertCircle, Plus, Ticket, Eye, QrCode, Lock,
-  Store, Share2, MessageCircle,
+  AlertCircle, Plus, Ticket, Eye, QrCode,
 } from "lucide-react"
 import { CouponCard } from "@/components/coupon-card"
 import Connect from "@/app/integraciones/connect"
 import { MerchantOnboarding } from "@/components/merchant-onboarding"
-import { ONBOARDING_KEY, readPreferences, defaultPreferences, primaryRoute, type Preferences } from "@/lib/merchant-onboarding"
+import { ONBOARDING_KEY, readPreferences, defaultPreferences, primaryRoute } from "@/lib/merchant-onboarding"
 
 // ────────────────────────────────────────────────────────────────────────────
 // Página principal del dashboard
@@ -126,8 +125,6 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      {stats.total === 0 && <MerchantStart plan={plan} trialLeft={trialLeft} firstPromotion preferences={preferences} />}
-
       {/* ── Métricas reales ────────────────────────────────────────────── */}
       <div id="resultados" className="grid scroll-mt-20 gap-4 sm:grid-cols-3">
         {[
@@ -180,48 +177,6 @@ export default async function DashboardPage() {
 
       {stats.total > 0 && <Connect mode="results" />}
 
-      {/* ── Acciones rápidas ──────────────────────────────────────────── */}
-      <section aria-labelledby="quick-actions-title">
-        <h2 id="quick-actions-title" className="mb-4 text-lg font-semibold">
-          Acciones
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Crear desde catálogo */}
-          {limits.catalogAccess && <QuickAction
-            href={plan !== "free" ? "/integraciones?onboarding=jumpseller#comercios" : "/dashboard/cuenta"}
-            icon={<Store className="h-5 w-5" />}
-            title="Desde catálogo"
-            description="Importa un producto de Jumpseller"
-            locked={plan === "free"}
-            lockLabel="Plan Emprendedor o superior"
-            accent
-          />}
-          <QuickAction
-            href="/integraciones#chatgpt"
-            icon={<MessageCircle className="h-5 w-5" />}
-            title="Trabaja con ChatGPT"
-            description="Prepara ofertas y publicidad con ejemplos prácticos"
-          />
-          {/* Crear oferta manual */}
-          <QuickAction
-            href="/dashboard/crear"
-            icon={<Plus className="h-5 w-5" />}
-            title="Oferta manual"
-            description="Sube foto y describe tu producto o servicio"
-          />
-          {/* Mis cupones / difusión */}
-          <div className="space-y-2">
-            <QuickAction
-              href="/dashboard/mis-cupones"
-              icon={<Share2 className="h-5 w-5" />}
-              title="Mis promociones"
-              description="Prepara publicidad, comparte y gestiona canjes y premios"
-            />
-            {limits.loyalty && <Link className="block px-1 text-sm font-medium text-primary underline" href="/dashboard/crear#tarjeta-premios">Configurar tarjeta de premios</Link>}
-          </div>
-        </div>
-      </section>
-
       {/* ── Promociones recientes ─────────────────────────────────────── */}
       {recentCoupons.length > 0 ? (
         <section className="space-y-4">
@@ -250,17 +205,9 @@ export default async function DashboardPage() {
             </EmptyMedia>
             <EmptyTitle>Sin promociones todavía</EmptyTitle>
             <EmptyDescription>
-              Crea tu primera promoción y empieza a atraer clientes
+              Crea una promoción para empezar a medir tus visitas y canjes.
             </EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            <Link href="/dashboard/crear">
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                Crear mi primera promoción
-              </Button>
-            </Link>
-          </EmptyContent>
         </Empty>
       )}
 
@@ -300,78 +247,5 @@ export default async function DashboardPage() {
         </div>
       )}
     </div>
-  )
-}
-
-// ────────────────────────────────────────────────────────────────────────────
-// Componente de acción rápida
-// ────────────────────────────────────────────────────────────────────────────
-function QuickAction({
-  href,
-  icon,
-  title,
-  description,
-  locked = false,
-  lockLabel,
-  accent = false,
-}: {
-  href: string
-  icon: React.ReactNode
-  title: string
-  description: string
-  locked?: boolean
-  lockLabel?: string
-  accent?: boolean
-}) {
-  return (
-    <Link
-      href={href}
-      className={`group flex items-start gap-3 rounded-xl border p-4 transition-colors hover:border-primary/40 hover:bg-primary/5 ${
-        accent ? "border-[#123b31]/20 bg-[#123b31]/5" : "border-border bg-background"
-      } ${locked ? "opacity-70" : ""}`}
-    >
-      <span
-        className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg ${
-          accent ? "bg-[#123b31] text-[#ccf27f]" : "bg-muted text-foreground"
-        }`}
-      >
-        {locked ? <Lock className="h-4 w-4" /> : icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-sm font-semibold leading-tight">{title}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {locked && lockLabel ? `Requiere ${lockLabel}` : description}
-        </p>
-      </div>
-    </Link>
-  )
-}
-
-
-function MerchantStart({ plan, trialLeft, firstPromotion, preferences }: { plan: PlanType; trialLeft: number; firstPromotion: boolean; preferences: Preferences }) {
-  const shop = preferences.channel === "ecommerce"
-  return (
-    <section aria-labelledby="merchant-start-title" className="rounded-2xl border border-border bg-secondary/40 p-5 sm:p-6">
-      <h2 id="merchant-start-title" className="text-xl font-semibold">{firstPromotion ? "Tu primera promoción" : "Siguiente campaña"}</h2>
-      {trialLeft > 0 && <p className="mt-1 text-sm text-muted-foreground">Prueba Emprendedor sin tarjeta ni renovación automática.</p>}
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border bg-background p-4">
-          <p className="font-semibold">{shop ? "1. Selecciona un producto" : "1. Prepara tu oferta"}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{shop ? "Utiliza el catálogo o crea con tus propios datos." : "Define producto, descuento y condiciones."}</p>
-          <Button asChild size="sm" className="mt-3"><Link href={primaryRoute(preferences.channel,plan)}>{shop && plan!=="free" ? "Mi tienda" : "Crear promoción"}</Link></Button>
-          {shop && <Link className="mt-2 block text-sm underline" href="/dashboard/crear">Crear manualmente</Link>}
-        </div>
-        <div className="rounded-xl border bg-background p-4">
-          <p className="font-semibold">2. Crea tu publicidad</p>
-          <p className="mt-1 text-sm text-muted-foreground">Usa una foto propia o del catálogo y prepara una imagen o video.</p>
-          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard/crear">Crear y preparar publicidad</Link></Button>
-        </div>
-        <div className="rounded-xl border bg-background p-4">
-          <p className="font-semibold">3. Comparte y mide</p><p className="mt-1 text-sm text-muted-foreground">Comparte el QR, registra canjes y premia a tus clientes.</p>
-          <Button asChild size="sm" variant="outline" className="mt-3"><Link href="/dashboard#resultados">Ver resultados</Link></Button>
-          {limitsFor(plan).loyalty && <Link href="/dashboard/crear#tarjeta-premios" className="mt-2 block text-sm font-medium text-primary underline">Configurar tarjeta de premios</Link>}
-        </div>
-      </div>
-    </section>
   )
 }

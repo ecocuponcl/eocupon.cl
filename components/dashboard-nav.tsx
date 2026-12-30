@@ -24,7 +24,9 @@ import {
   Home,
   Ticket,
   ShoppingBag,
-  ChartNoAxesColumn,
+  Plus,
+  MessageCircle,
+  Gift,
   Plug,
   User,
   LogOut,
@@ -38,27 +40,23 @@ interface DashboardNavProps {
   user: SupabaseUser
   /** Si la cuenta tiene acceso al catálogo (plan business+) */
   catalogEnabled?: boolean
+  loyaltyEnabled?: boolean
   sidebar?: boolean
 }
 
-/** Ítem de navegación. catalogOnly=true lo oculta si no hay catálogo habilitado. */
-const NAV_ITEMS = [
-  { href: "/dashboard",           label: "Inicio",    icon: Home,        exact: true  },
-  { href: "/dashboard/mis-cupones", label: "Cupones", icon: Ticket,      exact: false },
-  { href: "/dashboard#resultados", label: "Resultados", icon: ChartNoAxesColumn, exact: false },
-  { href: "/integraciones",       label: "Canales",   icon: Plug,        exact: false },
-  { href: "/dashboard/cuenta",    label: "Mi cuenta", icon: User,        exact: false },
-] as const
-
-/** Catálogo solo se muestra cuando el plan lo permite */
-const CATALOG_ITEM = {
-  href: "/integraciones?onboarding=jumpseller#comercios",
-  label: "Catálogo",
-  icon: ShoppingBag,
-  exact: false,
+// Los accesos con ancla son acciones dentro de una página, no páginas independientes.
+const NAV_ITEMS = {
+  home: { href: "/dashboard", label: "Inicio", icon: Home, exact: true },
+  create: { href: "/dashboard/crear", label: "Crear promoción", icon: Plus, exact: false },
+  coupons: { href: "/dashboard/mis-cupones", label: "Cupones", icon: Ticket, exact: false },
+  loyalty: { href: "/dashboard/crear#tarjeta-premios", label: "Tarjeta de premios", icon: Gift, exact: false },
+  catalog: { href: "/integraciones?onboarding=jumpseller#comercios", label: "Catálogo", icon: ShoppingBag, exact: false },
+  chatgpt: { href: "/integraciones#chatgpt", label: "ChatGPT", icon: MessageCircle, exact: false },
+  channels: { href: "/integraciones", label: "Canales", icon: Plug, exact: false },
+  account: { href: "/dashboard/cuenta", label: "Mi cuenta", icon: User, exact: false },
 } as const
 
-export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: DashboardNavProps) {
+export function DashboardNav({ user, catalogEnabled = false, loyaltyEnabled = false, sidebar = false }: DashboardNavProps) {
   const router = useRouter()
   const pathname = usePathname()
 
@@ -72,13 +70,19 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
   const businessName =
     (user.user_metadata?.business_name as string | undefined) || "Mi negocio"
 
-  // Construir lista de ítems según permisos
-  const items = catalogEnabled
-    ? [NAV_ITEMS[0], NAV_ITEMS[1], CATALOG_ITEM, ...NAV_ITEMS.slice(2)]
-    : [...NAV_ITEMS]
+  const items = [
+    NAV_ITEMS.home,
+    NAV_ITEMS.create,
+    NAV_ITEMS.coupons,
+    ...(loyaltyEnabled ? [NAV_ITEMS.loyalty] : []),
+    ...(catalogEnabled ? [NAV_ITEMS.catalog] : []),
+    NAV_ITEMS.chatgpt,
+    NAV_ITEMS.channels,
+    NAV_ITEMS.account,
+  ]
 
   const isActive = (href: string, exact: boolean) =>
-    exact ? pathname === href : pathname.startsWith(href)
+    !href.includes("#") && (exact ? pathname === href : pathname === href || pathname.startsWith(href + "/"))
 
   return (
     <header className={cn("sticky top-0 z-50 border-b border-border bg-background", sidebar && "lg:self-start lg:h-dvh lg:max-h-dvh lg:overflow-y-auto lg:w-56 lg:shrink-0 lg:border-b-0 lg:border-r")}>
@@ -93,8 +97,8 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
           <span className="hidden text-lg font-bold text-foreground sm:inline">Ecocupon</span>
         </Link>
 
-        {/* Nav escritorio (md+) */}
-        <nav className={cn("hidden items-center gap-0.5 md:flex", sidebar && "lg:flex-1 lg:flex-col lg:items-stretch lg:gap-1")} aria-label="Navegación principal">
+        {/* Menú lateral en escritorio; menú desplegable en tamaños menores. */}
+        <nav className={cn("hidden items-center gap-0.5", sidebar ? "lg:flex lg:flex-1 lg:flex-col lg:items-stretch lg:gap-1" : "md:flex")} aria-label="Navegación principal">
           {items.map(({ href, label, icon: Icon, exact }) => (
             <Button key={href + label} asChild
                 variant={isActive(href, exact) ? "secondary" : "ghost"}
@@ -114,7 +118,7 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
           {/* Menú de usuario (escritorio) */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="hidden gap-2 md:flex">
+              <Button variant="outline" size="sm" className={cn("hidden gap-2", sidebar ? "lg:flex" : "md:flex")}>
                 <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#123b31] text-xs font-semibold text-[#ccf27f]">
                   {businessName.charAt(0).toUpperCase()}
                 </div>
@@ -144,13 +148,13 @@ export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: 
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* Menú móvil (< md) */}
+          {/* Menú móvil y tablet */}
           <Sheet>
             <SheetTrigger asChild>
               <Button
                 variant="outline"
                 size="icon"
-                className="md:hidden size-11"
+                className={cn("size-11", sidebar ? "lg:hidden" : "md:hidden")}
                 aria-label="Abrir menú de navegación"
               >
                 <Menu className="h-5 w-5" />
