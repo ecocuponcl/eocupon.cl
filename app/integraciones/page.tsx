@@ -79,7 +79,7 @@ export default async function Integrations(){
   </section>
   return <EcoPage>
     <div className={user ? "min-h-dvh lg:flex lg:items-start" : undefined}>
-      {user ? <DashboardNav user={user} catalogEnabled={catalogEnabled} loyaltyEnabled={limitsFor(plan).loyalty} sidebar/> : <EcoHeader/>}
+      {user ? <DashboardNav user={user} catalogEnabled={catalogEnabled} sidebar/> : <EcoHeader/>}
       <main className={"eco-container "+s.guide+(user ? " "+s.authenticated+" min-w-0 flex-1" : "")}>
         <div className={s.workspace}>
           <header className={s.hero}>

@@ -36,6 +36,7 @@ export async function POST(req: Request) {
     .eq("user_id", user.id)
     .maybeSingle()
   if (!coupon) return Response.json({ error: "Cupón no encontrado" }, { status: 404 })
+  if (coupon.discount_percentage === 0) return Response.json({ error: "La tarjeta de premios no aplica descuentos en la tienda" }, { status: 409 })
 
   const { data: linked, error: linkError } = await admin.from("connect_offers")
     .select("product_id").eq("coupon_id",couponId).maybeSingle()

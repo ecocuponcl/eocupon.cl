@@ -43,7 +43,7 @@ export default async function CanjesPage({ params }: PageProps) {
   // Verificar que el cupón pertenece al usuario
   const { data: coupon } = await supabase
     .from("coupons")
-    .select("id, title, business_name, discount_percentage, coupon_code, redemption_period")
+    .select("id, title, business_name, discount_percentage, coupon_code, redemption_period, loyalty_goal")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle()
@@ -96,7 +96,7 @@ export default async function CanjesPage({ params }: PageProps) {
     <div className="space-y-8">
       {/* Encabezado */}
       <div className="flex items-center gap-4">
-        <Link href="/dashboard">
+        <Link href={coupon.loyalty_goal ? "/dashboard/tarjeta-premios" : "/dashboard"}>
           <Button variant="ghost" size="icon">
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -116,7 +116,7 @@ export default async function CanjesPage({ params }: PageProps) {
         <Link href={`/dashboard/${id}/validar`}>
           <Button size="sm" className="gap-2">
             <QrCode className="h-4 w-4" />
-            Validar canje
+            {coupon.loyalty_goal ? "Escanear y sellar" : "Validar canje"}
           </Button>
         </Link>
       </div>
@@ -151,8 +151,8 @@ export default async function CanjesPage({ params }: PageProps) {
               <TrendingUp className="h-5 w-5 text-orange-500" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{stats.conversion}%</p>
-              <p className="text-sm text-muted-foreground">Conversión</p>
+              <p className="text-2xl font-bold text-foreground">{coupon.loyalty_goal ? (stats.instances ? (stats.redemptions / stats.instances).toFixed(1) : "0") : stats.conversion + "%"}</p>
+              <p className="text-sm text-muted-foreground">{coupon.loyalty_goal ? "Sellos por tarjeta (muestra)" : "Conversión"}</p>
             </div>
           </CardContent>
         </Card>

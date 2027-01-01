@@ -384,7 +384,7 @@ async function handle(req: NextRequest, ctx: Context) {
         posts: checked(posts),
         offers: checked(offers),
         metrics: checked(metrics),
-        coupons: checked(cs).map((coupon) => ({
+        coupons: checked(cs).filter(coupon => coupon.discount_percentage > 0).map((coupon) => ({
           ...coupon,
           publishable:
             coupon.is_public &&
@@ -576,6 +576,7 @@ async function handle(req: NextRequest, ctx: Context) {
       );
       if (!coupon) throw new Failure("Cupón no disponible", 404);
       if (action === "publish") {
+        if (coupon.discount_percentage === 0) throw new Failure("Comparte la inscripción desde Tarjeta de premios", 400);
         if (!ready(p))
           throw new Failure("Publicación pendiente de autorización", 403);
         await publish(a, coupon);

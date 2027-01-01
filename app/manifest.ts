@@ -49,11 +49,18 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
-        name: "Validar cupón",
-        short_name: "Validar",
-        description: "Escanear QR del cliente y registrar el canje",
-        url: "/dashboard",
+        name: "Tarjeta de premios",
+        short_name: "Premios",
+        description: "Configurar premios y escanear tarjetas",
+        url: "/dashboard/tarjeta-premios",
         icons: [{ src: "/icons/shortcut-validar.png", sizes: "96x96" }],
+      },
+      {
+        name: "Mis tarjetas guardadas",
+        short_name: "Mis premios",
+        description: "Abrir mi QR personal de premios",
+        url: "/mis-premios",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
       {
         name: "Mis cupones",

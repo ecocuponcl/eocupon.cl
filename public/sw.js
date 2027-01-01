@@ -28,7 +28,7 @@
  * las navegaciones RSC usan el header `RSC: 1` y pasan al servidor siempre.
  */
 
-const CACHE_VERSION = "v1"
+const CACHE_VERSION = "v2"
 const STATIC_CACHE  = `eco-static-${CACHE_VERSION}`
 const OFFLINE_URL   = "/offline"
 
@@ -43,6 +43,8 @@ const NEVER_CACHE = [
   /\/api\/wallet/,
   /\/api\/mcp/,
   /\/dashboard\/[^/]+\/validar/,
+  /\/cupon\/[^/]+\/activar\/[^/]+/,
+  /\/mis-premios/,
   /\/.well-known\/oauth/,
 ]
 

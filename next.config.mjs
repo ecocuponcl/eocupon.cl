@@ -54,22 +54,6 @@ const nextConfig = {
           { key: "Cache-Control", value: "no-store" },
         ],
       },
-      // La cámara se habilita exclusivamente en las páginas de validación
-      // y en la vista de tarjeta de premios del consumidor. En el resto del
-      // sitio sigue bloqueada por la regla global de abajo.
-      {
-        source: "/dashboard/:id/validar",
-        headers: [
-          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
-        ],
-      },
-      // La instancia del consumidor también puede mostrar el QR para escanear.
-      {
-        source: "/cupon/:id/activar/:instanceId",
-        headers: [
-          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
-        ],
-      },
       {
         source: "/(.*)",
         headers: [
@@ -115,6 +99,23 @@ const nextConfig = {
               "object-src 'none'",
             ].join("; "),
           },
+        ],
+      },
+      // Next aplica el último header coincidente. Limitar cámara al validador.
+      {
+        source: "/dashboard/:id/validar",
+        headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" }],
+      },
+      {
+        source: "/dashboard/tarjeta-premios",
+        headers: [{ key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), nfc=(self)" }],
+      },
+      {
+        source: "/cupon/:id/activar/:instanceId",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "private, no-store" },
         ],
       },
     ]

@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
   if (!admin) return NextResponse.json({ marketing_email_enabled: false })
   const { data: coupon } = await admin
     .from("coupons")
-    .select("user_id")
+    .select("user_id,loyalty_goal,discount_percentage")
     .eq("id", couponId)
     .maybeSingle()
   if (!coupon) return NextResponse.json({ marketing_email_enabled: false })
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     .eq("owner_id", coupon.user_id)
     .eq("provider", "omnisend")
     .maybeSingle()
-  return NextResponse.json({ marketing_email_enabled: !!account }, {
+  return NextResponse.json({ marketing_email_enabled: !!account, rewards_card: !!coupon.loyalty_goal && coupon.discount_percentage === 0 }, {
     headers: { "Cache-Control": "private, no-store" },
   })
 }
@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
 
   const { data: coupon, error: couponError } = await reader
     .from("coupons")
-    .select("id, user_id, title, business_name, coupon_code, expires_campaign_at, redemption_period, is_active_campaign:is_public")
+    .select("id, user_id, title, business_name, coupon_code, expires_campaign_at, redemption_period, loyalty_goal, discount_percentage, is_active_campaign:is_public")
     .eq("id", coupon_id)
     .maybeSingle()
 
@@ -196,7 +196,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Si hay teléfono, buscar instancia existente activa para este cupón y teléfono
-  if (phone) {
+  if (phone && !(coupon.loyalty_goal && coupon.discount_percentage === 0)) {
     const { data: existing } = await admin
       .from("coupon_instances")
       .select("id, coupon_id, consumer_name, activated_at, expires_at")
@@ -235,7 +235,7 @@ export async function POST(req: NextRequest) {
     .insert({
       coupon_id,
       consumer_name: name,
-      consumer_phone: phone,
+      consumer_phone: coupon.loyalty_goal && coupon.discount_percentage === 0 ? null : phone,
       consumer_email: consentAt ? email : null,
       email_marketing_opted_in_at: consentAt,
       expires_at: expiresAt,
@@ -267,5 +267,6 @@ export async function POST(req: NextRequest) {
     coupon_title: coupon.title,
     business_name: coupon.business_name,
     coupon_code: coupon.coupon_code,
+    rewards_card: !!coupon.loyalty_goal && coupon.discount_percentage === 0,
   })
 }

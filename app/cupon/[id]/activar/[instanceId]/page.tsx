@@ -13,9 +13,12 @@ import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
 import { CopyCodeButton } from "@/components/copy-code-button"
 import { LoyaltyCard } from "@/components/loyalty-card"
+import { SaveRewardCard } from "@/components/save-reward-card"
 import { AddToWalletButton } from "@/components/add-to-wallet-button"
-import { SITE_URL } from "@/lib/site-url"
 import { CheckCircle2, ArrowLeft, CalendarClock } from "lucide-react"
+
+export const dynamic = "force-dynamic"
+export const metadata = { robots: { index: false, follow: false } }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -71,39 +74,39 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
       <SiteHeader
         action={
           <Link href={`/cupon/${id}`}>
-            <Button variant="outline" size="sm">Ver cupón</Button>
+            <Button variant="outline" size="sm">{coupon.loyalty_goal ? "Ver programa" : "Ver cupón"}</Button>
           </Link>
         }
       />
 
-      <main className="container mx-auto px-4 py-10 md:py-16">
+      <main className={coupon.loyalty_goal ? "container mx-auto px-4 py-5 md:py-8" : "container mx-auto px-4 py-10 md:py-16"}>
         <Link
           href={`/cupon/${id}`}
           className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
-          Volver al cupón
+          {coupon.loyalty_goal ? "Volver al programa" : "Volver al cupón"}
         </Link>
 
         <div className="mx-auto max-w-md">
           <Card className="overflow-hidden border-border">
-            <CardContent className="p-8 text-center">
-              <div className="mb-6 flex justify-center">
+            <CardContent className="p-4 text-center sm:p-8">
+              {!coupon.loyalty_goal && <div className="mb-6 flex justify-center">
                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">
                   <CheckCircle2 className="h-10 w-10 text-primary" />
                 </div>
-              </div>
+              </div>}
 
               <h1 className="mb-2 text-2xl font-bold text-foreground">
                 {coupon.loyalty_goal ? "Tu tarjeta activa" : "Tu cupón activo"}
               </h1>
               <p className="mb-6 text-muted-foreground">
-                Hola <span className="font-semibold text-foreground">{instance.consumer_name}</span>,
-                tu cupón de <span className="font-semibold text-foreground">{coupon.business_name}</span> está activo.
+                Hola <span className="font-semibold text-foreground">{instance.consumer_name}</span>,{" "}
+                {coupon.loyalty_goal ? "tu tarjeta de " : "tu cupón de "}<span className="font-semibold text-foreground">{coupon.business_name}</span>{coupon.loyalty_goal ? " está activa." : " está activo."}
               </p>
 
               {/* Beneficio */}
-              <div className="mb-4 rounded-xl bg-secondary p-4">
+              {coupon.discount_percentage > 0 && <div className="mb-4 rounded-xl bg-secondary p-4">
                 <p className="text-sm font-medium text-muted-foreground">Beneficio</p>
                 <p className="mt-1 text-lg font-bold text-secondary-foreground">
                   {coupon.discount_percentage}% de descuento — {coupon.title}
@@ -111,7 +114,7 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
                 <p className="mt-1 font-mono text-sm font-semibold text-muted-foreground">
                   Código: {coupon.coupon_code}
                 </p>
-              </div>
+              </div>}
 
               {coupon.loyalty_goal ? (
                 <div className="mb-4 text-left">
@@ -121,8 +124,9 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
                     prize={coupon.loyalty_prize}
                     goal={coupon.loyalty_goal}
                     stamps={stamps}
-                    qrData={`${SITE_URL}/cupon/${id}/activar/${instanceId}`}
+                    qrData={instanceId}
                   />
+                  <SaveRewardCard couponId={id} instanceId={instanceId} title={coupon.title} business={coupon.business_name} />
                   {/* Botón de Google Wallet — solo se muestra si las credenciales
                       están configuradas y el backend devuelve un JWT válido */}
                   <div className="mt-4 flex justify-center">
@@ -156,8 +160,7 @@ export default async function InstanceRecuperablePage({ params }: PageProps) {
 
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Muestra esta pantalla en el local para canjear tu beneficio.
-                  Guarda esta URL para volver cuando quieras.
+                  {coupon.loyalty_goal ? "Muestra el QR después de pagar. Conserva este enlace en privado: permite abrir tu tarjeta." : "Muestra esta pantalla en el local para canjear tu beneficio."}
                 </p>
                 <CopyCodeButton code={instance.id} />
               </div>

@@ -124,7 +124,8 @@ export async function POST(req: NextRequest) {
   // 5. Invocar redeem_coupon() con sesión del comercio (auth.uid() resuelto).
   //    p_confirm=true → escribe la fila de redemption.
   //    La RPC maneja atómicamente vigencia, límites, idempotencia y period.
-  const effectiveCouponId = UUID_RE.test(coupon_id) ? coupon_id : coupon.id
+  if (coupon_id && coupon_id !== coupon.id) return NextResponse.json({ error: "La tarjeta pertenece a otro programa" }, { status: 404 })
+  const effectiveCouponId = coupon.id
 
   const { data: rpcResult, error: rpcError } = await supabase.rpc("redeem_coupon", {
     p_instance:  instance_id,
@@ -139,6 +140,7 @@ export async function POST(req: NextRequest) {
     if (rpcError.code === "42501") {
       return NextResponse.json({ error: "No autenticado" }, { status: 401 })
     }
+    if (rpcError.code === "23514" && rpcError.message.includes("reward_card_complete")) return NextResponse.json({ error: "Tarjeta completa. Escanea de nuevo para entregar el premio.", code: "reward_card_complete" }, { status: 409 })
     console.error("[redeem] redeem_coupon error:", rpcError.code, rpcError.message)
     return NextResponse.json(
       { error: "Error al registrar el canje. Intenta de nuevo." },
@@ -308,72 +310,45 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "SUPABASE_SERVICE_ROLE_KEY no configurada" }, { status: 500 })
   }
 
-  // p_confirm=false → validar sin escribir
+  // Resolver el cupón real y verificar propiedad antes de exponer datos.
+  const requestedCoupon = searchParams.get("coupon_id")
+  const { data: instance, error: readError } = await admin.from("coupon_instances")
+    .select("id,coupon_id,consumer_name,consumer_phone,is_active,expires_at,loyalty_reset_at,coupons(id,user_id,title,business_name,expires_campaign_at,loyalty_goal,discount_percentage)")
+    .eq("id", instance_id).maybeSingle()
+  if (readError || !instance) return NextResponse.json({ error: "Instancia no encontrada" }, { status: 404 })
+  const c = instance.coupons as unknown as { id: string; user_id: string; title: string; business_name: string; expires_campaign_at: string | null; loyalty_goal: number | null; discount_percentage: number }
+  if (!c || c.user_id !== user.id) return NextResponse.json({ error: "Sin permiso para este cupón" }, { status: 403 })
+  if (requestedCoupon && requestedCoupon !== c.id) return NextResponse.json({ error: "Esta tarjeta pertenece a otro programa" }, { status: 404 })
+  if (!instance.is_active || (instance.expires_at && Date.parse(instance.expires_at) <= Date.now()) ||
+      (c.expires_campaign_at && Date.parse(c.expires_campaign_at) <= Date.now())) {
+    return NextResponse.json({ error: "Instancia o campaña no vigente" }, { status: 410 })
+  }
+  const identity = { consumer_name: instance.consumer_name, consumer_phone: instance.consumer_phone, coupon_title: c.title, business_name: c.business_name }
+  if (c.loyalty_goal && c.discount_percentage === 0) {
+    const { count, error } = await admin.from("redemptions").select("id",{count:"exact",head:true})
+      .eq("instance_id",instance_id).gt("redeemed_at",instance.loyalty_reset_at ?? "1970-01-01T00:00:00Z")
+    if (error) return NextResponse.json({ error: "No se pudo consultar la tarjeta" }, { status: 503 })
+    if ((count ?? 0) >= c.loyalty_goal) return NextResponse.json({ ...identity, reward_ready: true, stamps: count, goal: c.loyalty_goal })
+  }
+
   const request_id = crypto.randomUUID()
   const { data: rpcResult, error: rpcError } = await supabase.rpc("redeem_coupon", {
-    p_instance: instance_id,
-    p_coupon:   "00000000-0000-0000-0000-000000000000", // placeholder; la RPC consulta por instance
-    p_confirm:  false,
-    p_request:  request_id,
-    p_notes:    null,
+    p_instance: instance_id, p_coupon: c.id, p_confirm: false, p_request: request_id, p_notes: null,
   })
-
   if (rpcError) {
-    if (rpcError.code === "42501") {
-      return NextResponse.json({ error: "No autenticado" }, { status: 401 })
-    }
-    // Fallback: leer la instancia directamente si la RPC no soporta el placeholder
-    const { data: instance } = await admin
-      .from("coupon_instances")
-      .select("id, coupon_id, consumer_name, consumer_phone, is_active, expires_at, coupons(id,user_id,title,business_name,expires_campaign_at)")
-      .eq("id", instance_id)
-      .maybeSingle()
-
-    if (!instance) return NextResponse.json({ error: "Instancia no encontrada" }, { status: 404 })
-    const c = instance.coupons as unknown as { id: string; user_id: string; title: string; business_name: string; expires_campaign_at: string | null }
-    if (c.user_id !== user.id) return NextResponse.json({ error: "Sin permiso para este cupón" }, { status: 403 })
-    if (!instance.is_active) return NextResponse.json({ error: "Instancia inactiva" }, { status: 410 })
-    if (instance.expires_at && new Date() > new Date(instance.expires_at)) return NextResponse.json({ error: "Instancia vencida" }, { status: 410 })
-    if (c.expires_campaign_at && new Date() > new Date(c.expires_campaign_at)) return NextResponse.json({ error: "Campaña vencida" }, { status: 410 })
-
-    return NextResponse.json({
-      consumer_name:  instance.consumer_name,
-      consumer_phone: instance.consumer_phone,
-      coupon_title:   c.title,
-      business_name:  c.business_name,
-      request_id,     // el cliente guarda este UUID y lo envía en el POST
-    })
+    if (rpcError.code === "42501") return NextResponse.json({ error: "No autorizado" }, { status: 401 })
+    return NextResponse.json({ error: "No se pudo verificar el canje" }, { status: 503 })
   }
-
-  const r = rpcResult as { code?: string; valid?: boolean }
-  if (r?.code && r.code !== "already_redeemed") {
-    const codeMap: Record<string, { msg: string; s: number }> = {
-      unavailable: { msg: "Cupón o instancia no disponible", s: 404 },
-      expired:     { msg: "Venció", s: 410 },
-      max_reached: { msg: "Límite de canjes alcanzado", s: 409 },
-    }
-    const m = codeMap[r.code] ?? { msg: r.code, s: 409 }
-    return NextResponse.json({ error: m.msg, code: r.code }, { status: m.s })
-  }
-
+  const r = rpcResult as { code?: string; valid?: boolean } | null
   if (r?.code === "already_redeemed") {
-    return NextResponse.json({ error: "Ya canjeó en este periodo", code: "already_redeemed" }, { status: 409 })
+    const { data: last } = await admin.from("redemptions").select("redeemed_at")
+      .eq("instance_id",instance_id).order("redeemed_at",{ascending:false}).limit(1).maybeSingle()
+    return NextResponse.json({ error: "Ya canjeó en este periodo", code: r.code, consumer_name: instance.consumer_name, last_redeemed_at: last?.redeemed_at ?? null }, { status: 409 })
   }
-
-  // Leer datos de la instancia para el diálogo de confirmación
-  const { data: instance } = await admin
-    .from("coupon_instances")
-    .select("consumer_name, consumer_phone, coupons(title, business_name)")
-    .eq("id", instance_id)
-    .maybeSingle()
-
-  const c = instance?.coupons as unknown as { title: string; business_name: string } | null
-
-  return NextResponse.json({
-    consumer_name:  instance?.consumer_name ?? "",
-    consumer_phone: instance?.consumer_phone ?? null,
-    coupon_title:   c?.title ?? "",
-    business_name:  c?.business_name ?? "",
-    request_id,  // el cliente guarda y reenvía en el POST
-  })
+  if (r?.code) {
+    const status = r.code === "unavailable" ? 404 : r.code === "expired" ? 410 : 409
+    return NextResponse.json({ error: "Canje no disponible", code: r.code }, { status })
+  }
+  if (!r || r.valid === false) return NextResponse.json({error:"No se pudo verificar el canje"}, {status:409})
+  return NextResponse.json({ ...identity, request_id })
 }

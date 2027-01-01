@@ -21,6 +21,8 @@ import { EcoPage } from "@/components/eco-page"
 import { EcoHeader } from "@/components/eco-header"
 import { EcoFooter } from "@/components/eco-footer"
 import { JsonLd } from "@/components/json-ld"
+import { Button } from "@/components/ui/button"
+import { Gift } from "lucide-react"
 
 // Siempre dinámico: increment_views debe ejecutarse en cada visita (no cachear)
 // y el cupón debe leerse fresco de la BD.
@@ -48,13 +50,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const { data } = await (reader ?? supabase)
     .from("coupons")
-    .select("id,title, business_name, discount_percentage, coupon_code, logo_url, generated_image_url,is_public,expires_campaign_at")
+    .select("id,title, business_name, discount_percentage, coupon_code, logo_url, generated_image_url,is_public,expires_campaign_at,loyalty_goal,loyalty_prize")
     .eq("id", id)
     .maybeSingle()
 
   if (!data) {
     return { title: "Cupón no encontrado" }
   }
+
+  if (data.discount_percentage === 0 && data.loyalty_goal) return pageMetadata({ title: `Premios de ${data.business_name}`, description: `Completa ${data.loyalty_goal} sellos y gana tu premio.`, path: `/cupon/${id}`, noindex: !data.is_public })
 
   const title = `${data.discount_percentage}% de descuento en ${data.business_name}`
   const description = `${data.title} — cupón de ${data.business_name}, canjeable con código.`
@@ -205,6 +209,28 @@ export default async function CouponPage({ params, searchParams }: PageProps) {
 
   const isExpired =
     coupon.expires_campaign_at ? new Date() > new Date(coupon.expires_campaign_at) : false
+
+  if (coupon.discount_percentage === 0 && coupon.loyalty_goal) {
+    return <EcoPage>
+      <EcoHeader accountMode={isOwner ? "member" : "default"} />
+      <main className="mx-auto max-w-lg space-y-5 px-4 py-10">
+        <div className="rounded-2xl bg-[#123b31] p-7 text-white">
+          <Gift className="mb-5 size-9 text-[#ccf27f]" />
+          <p className="font-medium text-[#ccf27f]">{coupon.business_name}</p>
+          <h1 className="mt-2 text-3xl font-bold">{coupon.title}</h1>
+          <p className="mt-3">Acumula {coupon.loyalty_goal} sellos y gana:</p>
+          <p className="mt-2 text-xl font-semibold">{coupon.loyalty_prize}</p>
+          <div className="mt-6 grid grid-cols-5 gap-2">{Array.from({ length: coupon.loyalty_goal }, (_,i) => <div key={i} className="flex aspect-square items-center justify-center rounded-full border border-dashed border-white/50 text-sm">{i+1}</div>)}</div>
+        </div>
+        {coupon.description && <p className="text-sm">{coupon.description}</p>}
+        {linkedProduct && <p className="rounded-lg border p-3 text-sm">Producto asociado: {linkedProduct.title}</p>}
+        {isExpired ? <p role="status">Este programa finalizó.</p> : visibility === "draft" ? <p>Esta tarjeta aún no está publicada.</p> : <Button asChild size="lg" className="w-full"><Link href={`/cupon/${id}/activar?visit=${visit}`}>Quiero mi tarjeta de premios</Link></Button>}
+        <Button asChild variant="outline" className="w-full"><Link href="/mis-premios">Ya tengo una tarjeta</Link></Button>
+        <p className="text-sm text-muted-foreground">Muéstrale tu QR personal al encargado después de cada compra válida.</p>
+      </main>
+      <EcoFooter />
+    </EcoPage>
+  }
 
   // Las imágenes se generan on demand, así que ningún cupón queda sin ellas
   // aunque no tenga `generated_image_url` guardada. La horizontal es la que

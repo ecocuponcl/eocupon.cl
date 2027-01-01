@@ -1,4 +1,5 @@
 import { Check, Gift } from "lucide-react"
+import { PersonalRewardQr } from "@/components/personal-reward-qr"
 
 interface LoyaltyCardProps {
   businessName: string
@@ -74,16 +75,9 @@ export function LoyaltyCard({
           })}
         </div>
 
-        <div className="mt-5 flex items-center gap-4">
+        <div className="mt-5 flex flex-col items-center gap-4 sm:flex-row">
           <div className="shrink-0 rounded-xl border border-border bg-white p-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`/api/qr?data=${encodeURIComponent(qrData)}`}
-              alt="Código QR de la tarjeta"
-              width={96}
-              height={96}
-              className="h-24 w-24"
-            />
+            <PersonalRewardQr data={qrData} />
           </div>
           <div className="min-w-0">
             <p className="text-sm font-semibold text-foreground">

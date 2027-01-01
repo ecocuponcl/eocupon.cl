@@ -32,6 +32,7 @@ const plans = [
     note: "Prueba inicial de 7 días sin tarjeta, sin renovación automática.",
     features: [
       "50 promociones al mes",
+      "Tarjeta de premios con QR, sellos y validador",
       "Con o sin Instagram: usa tu propia imagen o la de tu asistente",
       "Piezas gráficas y cupones con QR",
       "Carga tu propia foto o imagen publicitaria",
@@ -56,7 +57,7 @@ const plans = [
       "Todo lo de Emprendedor",
       "Conexión directa con Jumpseller",
       "Catálogo sincronizado",
-      "Cupones asociados a productos",
+      "Cupones y tarjetas de premios asociados a productos",
       "Piezas gráficas con foto del catálogo",
       "Difusión manual con imagen y enlace",
       "Seguimiento de visitas y canjes",

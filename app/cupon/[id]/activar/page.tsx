@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,10 +44,13 @@ type ActivationResult = {
   coupon_title: string
   business_name: string
   coupon_code: string
+  rewards_card?: boolean
 }
 
 export default function ActivarCuponPage() {
+  const router = useRouter()
   const params = useParams()
+  const [isRewards, setIsRewards] = useState(false)
   const couponId = params.id as string
 
   const [name, setName] = useState("")
@@ -64,7 +67,7 @@ export default function ActivarCuponPage() {
     fetch("/api/coupon-instance?coupon_id=" + encodeURIComponent(couponId), { cache: "no-store" })
       .then((response) => response.json())
       .then((data) => {
-        if (active) setMarketingEmailEnabled(data.marketing_email_enabled === true)
+        if (active) { setMarketingEmailEnabled(data.marketing_email_enabled === true); setIsRewards(data.rewards_card === true) }
       })
       .catch(() => {})
     return () => { active = false }
@@ -102,6 +105,7 @@ export default function ActivarCuponPage() {
         return
       }
 
+      if (data.rewards_card) { router.replace(`/cupon/${couponId}/activar/${data.id}`); return }
       setResult(data)
     } catch {
       setError("Error de conexión. Verifica tu internet e intenta de nuevo.")
@@ -243,9 +247,9 @@ export default function ActivarCuponPage() {
                   <Ticket className="h-8 w-8 text-primary" />
                 </div>
               </div>
-              <CardTitle className="text-2xl">Activar cupón</CardTitle>
+              <CardTitle className="text-2xl">{isRewards ? "Obtén tu tarjeta de premios" : "Activar cupón"}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                Ingresa tus datos para activar tu beneficio. No necesitas crear una cuenta.
+                {isRewards ? "Inscríbete para tener tu QR personal y acumular sellos. No necesitas crear una cuenta." : "Ingresa tus datos para activar tu beneficio. No necesitas crear una cuenta."}
               </p>
             </CardHeader>
             <CardContent>
@@ -288,7 +292,7 @@ export default function ActivarCuponPage() {
                       </label>
                     </Field>
                   )}
-                  <Field>
+                  {!isRewards && <Field>
                     <FieldLabel htmlFor="phone">
                       Teléfono{" "}
                       <span className="font-normal text-muted-foreground">(opcional)</span>
@@ -302,7 +306,7 @@ export default function ActivarCuponPage() {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                     />
-                  </Field>
+                  </Field>}
 
                   {error && (
                     <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
@@ -312,7 +316,7 @@ export default function ActivarCuponPage() {
                   )}
 
                   <Button type="submit" className="w-full" disabled={loading}>
-                    {loading ? "Activando…" : "Activar mi cupón"}
+                    {loading ? "Activando…" : isRewards ? "Crear mi tarjeta" : "Activar mi cupón"}
                   </Button>
                 </FieldGroup>
               </form>

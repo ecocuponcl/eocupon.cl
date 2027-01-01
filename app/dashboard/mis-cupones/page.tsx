@@ -131,6 +131,7 @@ export default function MisCuponesPage() {
           .from("coupons")
           .select("id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, expires_campaign_at, views, shares_count, created_at, store_discount_state")
           .eq("user_id", user.id)
+          .gt("discount_percentage", 0)
           .order("created_at", { ascending: false }),
         supabase
           .from("profiles")

@@ -40,7 +40,6 @@ interface DashboardNavProps {
   user: SupabaseUser
   /** Si la cuenta tiene acceso al catálogo (plan business+) */
   catalogEnabled?: boolean
-  loyaltyEnabled?: boolean
   sidebar?: boolean
 }
 
@@ -49,14 +48,14 @@ const NAV_ITEMS = {
   home: { href: "/dashboard", label: "Inicio", icon: Home, exact: true },
   create: { href: "/dashboard/crear", label: "Crear promoción", icon: Plus, exact: false },
   coupons: { href: "/dashboard/mis-cupones", label: "Cupones", icon: Ticket, exact: false },
-  loyalty: { href: "/dashboard/crear#tarjeta-premios", label: "Tarjeta de premios", icon: Gift, exact: false },
+  loyalty: { href: "/dashboard/tarjeta-premios", label: "Tarjeta de premios", icon: Gift, exact: false },
   catalog: { href: "/integraciones?onboarding=jumpseller#comercios", label: "Catálogo", icon: ShoppingBag, exact: false },
   chatgpt: { href: "/integraciones#chatgpt", label: "ChatGPT", icon: MessageCircle, exact: false },
   channels: { href: "/integraciones", label: "Canales", icon: Plug, exact: false },
   account: { href: "/dashboard/cuenta", label: "Mi cuenta", icon: User, exact: false },
 } as const
 
-export function DashboardNav({ user, catalogEnabled = false, loyaltyEnabled = false, sidebar = false }: DashboardNavProps) {
+export function DashboardNav({ user, catalogEnabled = false, sidebar = false }: DashboardNavProps) {
   const router = useRouter()
   const pathname = usePathname()
 
@@ -72,9 +71,9 @@ export function DashboardNav({ user, catalogEnabled = false, loyaltyEnabled = fa
 
   const items = [
     NAV_ITEMS.home,
+    NAV_ITEMS.loyalty,
     NAV_ITEMS.create,
     NAV_ITEMS.coupons,
-    ...(loyaltyEnabled ? [NAV_ITEMS.loyalty] : []),
     ...(catalogEnabled ? [NAV_ITEMS.catalog] : []),
     NAV_ITEMS.chatgpt,
     NAV_ITEMS.channels,

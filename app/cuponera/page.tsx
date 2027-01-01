@@ -23,6 +23,7 @@ export default async function CuponeraPage() {
     .from("coupons")
     .select("id, user_id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, views, shares_count, created_at, expires_campaign_at")
     .eq("is_public", true)
+    .gt("discount_percentage", 0)
     .or("expires_campaign_at.is.null,expires_campaign_at.gt." + new Date().toISOString())
     .order("created_at", { ascending: false })
     .limit(50)

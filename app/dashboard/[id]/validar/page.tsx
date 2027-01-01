@@ -26,6 +26,7 @@ import {
   ScanLine,
 } from "lucide-react"
 import { QrScanner } from "@/components/qr-scanner"
+import { extractInstanceQr } from "@/lib/rewards-qr"
 
 type RedeemState =
   | { status: "idle" }
@@ -33,6 +34,7 @@ type RedeemState =
   | { status: "already_redeemed"; consumer_name: string; redeemed_at: string }
   | { status: "expired" | "inactive" | "not_found"; message: string }
   | { status: "ready"; consumer_name: string; consumer_phone: string | null; coupon_title: string }
+  | { status: "reward_ready"; consumer_name: string; stamps: number; goal: number }
   | { status: "success"; consumer_name: string; redeemed_at: string; coupon_title: string; stamps?: number; goal?: number }
   | { status: "error"; message: string }
 
@@ -55,6 +57,7 @@ export default function ValidarPage() {
   const [scannerOpen, setScannerOpen] = useState(false)
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const delivering = useRef(false)
 
   // Cargar info del cupón al montar
   useEffect(() => {
@@ -104,6 +107,11 @@ export default function ValidarPage() {
         return
       }
 
+      if (data.reward_ready) {
+        setLastInstanceId(code)
+        setRedeemState({ status: "reward_ready", consumer_name: data.consumer_name, stamps: data.stamps, goal: data.goal })
+        return
+      }
       setRedeemState({
         status: "ready",
         consumer_name: data.consumer_name,
@@ -119,7 +127,8 @@ export default function ValidarPage() {
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
-    const code = instanceCode.trim()
+    const code = extractInstanceQr(instanceCode)
+    if (!code) { setRedeemState({ status: "error", message: "Ingresa el código personal de una tarjeta o cupón válido" }); return }
     setInstanceCode(code)
     await verifyInstance(code)
   }
@@ -176,7 +185,8 @@ export default function ValidarPage() {
 
   // Tarjeta completa: el comerciante entregó el premio y el cliente parte tarjeta nueva.
   const handleDeliverPrize = async () => {
-    if (!lastInstanceId) return
+    if (!lastInstanceId || delivering.current) return
+    delivering.current = true
     try {
       const res = await fetch("/api/loyalty/reset", {
         method: "POST",
@@ -184,10 +194,11 @@ export default function ValidarPage() {
         body: JSON.stringify({ instance_id: lastInstanceId }),
       })
       if (!res.ok) throw new Error()
+      void fetch("/api/wallet/sync", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({instance_id:lastInstanceId})}).catch(()=>{})
       handleReset()
     } catch {
       setRedeemState({ status: "error", message: "No se pudo reiniciar la tarjeta" })
-    }
+    } finally { delivering.current = false }
   }
 
   const periodLabel: Record<string, string> = {
@@ -204,7 +215,7 @@ export default function ValidarPage() {
     <div className="space-y-6">
       {/* Encabezado */}
       <div className="flex items-center gap-4">
-        <Link href="/dashboard">
+        <Link href={isLoyalty ? "/dashboard/tarjeta-premios" : "/dashboard"}>
           <Button variant="ghost" size="icon" aria-label="Volver al panel">
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -346,7 +357,7 @@ export default function ValidarPage() {
                   </p>
                 </div>
                 <div className="mt-2 flex flex-col gap-2 w-full">
-                  {isLoyalty && (
+                  {isLoyalty && redeemState.stamps !== undefined && redeemState.goal !== undefined && redeemState.stamps >= redeemState.goal && (
                     <Button onClick={handleDeliverPrize} className="gap-2">
                       <CheckCircle2 className="h-4 w-4" />
                       {couponInfo?.loyalty_prize
@@ -364,6 +375,14 @@ export default function ValidarPage() {
               </div>
             )}
 
+            {redeemState.status === "reward_ready" && (
+              <div className="space-y-3 text-center">
+                <p className="text-xl font-bold">¡Premio desbloqueado!</p>
+                <p>{redeemState.consumer_name} · {redeemState.stamps} de {redeemState.goal} sellos</p>
+                <Button className="w-full" onClick={handleDeliverPrize}>Confirmar entrega de {couponInfo?.loyalty_prize || "premio"}</Button>
+                <Button variant="outline" className="w-full" onClick={handleReset}>Cancelar</Button>
+              </div>
+            )}
             {/* YA CANJEÓ */}
             {redeemState.status === "already_redeemed" && (
               <div className="flex flex-col items-center gap-4 text-center">

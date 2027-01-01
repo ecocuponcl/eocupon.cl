@@ -15,6 +15,7 @@
 import { useEffect, useRef, useCallback, useState } from "react"
 import { X, CameraOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { extractInstanceQr } from "@/lib/rewards-qr"
 
 interface QrScannerProps {
   onScan: (text: string) => void
@@ -32,14 +33,6 @@ declare global {
   interface Window {
     BarcodeDetector?: new (options: { formats: string[] }) => BarcodeDetectorLike
   }
-}
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/** Extrae el primer UUID de un texto (puede ser una URL completa). */
-function extractUUID(raw: string): string | null {
-  const match = raw.match(UUID_RE)
-  return match ? match[0] : null
 }
 
 export function QrScanner({ onScan, onClose, active = true }: QrScannerProps) {
@@ -88,7 +81,7 @@ export function QrScanner({ onScan, onClose, active = true }: QrScannerProps) {
           .then((results) => {
             if (scannedRef.current) return
             for (const r of results) {
-              const uuid = extractUUID(r.rawValue)
+              const uuid = extractInstanceQr(r.rawValue)
               if (uuid) {
                 scannedRef.current = true
                 stopCamera()
@@ -111,7 +104,7 @@ export function QrScanner({ onScan, onClose, active = true }: QrScannerProps) {
             inversionAttempts: "dontInvert",
           })
           if (code) {
-            const uuid = extractUUID(code.data)
+            const uuid = extractInstanceQr(code.data)
             if (uuid) {
               scannedRef.current = true
               stopCamera()

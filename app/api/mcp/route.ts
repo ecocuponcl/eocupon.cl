@@ -70,7 +70,7 @@ export async function POST(req:Request) {
     {auth:{persistSession:false,autoRefreshToken:false}})
   const {data,error:dbError}=await db.from("coupons")
     .select("id,title,business_name,discount_percentage,expires_campaign_at")
-    .eq("is_public",true).or("expires_campaign_at.is.null,expires_campaign_at.gt."+new Date().toISOString())
+    .eq("is_public",true).gt("discount_percentage",0).or("expires_campaign_at.is.null,expires_campaign_at.gt."+new Date().toISOString())
     .order("created_at",{ascending:false}).limit(12)
   if(dbError) return reply({isError:true,content:[{type:"text",text:"No se pudo consultar la cuponera."}]})
   const coupons=data.map(c=>({...c,url:SITE_URL+"/cupon/"+c.id}))

@@ -50,6 +50,7 @@ export default async function DashboardPage() {
       "id, title, business_name, coupon_code, discount_percentage, generated_image_url, logo_url, is_public, views, shares_count, created_at",
     )
     .eq("user_id", user.id)
+    .gt("discount_percentage", 0)
     .order("created_at", { ascending: false })
 
   const { count: redemptions } = await supabase
